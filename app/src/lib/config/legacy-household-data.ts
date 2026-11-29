@@ -28,11 +28,12 @@ export type LegacyManagedDomain =
   | 'select'
   | 'input_select'
   | 'button'
-  | 'input_button';
+  | 'input_button'
+  | 'timer';
 export type LegacyDeviceCategory =
   | 'light' | 'switch' | 'fan' | 'temp' | 'info' | 'media' | 'camera'
   | 'cover' | 'valve' | 'vacuum' | 'lock' | 'humidifier' | 'water_heater' | 'mower' | 'alarm'
-  | 'number' | 'select' | 'button';
+  | 'number' | 'select' | 'button' | 'timer';
 
 export interface Light {
   id: string;

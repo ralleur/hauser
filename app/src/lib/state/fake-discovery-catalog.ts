@@ -4,13 +4,13 @@
 
 import type {
   AlarmValue, ButtonValue, CoverValue, FanValue, HumidifierValue, LockValue, MowerValue,
-  NumberValue, SelectValue, VacuumValue, WaterHeaterValue,
+  NumberValue, SelectValue, TimerValue, VacuumValue, WaterHeaterValue,
 } from '../adapter/types.ts';
 
 export const MANAGED_DOMAINS = [
   'light', 'switch', 'sensor', 'binary_sensor', 'climate', 'media_player', 'cover', 'fan', 'input_boolean', 'vacuum', 'camera',
   'valve', 'lock', 'humidifier', 'water_heater', 'lawn_mower', 'alarm_control_panel', 'siren', 'remote',
-  'number', 'input_number', 'select', 'input_select', 'button', 'input_button',
+  'number', 'input_number', 'select', 'input_select', 'button', 'input_button', 'timer',
 ] as const;
 export type ManagedDomain = (typeof MANAGED_DOMAINS)[number];
 
@@ -100,6 +100,7 @@ export function fakeSeedFor(domain: ManagedDomain): unknown {
     case 'number': case 'input_number': return { ...FAKE_NUMBER_SEED };
     case 'select': case 'input_select': return { ...FAKE_SELECT_SEED, options: [...FAKE_SELECT_SEED.options] };
     case 'button': case 'input_button': return { ...FAKE_BUTTON_SEED };
+    case 'timer': return { state: 'idle', finishesAt: null, remaining: '0:05:00' } satisfies TimerValue;
     default: return { on: false };
   }
 }

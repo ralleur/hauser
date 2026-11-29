@@ -12,7 +12,8 @@
 import type { Light } from './app.svelte.ts';
 import type { CoverValue } from '../adapter/types.ts';
 import { cameraPopouts } from './camera-popouts.svelte.ts';
-import { mergedDevice, toggleDevice } from './commands.ts';
+import { mergedDevice } from './commands.ts';
+import { toggleDevice } from './device-commands.ts';
 import { openDeviceDetail } from './overlay.svelte.ts';
 
 const TOGGLING = new Set(['light', 'switch', 'fan', 'humidifier', 'cover', 'vacuum', 'mower', 'button']);

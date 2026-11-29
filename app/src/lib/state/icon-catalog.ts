@@ -5,6 +5,7 @@ export type IconCategory = 'all' | 'light' | 'switch' | 'climate' | 'media' | 's
 export interface IconEntry extends GeneratedIcon { searchText: string }
 
 export const DEFAULT_ICONS_BY_CATEGORY: Record<DeviceCategory, string> = {
+  timer: 'i-timer-outline',
   light: 'i-lightbulb',
   switch: 'i-lightning-bolt',
   fan: 'i-fan',

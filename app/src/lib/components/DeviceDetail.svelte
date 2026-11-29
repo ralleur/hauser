@@ -16,14 +16,17 @@
   import { appState, COLOR_TEMP_MIN, COLOR_TEMP_MAX, HVAC_MODES, HVAC_MODES_ALL, ROOM_SEED, type Light } from '../state/app.svelte.ts';
   import {
     mergedDevice, devicePending, deviceUnconfirmed, deviceReconcile,
-    toggleDevice, setBrightness, setColorTemp, setColor,
+    setBrightness, setColorTemp, setColor,
     setClimateTarget, setClimateHvac, setClimateFanMode, setClimatePreset, setClimateSwing,
     toggleMediaEntity, setMediaVolume,
     setFanPercentage, setFanPreset, setFanOscillating, setFanDirection,
-    coverCommand, coverTiltCommand, setCoverPosition, setCoverTilt, vacuumCommand, setVacuumFanSpeed, lockCommand,
-    setHumidifierTarget, setHumidifierMode, setWaterHeaterTarget, setWaterHeaterMode, setWaterHeaterOn,
-    mowerCommand, alarmCommand, setNumberValue, selectOption, pressButton, type AlarmAction,
   } from '../state/commands.ts';
+  import {
+    toggleDevice, vacuumCommand, setVacuumFanSpeed, lockCommand,
+    setHumidifierTarget, setHumidifierMode, setWaterHeaterTarget, setWaterHeaterMode, setWaterHeaterOn,
+    mowerCommand, alarmCommand, setNumberValue, selectOption, pressButton, timerCommand, type AlarmAction,
+  } from '../state/device-commands.ts';
+  import { coverCommand, coverTiltCommand, setCoverPosition, setCoverTilt, setCoverConfirmation } from '../state/cover-commands.ts';
   import { deviceDetail, closeDeviceDetail, finishDeviceDetailClose, openDeviceDetail } from '../state/overlay.svelte.ts';
   import { isGroupableCategory } from '../state/device-config.ts';
   import { pulse } from '../actions/pulse.ts';
@@ -39,7 +42,7 @@
   import { fmtTemp } from '../format.ts';
   import type {
     LightValue, SwitchValue, ClimateValue, SensorValue, MediaValue, FanValue, CoverValue, VacuumValue, LockValue,
-    HumidifierValue, WaterHeaterValue, MowerValue, AlarmValue, NumberValue, SelectValue, ButtonValue,
+    HumidifierValue, WaterHeaterValue, MowerValue, AlarmValue, NumberValue, SelectValue, ButtonValue, TimerValue,
   } from '../adapter/types.ts';
 
   import { m } from '../../paraglide/messages.js';
@@ -71,6 +74,21 @@
   const fan = $derived(category === 'fan' ? (cur as FanValue | undefined) : undefined);
   /* R28: die übrigen steuerbaren Domänen, je eine gemergte Sicht. */
   const cover = $derived(category === 'cover' || category === 'valve' ? (cur as CoverValue | undefined) : undefined);
+  const timer = $derived(category === 'timer' ? cur as TimerValue | undefined : undefined);
+  let timerNow = $state(0);
+  $effect(() => {
+    if (timer?.state !== 'active' || timer.finishesAt === null) return;
+    timerNow = Date.now();
+    const clock = setInterval(() => { timerNow = Date.now(); }, 1000);
+    return () => clearInterval(clock);
+  });
+  const timerTime = $derived.by(() => {
+    if (timer?.state !== 'active' || timer.finishesAt === null) return timer?.remaining;
+    if (!timerNow) return null;
+    const seconds = Math.max(0, Math.ceil((timer.finishesAt - timerNow) / 1000));
+    return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+      .map((part) => String(part).padStart(2, '0')).join(':');
+  });
   const coverDomain = $derived<'cover' | 'valve'>(category === 'valve' ? 'valve' : 'cover');
   const vacuum = $derived(category === 'vacuum' ? (cur as VacuumValue | undefined) : undefined);
   const lock = $derived(category === 'lock' ? (cur as LockValue | undefined) : undefined);
@@ -691,6 +709,17 @@
                 </section>
               {/if}
             {/if}
+            {#if category === 'cover'}
+              {@const confirmation = !!deviceManager.config.devices[entityId]?.coverConfirm}
+              <section class="ld-section ld-switch-row">
+                <span id="cover-confirm-label">{m.dev_cover_confirm()}</span>
+                <button class="re-toggle pressable" type="button" role="switch"
+                        aria-checked={confirmation} class:is-on={confirmation}
+                        aria-labelledby="cover-confirm-label" onclick={() => setCoverConfirmation(entityId, !confirmation)}>
+                  <span class="re-toggle-knob"></span>
+                </button>
+              </section>
+            {/if}
           {:else if category === 'vacuum'}
             {#if vacuum}
               <section class="ld-section">
@@ -915,6 +944,25 @@
                       <span class="choice-check" aria-hidden="true"><Icon name="i-check" /></span>
                     </button>
                   {/each}
+                </div>
+              </section>
+            {/if}
+          {:else if category === 'timer'}
+            {#if timer && timer.state !== 'unavailable'}
+              <section class="ld-section">
+                <span class="caps-label">{timer.state === 'active' ? m.dev_timer_running() : timer.state === 'paused' ? m.dev_paused() : m.dev_timer_ready()}</span>
+                {#if timerTime}<p class="ld-big-value num">{timerTime}</p>{/if}
+              </section>
+              <section class="ld-section">
+                <div class="action-row" role="group" aria-label={device.name}>
+                  <button class="action-btn pressable" type="button" disabled={pending || timer.state === 'active'}
+                          onclick={() => timerCommand(entityId, 'start')}>
+                    <Icon name="i-play" cls="icon icon-md" /><span>{timer.state === 'paused' ? m.dev_timer_resume() : m.dev_start()}</span>
+                  </button>
+                  <button class="action-btn pressable" type="button" disabled={pending || timer.state === 'idle'}
+                          onclick={() => timerCommand(entityId, 'cancel')}>
+                    <Icon name="i-stop" cls="icon icon-md" /><span>{m.dev_timer_cancel()}</span>
+                  </button>
                 </div>
               </section>
             {/if}

@@ -369,6 +369,12 @@ export interface ButtonValue {
   pressedAt: number | null;
 }
 
+export interface TimerValue {
+  state: 'idle' | 'active' | 'paused' | 'unavailable';
+  finishesAt: number | null;
+  remaining: string | null;
+}
+
 /* ── Read-only-Value-Shapes (ADR-018): kein Overlay, keine optimistische
    Überlagerung. Sie fließen durch denselben `subscribe_entities`-Kanal, landen
    im EntityStore und werden plain-reaktiv gelesen (nie über mergePatch/

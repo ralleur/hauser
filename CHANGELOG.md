@@ -3,6 +3,12 @@
 All notable user-visible changes to Hauser are documented here. The project uses
 Semantic Versioning for its public release line.
 
+## [0.55.1] - 2026-11-29
+
+- Reminders: delete a note directly from its menu after confirmation. Completed reminders can be deleted from the table.
+- Motorised windows and blinds: enable movement confirmation for individual devices. Stop still responds immediately.
+- Home Assistant timer helpers can be assigned to a room. Start, resume or cancel a timer and see its remaining time in the device sheet.
+
 ## [0.55.0] - 2026-11-26
 
 - Reminders: permanently delete an individual open or completed note from the reminders table in web and native iOS. Deletion is confirmed and applies to the list where the note is stored.

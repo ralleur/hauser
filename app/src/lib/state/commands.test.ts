@@ -2,7 +2,13 @@ import { pressRemoteKey, remoteEntityFor } from './remote-keys.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { runtime } from '../adapter/runtime.svelte.ts';
 import { mergePatch } from '../adapter/overlay.ts';
+import { coverCommand, setCoverPosition } from './cover-commands.ts';
+import { timerCommand, toggleDevice } from './device-commands.ts';
+import { haToValue } from '../adapter/ha-entities.ts';
 import type { Light } from './app.svelte.ts';
+import { parseDeviceConfig } from './device-config.ts';
+import { deviceManager } from './device-manager.svelte.ts';
+import { phoneActionConfig, togglePhoneAction } from './phone-action.svelte.ts';
 import { HOSTILE_LIGHT_TAPS } from '../stresshaus/hostile-home.ts';
 import {
   mergedLight,
@@ -12,8 +18,68 @@ import {
   shouldConfirmHomeOff,
   toggleVacationMode,
   vacationModeActive,
-  toggleDevice,
 } from './commands.ts';
+
+it('erkennt aktive und pausierte HA-Timer und startet oder bricht sie über den Timer-Dienst ab', () => {
+  const entityId = 'timer.bad';
+  const end = '2026-11-29T21:00:00+00:00';
+  expect(haToValue(entityId, { state: 'active', attributes: { finishes_at: end, duration: '0:05:00' } }))
+    .toEqual({ state: 'active', finishesAt: Date.parse(end), remaining: '0:05:00' });
+  expect(haToValue(entityId, { state: 'paused', attributes: { remaining: '0:02:00' } }))
+    .toEqual({ state: 'paused', finishesAt: null, remaining: '0:02:00' });
+  const dispatch = vi.spyOn(runtime, 'dispatch').mockImplementation(() => {});
+  try {
+    timerCommand(entityId, 'start');
+    timerCommand(entityId, 'cancel');
+    expect(dispatch.mock.calls.map(([command, optimistic]) => [command.domain, command.service, command.data, optimistic])).toEqual([
+      ['timer', 'start', {}, { state: 'active' }],
+      ['timer', 'cancel', {}, { state: 'idle' }],
+    ]);
+  } finally {
+    dispatch.mockRestore();
+  }
+});
+
+describe('Bewegungsbestätigung für Rollos und Fenster', () => {
+  it('wartet bei geschützten Fahrbefehlen auf Zustimmung und sendet Stopp direkt', async () => {
+    const entityId = 'cover.dachfenster';
+    const groupId = 'group.dachfenster';
+    const config = deviceManager.config;
+    const phoneActionEntity = phoneActionConfig.entityId;
+    phoneActionConfig.entityId = entityId;
+    deviceManager.config = parseDeviceConfig(JSON.stringify({
+      version: 1,
+      devices: { [entityId]: { coverConfirm: true } },
+      groups: { [groupId]: { category: 'cover', roomId: 'bad', origin: entityId, members: [entityId, 'cover.rollo'] } },
+    }));
+    const confirm = vi.fn().mockReturnValue(false);
+    vi.stubGlobal('window', { confirm });
+    const dispatch = vi.spyOn(runtime, 'dispatch').mockImplementation(() => {});
+    try {
+      coverCommand(entityId, 'cover', 'open');
+      setCoverPosition(groupId, 'cover', 45);
+      togglePhoneAction();
+      await vi.dynamicImportSettled();
+      expect(confirm).toHaveBeenCalledTimes(3);
+      expect(dispatch).not.toHaveBeenCalled();
+
+      coverCommand(entityId, 'cover', 'stop');
+      coverCommand('cover.freies_rollo', 'cover', 'close');
+      expect(confirm).toHaveBeenCalledTimes(3);
+
+      confirm.mockReturnValue(true);
+      setCoverPosition(entityId, 'cover', 45);
+      expect(dispatch.mock.calls.map(([command]) => command.service)).toEqual([
+        'stop_cover', 'close_cover', 'set_cover_position',
+      ]);
+    } finally {
+      dispatch.mockRestore();
+      vi.unstubAllGlobals();
+      deviceManager.config = config;
+      phoneActionConfig.entityId = phoneActionEntity;
+    }
+  });
+});
 
 describe('Stresshaus #44/#45: Lampenkachel während einer neuen Raumzuordnung', () => {
   it.each(HOSTILE_LIGHT_TAPS)('$roomId: schaltet das HA-Ziel der noch sichtbaren Kachel', ({ id, entityId }) => {

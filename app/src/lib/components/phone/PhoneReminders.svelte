@@ -6,7 +6,7 @@
   import { longpress } from '../../actions/longpress.ts';
   import { m } from '../../../paraglide/messages.js';
   import {
-    reminders, refreshReminders, addReminder, completeReminder, hmiReminderId, canCompleteReminder,
+    reminders, refreshReminders, addReminder, completeReminder, hmiReminderId, canCompleteReminder, canDeleteReminder, deleteReminder,
   } from '../../state/reminders.svelte.ts';
   import {
     reminderRowsByPerson, reminderDisplayTitle, postitDueLabel, reminderOverdue,
@@ -57,22 +57,27 @@
   let popout = $state<{ id: string; x: number; y: number } | null>(null);
   let popoutBusy = $state(false);
   let popoutError = $state<string | null>(null);
+  let confirmingDelete = $state(false);
+  const selectedReminder = $derived(reminders.items.find((item) => item.id === popout?.id));
   let editingId = $state<string | null>(null);
   let tableOpen = $state(false);
 
   function openPopout(e: MouseEvent, reminderId: string) {
     if (!canCompleteReminder(reminderId)) return;
+    confirmingDelete = false;
     popoutError = null;
     popout = popout?.id === reminderId ? null : {
       id: reminderId,
       x: Math.min(e.clientX, window.innerWidth - 180),
-      y: Math.min(e.clientY, window.innerHeight - 96),
+      y: Math.min(e.clientY, window.innerHeight - 180),
     };
   }
 
   function openPopoutCentered(reminderId: string) {
     if (!canCompleteReminder(reminderId)) return;
-    popout = { id: reminderId, x: window.innerWidth / 2 - 90, y: window.innerHeight / 2 - 48 };
+    confirmingDelete = false;
+    popoutError = null;
+    popout = { id: reminderId, x: window.innerWidth / 2 - 90, y: window.innerHeight / 2 - 90 };
   }
 
   function closePopout(e: PointerEvent) {
@@ -82,15 +87,16 @@
     popout = null;
   }
 
-  async function confirmComplete() {
+  async function runPopoutAction(remove = false) {
     if (!popout || popoutBusy) return;
     popoutBusy = true;
+    confirmingDelete = false;
     popoutError = null;
     try {
-      await completeReminder(popout.id);
+      await (remove ? deleteReminder(popout.id) : completeReminder(popout.id));
       popout = null;
     } catch (error) {
-      popoutError = error instanceof Error ? error.message : m.notes_check_error();
+      popoutError = remove ? m.rem_delete_error() : error instanceof Error ? error.message : m.notes_check_error();
     } finally {
       popoutBusy = false;
     }
@@ -199,9 +205,15 @@
                 onclick={editSelected}>{m.notes_edit()}</button>
       {/if}
       <button class="rem-popout-btn pressable" type="button" disabled={popoutBusy}
-              onclick={confirmComplete}>
+              onclick={() => runPopoutAction()}>
         {popoutBusy ? m.phone_marking_done() : m.phone_done_check()}
       </button>
+      {#if selectedReminder && canDeleteReminder(selectedReminder)}
+        <button class="rem-popout-btn secondary pressable" type="button" disabled={popoutBusy}
+                onclick={() => { if (confirmingDelete) void runPopoutAction(true); else confirmingDelete = true; }}>
+          {confirmingDelete ? m.sys_delete_confirm() : m.sys_delete()}
+        </button>
+      {/if}
       {#if popoutError}<p class="rem-popout-error" role="alert">{popoutError}</p>{/if}
     </div>
   {/if}

@@ -16,6 +16,7 @@ const DEFAULT_ICONS_BY_CATEGORY: Record<DeviceCategory, string> = {
   number: 'i-tune',
   select: 'i-format-list-bulleted',
   button: 'i-gesture-tap',
+  timer: 'i-timer-outline',
 };
 
 export const DEFAULT_LAMP_ICON = DEFAULT_ICONS_BY_CATEGORY.light;

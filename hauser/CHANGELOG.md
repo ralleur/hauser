@@ -1,3 +1,9 @@
+## 0.55.1 - 2026-11-29
+
+- Reminders: delete directly from an open note's menu after confirmation.
+- Motorised windows and blinds: optional per-device confirmation before movement.
+- Home Assistant timer helpers can be assigned to rooms and started, resumed or cancelled from their device sheet.
+
 ## 0.55.0 - 2026-11-26
 
 - Reminders: permanently delete an individual open or completed note from the reminders table.

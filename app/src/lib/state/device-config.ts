@@ -32,7 +32,7 @@ export {
 export type DeviceCategory =
   | 'light' | 'switch' | 'fan' | 'temp' | 'info' | 'media' | 'camera'
   | 'cover' | 'valve' | 'vacuum' | 'lock' | 'humidifier' | 'water_heater' | 'mower' | 'alarm'
-  | 'number' | 'select' | 'button';
+  | 'number' | 'select' | 'button' | 'timer';
 
 /* Anzeige-Label je Kategorie (RoomEdit-Vorschläge, a11y) — übersetzt. */
 export const CATEGORY_LABELS: Record<DeviceCategory, string> = {
@@ -54,6 +54,7 @@ export const CATEGORY_LABELS: Record<DeviceCategory, string> = {
   get number() { return m.cat_number(); },
   get select() { return m.cat_select(); },
   get button() { return m.cat_button(); },
+  get timer() { return m.cat_timer(); },
 };
 
 export function categoryOf(domain: ManagedDomain): DeviceCategory {
@@ -72,6 +73,7 @@ export function categoryOf(domain: ManagedDomain): DeviceCategory {
     case 'number': case 'input_number': return 'number';
     case 'select': case 'input_select': return 'select';
     case 'button': case 'input_button': return 'button';
+    case 'timer': return 'timer';
     case 'climate': return 'temp';
     case 'sensor': case 'binary_sensor': return 'info';
     case 'media_player': return 'media';
@@ -129,6 +131,7 @@ export interface DeviceOverride {
   countsAsLight?: boolean;
   /** Rollo-Kachel: alte Ansicht oder kompakt mit Tasten; ohne Angabe groß mit Tasten. */
   coverTile?: StoredCoverTileMode;
+  coverConfirm?: true;
 }
 
 /* Gerätegruppe (Owner-Wunsch 2026-09-13): mehrere Lampen, Ventilatoren,
@@ -200,7 +203,7 @@ export function parseDeviceConfig(raw: string | null): DeviceConfig {
     const devices: Record<string, DeviceOverride> = {};
     if (obj.devices && typeof obj.devices === 'object' && !Array.isArray(obj.devices)) {
       for (const [entityId, value] of Object.entries(obj.devices as Record<string, unknown>)) {
-        if (!isManagedEntityId(entityId) || !value || typeof value !== 'object') continue;
+        if ((!isManagedEntityId(entityId) && !isGroupEntityId(entityId)) || !value || typeof value !== 'object') continue;
         const v = value as Record<string, unknown>;
         const o: DeviceOverride = {};
         if (typeof v.visible === 'boolean') o.visible = v.visible;
@@ -210,6 +213,7 @@ export function parseDeviceConfig(raw: string | null): DeviceConfig {
         if (v.showName === true) o.showName = true;
         if (typeof v.countsAsLight === 'boolean') o.countsAsLight = v.countsAsLight;
         if (v.coverTile === 'plain' || v.coverTile === 'compact') o.coverTile = v.coverTile;
+        if (v.coverConfirm === true) o.coverConfirm = true;
         devices[entityId] = o;
       }
     }

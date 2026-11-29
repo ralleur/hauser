@@ -9,7 +9,7 @@
 import type {
   AlarmValue, ButtonValue, CameraValue, CoverValue, FanValue, HumidifierValue, HvacMode, LightValue, LockValue,
   ClimateValue, MediaValue, MowerValue, NumberValue, PersonValue, SelectValue, SunValue, SensorValue, SwitchValue,
-  VacuumValue, WaterHeaterValue,
+  TimerValue, VacuumValue, WaterHeaterValue,
 } from './types.ts';
 import { reportError } from '../state/error-book.ts';
 
@@ -505,6 +505,16 @@ export function haToValue(entityId: string, raw: RawEntity, prev?: unknown): unk
   if (entityId.startsWith('number.') || entityId.startsWith('input_number.')) return haToNumber(raw);
   if (entityId.startsWith('select.') || entityId.startsWith('input_select.')) return haToSelect(raw);
   if (entityId.startsWith('button.') || entityId.startsWith('input_button.')) return haToButton(raw);
+  if (entityId.startsWith('timer.')) {
+    const { state, attributes } = raw;
+    const finishesAt = state === 'active' && typeof attributes.finishes_at === 'string' ? Date.parse(attributes.finishes_at) : NaN;
+    const remaining = state === 'paused' ? attributes.remaining : attributes.duration;
+    return {
+      state: state === 'idle' || state === 'active' || state === 'paused' ? state : 'unavailable',
+      finishesAt: Number.isFinite(finishesAt) ? finishesAt : null,
+      remaining: typeof remaining === 'string' ? remaining : null,
+    } satisfies TimerValue;
+  }
   if (entityId.startsWith('binary_sensor.')) {
     return haToSwitch(raw); // on/off-Zustand, read-only (info-Kategorie)
   }

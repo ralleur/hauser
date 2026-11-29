@@ -122,6 +122,10 @@ export function togglePhoneAction(): void {
   const entry = phoneActionEntity();
   const entityId = phoneActionConfig.entityId;
   if (!entityId) return toggleVacationMode();
+  if (entityId.startsWith('cover.')) {
+    void import('./cover-commands.ts').then(({ toggleCover }) => toggleCover(entityId, 'cover')).catch(console.error);
+    return;
+  }
   const current = runtime.merged(entityId) as Record<string, unknown> | undefined;
   const next = !phoneActionActive();
   runtime.dispatch(

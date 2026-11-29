@@ -16,7 +16,7 @@
     shoppingConfig, shoppingSort, shoppingItemOrder, sortShoppingList, undoShoppingSort,
   } from '../state/shopping-settings.svelte.ts';
   import {
-    reminders, refreshReminders, addReminder, completeReminder, hmiReminderId, canCompleteReminder,
+    reminders, refreshReminders, addReminder, completeReminder, hmiReminderId, canCompleteReminder, canDeleteReminder, deleteReminder,
   } from '../state/reminders.svelte.ts';
   import {
     reminderRowsByPerson, reminderDisplayTitle, postitDueLabel, reminderOverdue,
@@ -94,6 +94,8 @@
   let popout = $state<{ id: string; x: number; y: number } | null>(null);
   let popoutBusy = $state(false);
   let popoutError = $state<string | null>(null);
+  let confirmingDelete = $state(false);
+  const selectedReminder = $derived(reminders.items.find((item) => item.id === popout?.id));
   let editingId = $state<string | null>(null);
   let tableOpen = $state(false);
   /* Bewohner-Dialog: 'new' legt an, eine Personen-ID benennt um. */
@@ -101,13 +103,21 @@
 
   function openPopout(e: MouseEvent, reminderId: string) {
     if (!canCompleteReminder(reminderId)) return;
+    confirmingDelete = false;
     popoutError = null;
     popout = popout?.id === reminderId ? null : {
       id: reminderId,
       /* an der Tipp-Stelle, aber im Viewport gehalten */
       x: Math.min(e.clientX, window.innerWidth - 180),
-      y: Math.min(e.clientY, window.innerHeight - 96),
+      y: Math.min(e.clientY, window.innerHeight - 180),
     };
+  }
+
+  function openPopoutCentered(reminderId: string) {
+    if (!canCompleteReminder(reminderId)) return;
+    confirmingDelete = false;
+    popoutError = null;
+    popout = { id: reminderId, x: window.innerWidth / 2 - 90, y: window.innerHeight / 2 - 90 };
   }
 
   function closePopout(e: PointerEvent) {
@@ -117,15 +127,16 @@
     popout = null;
   }
 
-  async function confirmComplete() {
+  async function runPopoutAction(remove = false) {
     if (!popout || popoutBusy) return;
     popoutBusy = true;
+    confirmingDelete = false;
     popoutError = null;
     try {
-      await completeReminder(popout.id);
+      await (remove ? deleteReminder(popout.id) : completeReminder(popout.id));
       popout = null;
     } catch (error) {
-      popoutError = error instanceof Error ? error.message : m.notes_check_error();
+      popoutError = remove ? m.rem_delete_error() : error instanceof Error ? error.message : m.notes_check_error();
     } finally {
       popoutBusy = false;
     }
@@ -266,7 +277,7 @@
                 <button class="rem-card pressable" type="button" style={postitStyle(entry.color)}
                         class:is-selected={popout?.id === item.id}
                         aria-label={m.rem_context_menu({ title: reminderDisplayTitle(item.title, persons) })}
-                        use:longpress={{ onLongPress: () => { if (canCompleteReminder(item.id)) popout = { id: item.id, x: window.innerWidth / 2 - 90, y: window.innerHeight / 2 - 48 }; } }}
+                        use:longpress={{ onLongPress: () => openPopoutCentered(item.id) }}
                         onclick={(e) => openPopout(e, item.id)}>
                   <p class="rem-card-title">{reminderDisplayTitle(item.title, persons)}</p>
                   {#if postitDueLabel(item)}
@@ -294,7 +305,7 @@
     </aside>
   </div>
 
-  <!-- Zentrale Zettel bearbeiten oder abhaken, HA-Listen nur abhaken. -->
+  <!-- Bearbeiten und Löschen erscheinen, wenn die Quelle es unterstützt. -->
   {#if popout}
     <div class="rem-popout" use:bodyPortal style="left: {popout.x}px; top: {popout.y}px" role="dialog"
          aria-label={m.notes_reminder_menu()}>
@@ -303,9 +314,15 @@
                 onclick={editSelected}>{m.notes_edit()}</button>
       {/if}
       <button class="rem-popout-btn pressable" type="button" disabled={popoutBusy}
-              onclick={confirmComplete}>
+              onclick={() => runPopoutAction()}>
         {popoutBusy ? 'Wird abgehakt …' : 'Erledigt ✓'}
       </button>
+      {#if selectedReminder && canDeleteReminder(selectedReminder)}
+        <button class="rem-popout-btn secondary pressable" type="button" disabled={popoutBusy}
+                onclick={() => { if (confirmingDelete) void runPopoutAction(true); else confirmingDelete = true; }}>
+          {confirmingDelete ? m.sys_delete_confirm() : m.sys_delete()}
+        </button>
+      {/if}
       {#if popoutError}<p class="rem-popout-error" role="alert">{popoutError}</p>{/if}
     </div>
   {/if}

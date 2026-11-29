@@ -7,7 +7,8 @@
      im Icon-Feld; info/temp/media tragen zusätzlich eine kleine Wert-Zeile. */
   import Icon from './Icon.svelte';
   import { fittext } from '../actions/fittext.ts';
-  import { coverCommand, mergedDevice, devicePending, deviceUnconfirmed, deviceReconcile } from '../state/commands.ts';
+  import { mergedDevice, devicePending, deviceUnconfirmed, deviceReconcile } from '../state/commands.ts';
+  import { coverCommand } from '../state/cover-commands.ts';
   import { coverHasTileButtons, tapDevice, tapToggles } from '../state/device-tap.ts';
   import { pulse } from '../actions/pulse.ts';
   import { longpress } from '../actions/longpress.ts';
