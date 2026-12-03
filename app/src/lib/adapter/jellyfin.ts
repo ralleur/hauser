@@ -17,7 +17,7 @@
    in localStorage (Leitplanke docs/04, docs/08).
    ============================================ */
 
-import type { BaseItemDto, ItemsResponse } from './jellyfin-map.ts';
+import { secondsToTicks, type BaseItemDto, type ItemsResponse } from './jellyfin-map.ts';
 import {
   buildDeviceProfile,
   resolveStreamUrl,
@@ -50,6 +50,11 @@ export class JellyfinAuthError extends Error {
 export interface JellyfinSession {
   AccessToken: string;
   User: { Id: string; Name?: string };
+}
+
+export interface JellyfinRemotePlayer {
+  Id: string;
+  DeviceName: string;
 }
 
 export interface ItemsQuery {
@@ -324,6 +329,22 @@ export class JellyfinClient {
     this.#report('/Sessions/Playing/Stopped', report);
   }
 
+  async remotePlayers(): Promise<JellyfinRemotePlayer[]> {
+    const query = qs({ controllableByUserId: this.#requireUser() });
+    const sessions = await this.#get<Array<JellyfinRemotePlayer & {
+      DeviceId?: string;
+      SupportsRemoteControl?: boolean;
+      PlayableMediaTypes?: string[];
+    }>>(`/Sessions?${query}`);
+    return sessions.filter((session) => session.DeviceId !== this.deviceId && session.Id && session.DeviceName
+      && session.SupportsRemoteControl && session.PlayableMediaTypes?.includes('Video'));
+  }
+
+  async playRemotely(sessionId: string, itemId: string, startSeconds: number): Promise<void> {
+    const query = qs({ playCommand: 'PlayNow', itemIds: itemId, startPositionTicks: secondsToTicks(startSeconds) });
+    await this.#post(`/Sessions/${encodeURIComponent(sessionId)}/Playing?${query}`, {});
+  }
+
   /* ── intern ── */
 
   #requireUser(): string {
@@ -358,7 +379,7 @@ export class JellyfinClient {
       throw new JellyfinAuthError('Jellyfin-Session abgelaufen');
     }
     if (!res.ok) throw new Error(`Jellyfin ${path}: HTTP ${res.status}`);
-    return (await res.json()) as T;
+    return res.status === 204 ? undefined as T : (await res.json()) as T;
   }
 
   /** Fire-and-forget-Report (Sessions/Playing*): best-effort wie logout — ein

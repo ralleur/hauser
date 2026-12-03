@@ -75,6 +75,10 @@
   /* R28: die übrigen steuerbaren Domänen, je eine gemergte Sicht. */
   const cover = $derived(category === 'cover' || category === 'valve' ? (cur as CoverValue | undefined) : undefined);
   const timer = $derived(category === 'timer' ? cur as TimerValue | undefined : undefined);
+  let timerMinutes = $state('');
+  const validTimerMinutes = $derived(timerMinutes === '' || (/^\d+$/.test(timerMinutes)
+    && Number(timerMinutes) > 0 && Number.isSafeInteger(Number(timerMinutes) * 60)));
+  $effect(() => { if (entityId) timerMinutes = ''; });
   let timerNow = $state(0);
   $effect(() => {
     if (timer?.state !== 'active' || timer.finishesAt === null) return;
@@ -954,9 +958,16 @@
                 {#if timerTime}<p class="ld-big-value num">{timerTime}</p>{/if}
               </section>
               <section class="ld-section">
+                {#if timer.state === 'idle'}
+                  <label>
+                    <span class="caps-label">{m.time_picker_minutes()}</span>
+                    <input class="ld-code-input num" type="text" inputmode="numeric" bind:value={timerMinutes} />
+                  </label>
+                {/if}
                 <div class="action-row" role="group" aria-label={device.name}>
-                  <button class="action-btn pressable" type="button" disabled={pending || timer.state === 'active'}
-                          onclick={() => timerCommand(entityId, 'start')}>
+                  <button class="action-btn pressable" type="button"
+                          disabled={pending || timer.state === 'active' || (timer.state === 'idle' && !validTimerMinutes)}
+                          onclick={() => timerCommand(entityId, 'start', timer.state === 'idle' && timerMinutes !== '' ? Number(timerMinutes) : undefined)}>
                     <Icon name="i-play" cls="icon icon-md" /><span>{timer.state === 'paused' ? m.dev_timer_resume() : m.dev_start()}</span>
                   </button>
                   <button class="action-btn pressable" type="button" disabled={pending || timer.state === 'idle'}

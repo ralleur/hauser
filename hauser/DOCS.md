@@ -21,7 +21,7 @@ installation uses.
 3. Select **Hauser**, choose **Install**, then **Start**.
 4. Choose **Open Web UI**.
 
-The [Hauser Wiki](https://ralleur.github.io/hauser/docs/) explains every
+The [Hauser Wiki](https://hauserhome.app/docs/) explains every
 feature and the first setup step by step.
 
 Apps require Home Assistant OS or a Supervised installation. Home Assistant
@@ -156,7 +156,7 @@ runtime user and only then serves.
 ## Versions and updates
 
 The App carries the same version as the Hauser release it packages — this
-documentation describes `0.55.1`. The Supervisor resolves the image as
+documentation describes `0.55.2`. The Supervisor resolves the image as
 `ghcr.io/ralleur/hauser:<version>` from the manifest, and the release gate
 refuses a manifest version without a matching published image. Updates arrive
 through Home Assistant's normal App update flow; the changelog shipped with the

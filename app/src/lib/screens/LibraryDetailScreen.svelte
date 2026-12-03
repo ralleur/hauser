@@ -3,8 +3,8 @@
   import {
     appState, libItem, resumeTarget, epOf, openPlayer,
   } from '../state/app.svelte.ts';
-  import { hydrateDetail, isHydrating } from '../state/library.svelte.ts';
-  import { jellyfin } from '../adapter/jellyfin.ts';
+  import { hydrateDetail, isHydrating, usingLiveLibrary } from '../state/library.svelte.ts';
+  import { jellyfin, type JellyfinRemotePlayer } from '../adapter/jellyfin.ts';
   import { showScreen } from '../state/nav.svelte.ts';
   import { fmtRuntime, fmtResume } from '../format.ts';
 
@@ -12,6 +12,35 @@
   let { phone = false, titleAnchor = $bindable() }: { phone?: boolean; titleAnchor?: HTMLHeadingElement } = $props();
   const item = $derived(libItem(appState.library.currentId));
   const t = $derived(item ? resumeTarget(item) : null);
+  let remotePlayers = $state<JellyfinRemotePlayer[] | null>(null);
+  let remoteTarget: { id: string; seconds: number } | null = null;
+  let remoteBusy = $state(false);
+  let remoteStatus = $state<'error' | 'sent' | null>(null);
+  const remoteItemId = $derived(item?.type === 'series' ? t?.ep?.jfId : item?.id);
+
+  async function findPlayers() {
+    if (!remoteItemId || remoteBusy) return;
+    remoteTarget = { id: remoteItemId, seconds: t?.pos ?? 0 };
+    remoteBusy = true;
+    remoteStatus = null;
+    remotePlayers = null;
+    try { remotePlayers = await jellyfin.remotePlayers(); }
+    catch { remoteStatus = 'error'; }
+    finally { remoteBusy = false; }
+  }
+
+  async function playRemotely(sessionId: string) {
+    if (!remoteTarget || remoteTarget.id !== remoteItemId || remoteBusy) return;
+    remoteBusy = true;
+    remoteStatus = null;
+    try {
+      await jellyfin.playRemotely(sessionId, remoteTarget.id, remoteTarget.seconds);
+      remotePlayers = null;
+      remoteStatus = 'sent';
+    } catch { remoteStatus = 'error'; }
+    finally { remoteBusy = false; }
+  }
+
   const isSeries = $derived(item?.type === 'series');
 
   // Live: echte Staffeln/Folgen beim Öffnen nachladen (idempotent, No-op im Fake).
@@ -82,10 +111,30 @@
           <button class="btn-primary pressable" type="button" disabled={!canPlay} onclick={() => play(t.pos)}>
             <Icon name="i-play" cls="icon icon-md" /><span>{playLabel}</span>
           </button>
+          {#if usingLiveLibrary && remoteItemId}
+            <button class="circle-btn pressable" type="button" disabled={remoteBusy} onclick={findPlayers}
+                    aria-label={m.library_remote_play()} title={m.library_remote_play()}>
+              <Icon name="i-television" cls="icon icon-md" />
+            </button>
+          {/if}
           {#if t.resume && canPlay}<button class="btn-hero-ghost pressable" type="button" onclick={() => play(0)}>{m.library_from_start()}</button>{/if}
         </div>
       </div>
     </div>
+    {#if remotePlayers || remoteStatus}
+      <section class="detail-section" aria-label={m.library_remote_play()}>
+        {#if remoteStatus}<p role="status">{remoteStatus === 'sent' ? m.library_remote_sent() : m.library_remote_error()}</p>{/if}
+        {#if remotePlayers}
+          <div class="season-row">
+            {#each remotePlayers as player (player.Id)}
+              <button class="season-pill pressable" disabled={remoteBusy} type="button" onclick={() => playRemotely(player.Id)}>{player.DeviceName}</button>
+            {:else}
+              <p role="status">{m.library_remote_empty()}</p>
+            {/each}
+          </div>
+        {/if}
+      </section>
+    {/if}
     <p class="detail-overview">{item.overview}</p>
     {#if isSeries && loadingEpisodes}
       <section class="detail-section">

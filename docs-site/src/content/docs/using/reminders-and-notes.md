@@ -20,4 +20,4 @@ The people on the pinboard come from Home Assistant persons. Tap a name to renam
 - **Add a reminder for ...** at the bottom of a person's column. Type, then **Save entry**.
 - A reminder can carry a date and a **Show on the lock screen from** date, so it appears in standby only when it matters.
 - Tap a note to edit it or mark it as done.
-- Select **Delete** in an open note's menu and confirm to remove it from its source list. **Show all reminders as a table** also offers **Delete** for completed reminders.
+- Open a note, choose **Delete**, and confirm to remove it from its source list. Completed notes also offer **Delete** from the note itself or from **Show all reminders as a table**.

@@ -23,7 +23,7 @@ A device is a Home Assistant entity in a room. A tap does the obvious thing. A l
 | Lawn mower | Mow or pause | Dock |
 | Alarm panel | Arm or disarm | Asks for a code only when the device needs one |
 | Number, select, button | Set, choose, press | |
-| Timer | Opens the sheet | Start with the configured Home Assistant duration, resume, cancel and see the remaining time. |
+| Timer | Opens the sheet | Enter a duration in minutes or leave it blank to use the Home Assistant default. Resume a paused timer, cancel it or check the remaining time. |
 | Sensor | Shows the value | Details. A sensor without a symbol picks one from its device class, unit or name. |
 | Binary sensor (window, door, motion) | Feeds the [windows and motion](/docs/using/windows-and-motion/) strip | |
 | Camera | Shows the live picture | Movable pop-out. See [Cameras](/docs/using/cameras/). |

@@ -30,9 +30,11 @@ it('erkennt aktive und pausierte HA-Timer und startet oder bricht sie über den 
   const dispatch = vi.spyOn(runtime, 'dispatch').mockImplementation(() => {});
   try {
     timerCommand(entityId, 'start');
+    timerCommand(entityId, 'start', 7);
     timerCommand(entityId, 'cancel');
     expect(dispatch.mock.calls.map(([command, optimistic]) => [command.domain, command.service, command.data, optimistic])).toEqual([
       ['timer', 'start', {}, { state: 'active' }],
+      ['timer', 'start', { duration: 420 }, { state: 'active' }],
       ['timer', 'cancel', {}, { state: 'idle' }],
     ]);
   } finally {

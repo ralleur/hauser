@@ -3,6 +3,14 @@
 All notable user-visible changes to Hauser are documented here. The project uses
 Semantic Versioning for its public release line.
 
+## [0.55.2] - 2026-12-03
+
+- Set a custom duration when starting an idle Home Assistant timer in web and native iOS.
+- Delete completed reminders directly from the note menu in web and native iOS.
+- Selecting 24 hours scrolls to the additional weather forecast when the provider supplies it.
+- Start playback on a compatible Jellyfin device from the library in web and native iOS.
+- Restore the guide home link in the documentation sidebar and update the add-on’s wiki link.
+
 ## [0.55.1] - 2026-11-29
 
 - Reminders: delete a note directly from its menu after confirmation. Completed reminders can be deleted from the table.

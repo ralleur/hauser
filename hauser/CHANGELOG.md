@@ -1,3 +1,11 @@
+## 0.55.2 - 2026-12-03
+
+- Set the duration when starting an idle Home Assistant timer.
+- Delete completed reminders directly from the note menu.
+- Show the additional weather forecast when selecting 24 hours and the provider supplies it.
+- Start playback on a compatible Jellyfin device from Hauser’s library.
+- Correct the wiki link in the add-on documentation.
+
 ## 0.55.1 - 2026-11-29
 
 - Reminders: delete directly from an open note's menu after confirmation.

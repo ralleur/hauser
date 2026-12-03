@@ -131,7 +131,8 @@ export function pressButton(entityId: string, domain: 'button' | 'input_button')
   runtime.dispatch({ entityId, domain, service: 'press', data: {}, queuedAt: Date.now() }, {});
 }
 
-export function timerCommand(entityId: string, service: 'start' | 'cancel'): void {
+export function timerCommand(entityId: string, service: 'start' | 'cancel', durationMinutes?: number): void {
   const state = service === 'start' ? 'active' : 'idle';
-  runtime.dispatch({ entityId, domain: 'timer', service, data: {}, queuedAt: Date.now() }, { state } satisfies Partial<TimerValue>);
+  const data = service === 'start' && durationMinutes !== undefined ? { duration: durationMinutes * 60 } : {};
+  runtime.dispatch({ entityId, domain: 'timer', service, data, queuedAt: Date.now() }, { state } satisfies Partial<TimerValue>);
 }

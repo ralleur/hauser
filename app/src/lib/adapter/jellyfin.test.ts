@@ -35,6 +35,25 @@ function authedClient(responder: (url: string, init?: RequestInit) => Response) 
   return { client, calls };
 }
 
+it('finds controllable Jellyfin video players and sends playback with a resume position', async () => {
+  const tv = { Id: 'tv', DeviceName: 'Living room TV', DeviceId: 'other', SupportsRemoteControl: true, PlayableMediaTypes: ['Video'] };
+  const { client, calls } = authedClient((url) => new URL(url).pathname === '/Sessions' ? jsonResponse([
+    tv,
+    { ...tv, Id: 'self', DeviceId: 'dev-fixed' },
+    { ...tv, Id: 'audio', PlayableMediaTypes: ['Audio'] },
+    { ...tv, Id: 'offline', SupportsRemoteControl: false },
+  ]) : new Response(null, { status: 204 }));
+
+  expect(await client.remotePlayers()).toEqual([tv]);
+  expect(new URL(calls[0].url).searchParams.get('controllableByUserId')).toBe('user-9');
+  await client.playRemotely(tv.Id, 'movie', 12);
+
+  const request = new URL(calls[1].url);
+  expect(request.pathname).toBe('/Sessions/tv/Playing');
+  expect(Object.fromEntries(request.searchParams)).toEqual({ playCommand: 'PlayNow', itemIds: 'movie', startPositionTicks: '120000000' });
+  expect(calls[1].init?.method).toBe('POST');
+});
+
 describe('Auth-Header', () => {
   it('enthält Client/Device/DeviceId/Version, aber ohne Token vor dem Login', () => {
     const c = new JellyfinClient({ baseUrl: BASE, deviceId: 'dev-fixed', token: null, userId: null });

@@ -17,6 +17,14 @@
 
   let dialog: HTMLDialogElement;
   let hoursShown = $state(12);
+  let hourlyStrip: HTMLDivElement;
+  async function selectHours(count: number) {
+    hoursShown = count;
+    await tick();
+    const firstNewHour = count === 24 ? hourlyStrip.children[12] as HTMLElement | undefined : undefined;
+    if (firstNewHour) hourlyStrip.scrollLeft += firstNewHour.getBoundingClientRect().left - hourlyStrip.getBoundingClientRect().left;
+    else hourlyStrip.scrollLeft = 0;
+  }
   let closing = $state(false);
   let now = $state(Date.now());
   let bottomInset = $state(0);
@@ -111,12 +119,12 @@
     <div class="weather-right">
       <section class="weather-card weather-hourly"><div class="weather-section-heading"><h2>{m.weather_ui_hourly_forecast()}</h2>
         <div class="weather-actions">
-        <div class="weather-range" role="group" aria-label={m.weather_ui_forecast_range()}>
-          {#each [12, 24] as count}<button class="pressable" class:is-selected={hoursShown === count} aria-pressed={hoursShown === count} onclick={() => { hoursShown = count; }}>{count} h</button>{/each}
-        </div>
+        {#if hours.length > 12}<div class="weather-range" role="group" aria-label={m.weather_ui_forecast_range()}>
+          {#each [12, 24] as count}<button class="pressable" class:is-selected={hoursShown === count} aria-pressed={hoursShown === count} onclick={() => selectHours(count)}>{count} h</button>{/each}
+        </div>{/if}
           <button class="pressable" disabled={weatherView.loading} onclick={() => refreshWeather()} aria-label={m.weather_ui_refresh_weather()}><Icon name="i-refresh" /></button>
         </div></div>
-        <div class="weather-hours">{#each hours.slice(0, hoursShown) as hour}<div class="weather-hour"><span>{time(hour.time)}</span><Icon name={weatherConditionIcon(hour.condition)} /><strong>{value(hour.temp, '°')}</strong><small class="rain-chance">{value(hour.rainChance, ' %')}</small></div>{:else}<p>{m.weather_ui_no_hourly_forecast_available()}</p>{/each}</div>
+        <div class="weather-hours" bind:this={hourlyStrip}>{#each hours.slice(0, hoursShown) as hour}<div class="weather-hour"><span>{time(hour.time)}</span><Icon name={weatherConditionIcon(hour.condition)} /><strong>{value(hour.temp, '°')}</strong><small class="rain-chance">{value(hour.rainChance, ' %')}</small></div>{:else}<p>{m.weather_ui_no_hourly_forecast_available()}</p>{/each}</div>
       </section>
       <div class="weather-bottom">
         <section class="weather-card weather-week"><h2>{m.weather_ui_weekly_forecast()}</h2>

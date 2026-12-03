@@ -63,7 +63,8 @@
   let tableOpen = $state(false);
 
   function openPopout(e: MouseEvent, reminderId: string) {
-    if (!canCompleteReminder(reminderId)) return;
+    const item = reminders.items.find((entry) => entry.id === reminderId);
+    if (!item || (item.completed ? !canDeleteReminder(item) : !canCompleteReminder(reminderId))) return;
     confirmingDelete = false;
     popoutError = null;
     popout = popout?.id === reminderId ? null : {
@@ -74,7 +75,8 @@
   }
 
   function openPopoutCentered(reminderId: string) {
-    if (!canCompleteReminder(reminderId)) return;
+    const item = reminders.items.find((entry) => entry.id === reminderId);
+    if (!item || (item.completed ? !canDeleteReminder(item) : !canCompleteReminder(reminderId))) return;
     confirmingDelete = false;
     popoutError = null;
     popout = { id: reminderId, x: window.innerWidth / 2 - 90, y: window.innerHeight / 2 - 90 };
@@ -163,11 +165,12 @@
         {#if row.done.length}
           <span class="rem-done-sep" aria-hidden="true"></span>
           {#each row.done as item (item.id)}
-            <div class="rem-card is-done" style={postitStyle(personColorId(person))}
-                 aria-label="Erledigt: {reminderDisplayTitle(item.title, persons)}">
+            <button class="rem-card is-done pressable" type="button" style={postitStyle(personColorId(person))}
+                       class:is-selected={popout?.id === item.id}
+                       disabled={!canDeleteReminder(item)} onclick={(event) => openPopout(event, item.id)}>
               <p class="rem-card-title">{reminderDisplayTitle(item.title, persons)}</p>
               <span class="rem-card-due">{m.phone_done_check()}</span>
-            </div>
+            </button>
           {/each}
         {/if}
       </div>
@@ -199,15 +202,19 @@
 
   {#if popout}
     <div class="rem-popout" use:bodyPortal style="left: {popout.x}px; top: {popout.y}px" role="dialog"
-         aria-label={m.notes_reminder_menu()}>
-      {#if hmiReminderId(popout.id)}
+         aria-label={selectedReminder?.completed
+           ? m.rem_context_menu({ title: reminderDisplayTitle(selectedReminder.title, persons) })
+           : m.notes_reminder_menu()}>
+      {#if !selectedReminder?.completed && hmiReminderId(popout.id)}
         <button class="rem-popout-btn secondary pressable" type="button" disabled={popoutBusy}
                 onclick={editSelected}>{m.notes_edit()}</button>
       {/if}
-      <button class="rem-popout-btn pressable" type="button" disabled={popoutBusy}
-              onclick={() => runPopoutAction()}>
-        {popoutBusy ? m.phone_marking_done() : m.phone_done_check()}
-      </button>
+      {#if !selectedReminder?.completed}
+        <button class="rem-popout-btn pressable" type="button" disabled={popoutBusy}
+                onclick={() => runPopoutAction()}>
+          {popoutBusy ? m.phone_marking_done() : m.phone_done_check()}
+        </button>
+      {/if}
       {#if selectedReminder && canDeleteReminder(selectedReminder)}
         <button class="rem-popout-btn secondary pressable" type="button" disabled={popoutBusy}
                 onclick={() => { if (confirmingDelete) void runPopoutAction(true); else confirmingDelete = true; }}>
