@@ -1,3 +1,7 @@
+## 0.55.3 - 2026-12-04
+
+- Rooms without smart lighting switch from the lit evening picture to the unlit night picture at the end of civil twilight.
+
 ## 0.55.2 - 2026-12-03
 
 - Set the duration when starting an idle Home Assistant timer.

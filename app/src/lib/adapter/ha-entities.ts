@@ -432,10 +432,11 @@ export function haToMedia(raw: RawEntity, prevVolume?: number): MediaValue {
    Messwert im state + `unit_of_measurement`. Nicht-numerisch/unavailable →
    value null (die UI zeigt dann „—" bzw. lässt den Node inaktiv). */
 export function haToSun(raw: RawEntity): SunValue {
-  const elevation = raw.attributes.elevation;
+  const { elevation, rising } = raw.attributes;
   return {
     day: raw.state === 'above_horizon',
     elevation: typeof elevation === 'number' && Number.isFinite(elevation) ? elevation : null,
+    ...(typeof rising === 'boolean' ? { rising } : {}),
   };
 }
 

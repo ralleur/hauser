@@ -169,6 +169,10 @@ describe('haToSun', () => {
     expect(haToSun({ state: 'above_horizon', attributes: { elevation: 1.4 } }).elevation).toBe(1.4);
     expect(haToSun({ state: 'below_horizon', attributes: { elevation: '-3' } }).elevation).toBeNull();
   });
+  it('übernimmt die Richtung der Sonne als Boolean', () => {
+    expect(haToSun({ state: 'below_horizon', attributes: { elevation: -3, rising: false } }))
+      .toEqual<SunValue>({ day: false, elevation: -3, rising: false });
+  });
 });
 
 describe('haToSensor', () => {

@@ -6,7 +6,7 @@
    ============================================ */
 
 import { appState, SUN_ENTITY } from './app.svelte.ts';
-import { DUSK_BAND_DEG, duskProgress, inDuskBand } from './dusk.ts';
+import { DUSK_BAND_DEG, duskProgress, inDuskBand, useEveningRoomImage } from './dusk.ts';
 import { simulation } from './simulation.svelte.ts';
 import { runtime } from '../adapter/runtime.svelte.ts';
 import type { SunValue } from '../adapter/types.ts';
@@ -127,6 +127,7 @@ function syncInterfaceTheme(animate: boolean): void {
   const sun: SunValue | undefined = forcedDusk === null ? observed : {
     day: forcedDusk >= 0.5,
     elevation: (forcedDusk * 2 - 1) * DUSK_BAND_DEG,
+    rising: false,
   };
   const heroPolicy = appearanceHeroPolicy(appearance.mode);
   let heroSun: SunValue | undefined;
@@ -151,6 +152,8 @@ function syncInterfaceTheme(animate: boolean): void {
     : duskProgress(null, theme === 'light');
   appState.heroSun = heroSun;
   appState.heroDusk = dusk;
+  appState.heroEvening = heroPolicy === 'evening'
+    || (heroPolicy === 'auto' && forcedDusk !== 0 && useEveningRoomImage(heroSun));
   setTheme(theme, animate, inDuskBand(dusk));
 }
 

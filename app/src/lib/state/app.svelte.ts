@@ -7,6 +7,7 @@
 
 import { showScreen } from './nav.svelte.ts';
 import { m } from '../../paraglide/messages.js';
+import type { SunValue } from '../adapter/types.ts';
 
 import {
   buildRuntimeRooms,
@@ -103,7 +104,8 @@ export const COLOR_TEMP_MAX = 6500;
 
 export const appState = $state({
   theme: 'dark' as 'dark' | 'light',
-  heroSun: undefined as { day: boolean; elevation?: number | null } | undefined,
+  heroSun: undefined as SunValue | undefined,
+  heroEvening: false,
   /* Dämmerungs-Fortschritt (Paket 4): 1 Tag, 0 Nacht, dazwischen das Band um
      den Horizont. Ohne Sonnenhöhe bleibt es beim Hartschnitt 1/0. */
   heroDusk: 1,

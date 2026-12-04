@@ -385,7 +385,7 @@ export interface TimerValue {
 /* `elevation` ist die Sonnenhöhe in Grad aus `sun.sun`. Sie trägt die
    Dämmerungs-Überblendung (Paket 4); fehlt sie, bleibt es beim Hartschnitt
    an der Tag-/Nachtgrenze. */
-export interface SunValue { day: boolean; elevation?: number | null }
+export interface SunValue { day: boolean; elevation?: number | null; rising?: boolean }
 /* Anwesenheit (Paket 8): `person.*` meldet in HA `home` bzw. eine Zone. Die
    Oberfläche braucht nur „zuhause oder nicht" plus den Anzeigenamen. */
 export interface PersonValue { home: boolean; name: string | null }

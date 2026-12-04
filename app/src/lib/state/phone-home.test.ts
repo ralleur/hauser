@@ -11,6 +11,7 @@ import phoneHomeState from './phone-home.ts?raw';
 import type { Room } from './app.svelte.ts';
 import {
   accessibleRoomSummary,
+  phoneHeroVariantForRoom,
   phoneHeroUrl,
   projectPhoneRooms,
   reconcilePhoneRoomLayer,
@@ -61,6 +62,15 @@ describe('phone home room projection', () => {
         windowOpen: false, doorOpen: false, presence: false, camera: false, climateAvailable: false,
       },
     ]);
+  });
+
+  it('uses evening and night images in rooms without lights and live state elsewhere', () => {
+    const [living, empty] = projectPhoneRooms(rooms, readers());
+    expect(phoneHeroVariantForRoom(empty, 'light', false)).toBe('light');
+    expect(phoneHeroVariantForRoom(empty, 'dark', true)).toBe('dark');
+    expect(phoneHeroVariantForRoom(empty, 'dark', false)).toBe('dark-off');
+    expect(phoneHeroVariantForRoom(living, 'dark', false)).toBe('dark');
+    expect(phoneHeroVariantForRoom({ ...living, lightsOn: 0 }, 'dark', true)).toBe('dark-off');
   });
 
   it('shows target and measured temperature in the shared climate pill', () => {
@@ -123,7 +133,7 @@ describe('phone home source, command and modal boundaries', () => {
     expect(phoneHome).toMatch(/const heroVariant = \$derived/);
     expect(phoneHome).toContain('appState.heroSun');
     expect(phoneHome).not.toContain('runtime.merged(SUN_ENTITY)');
-    expect(phoneHome).toMatch(/<RoomSummaryCard[\s\S]*?heroVariant=\{phoneHeroVariantForRoom\(room, heroVariant\)\}/);
+    expect(phoneHome).toMatch(/<RoomSummaryCard[\s\S]*?heroVariant=\{phoneHeroVariantForRoom\(room, heroVariant, appState\.heroEvening\)\}/);
     expect(phoneHomeState).toContain("from '../components/room-hero-assets.ts'");
     expect(phoneHomeState).toContain('resolveRoomHero');
     expect(roomCard).toContain('roomHeroConfig(summary.id)');

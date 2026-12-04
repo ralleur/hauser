@@ -20,7 +20,7 @@ import {
 import type {
   FanValue, LightValue, ClimateValue, MediaValue, ReconcileEvent, SwitchValue, SensorValue,
 } from '../adapter/types.ts';
-import { appState, type Light } from './app.svelte.ts';
+import { appState, type Light, type Room } from './app.svelte.ts';
 
 type RoomMetric = 'temperature' | 'humidity' | 'co2';
 let roomSensorResolver: ((roomId: string, metric: RoomMetric) => string) | null = null;
@@ -70,6 +70,13 @@ export function mergedLight(roomId: string, lightId: string): LightValue | undef
    SensorValue/MediaValue) — der Aufrufer castet kategoriebewusst. */
 export function mergedDevice(roomId: string, device: Light): unknown {
   return runtime.merged(device.entityId ?? lightEntityId(roomId, device.id));
+}
+
+export function roomHeroLightsOff(room: Room | undefined): boolean {
+  if (!room) return false;
+  const lights = room.lights.filter((device) => (device.domain ?? 'light') === 'light');
+  if (lights.length === 0) return !appState.heroEvening;
+  return lights.every((device) => (mergedDevice(room.id, device) as LightValue | undefined)?.on !== true);
 }
 
 export function mergedClimate(roomId: string): ClimateValue | null {

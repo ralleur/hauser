@@ -7,6 +7,8 @@
   import RoomImageOnboarding from '../components/RoomImageOnboarding.svelte';
   import CameraPopout from '../components/CameraPopout.svelte';
   import { appState } from '../state/app.svelte.ts';
+  import { roomHeroLightsOff } from '../state/commands.ts';
+  import { simulation } from '../state/simulation.svelte.ts';
   import { resolveRoomHero } from '../components/room-hero-assets.ts';
   import { roomHeroConfig } from '../state/room-hero-config.svelte.ts';
   import { longpress } from '../actions/longpress.ts';
@@ -220,6 +222,7 @@
         config: roomHeroConfig(id),
         sun: appState.heroSun,
         fallbackTheme: appState.theme,
+        allAssignedLightsOff: simulation.lightsOff ?? roomHeroLightsOff(slotRoom(id)),
       })));
     }).catch(() => { /* ohne Vorladen weiter */ });
   }

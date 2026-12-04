@@ -1,3 +1,5 @@
+import type { SunValue } from '../adapter/types.ts';
+
 /* ── Dämmerung (Paket 4, docs/20) ──
    Tag und Nacht wechseln nicht in einem Sprung, sondern über ein Band um den
    Horizont. Maßstab ist die Sonnenhöhe aus `sun.sun`: sie läuft in
@@ -22,4 +24,10 @@ export function duskProgress(elevation: number | null | undefined, day: boolean)
 /** Nur innerhalb des Bandes existieren zwei Bilder gleichzeitig. */
 export function inDuskBand(progress: number): boolean {
   return progress > 0 && progress < 1;
+}
+
+/** Abendlicht reicht bei sinkender Sonne bis zum Ende der bürgerlichen Dämmerung. */
+export function useEveningRoomImage(sun: SunValue | undefined): boolean {
+  const elevation = sun?.elevation;
+  return sun?.rising === false && typeof elevation === 'number' && elevation > -6;
 }

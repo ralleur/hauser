@@ -79,7 +79,7 @@
       {weather}
       transitionName={summary.id === appState.currentRoom ? 'home-room' : undefined}
       active={activeIds.includes(summary.id)}
-      heroVariant={phoneHeroVariantForRoom(summary, heroVariant)}
+      heroVariant={phoneHeroVariantForRoom(summary, heroVariant, appState.heroEvening)}
       onopen={(item) => onselect(item.id)}
     />
   {/each}

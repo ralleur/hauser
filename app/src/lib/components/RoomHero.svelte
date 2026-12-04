@@ -18,7 +18,7 @@
   import { appState } from '../state/app.svelte.ts';
   import RoomWindowWeather from './RoomWindowWeather.svelte';
   import type { LightValue } from '../adapter/types.ts';
-  import { mergedDevice } from '../state/commands.ts';
+  import { mergedDevice, roomHeroLightsOff } from '../state/commands.ts';
   import { roomLightPlacements } from '../state/immersion-light.svelte.ts';
   import { zoneBounds, zoneClipPath } from '../state/device-zone.ts';
   import { placementRotation, placementRy } from '../state/immersion-light.ts';
@@ -59,25 +59,7 @@
     const value = mergedDevice(room?.id ?? '', device) as LightValue | undefined;
     return { device, placement: placements[device.entityId], value };
   }));
-  /* Ob das Zimmer im Dunkeln liegt, entscheiden alle Lampen des Raums — nicht
-     nur die, die im Bild eine Position haben. Die Position bestimmt, wo ein
-     Lichtschein liegt; ob überhaupt Licht brennt, hat damit nichts zu tun.
-     Vorher hing beides an derselben Liste: Wer keine Lampe im Bild platziert
-     hatte, sah abends immer die beleuchtete Nachtfassung, nie `dark-off`.
-
-     Kennt Hauser im Raum gar keine Lampe, bleibt es bei der beleuchteten
-     Fassung — „keine bekannte Lampe" heißt nicht „dunkel".
-
-     Der Werkstatt-Simulator kann „alle Lichter aus" erzwingen, auch dort. */
-  const roomLightsOff = $derived.by(() => {
-    /* Nur Lampen zählen: `room.lights` trägt seit der Einrichtung auch
-       Schalter, Sauger und Rollos — ein offenes Rollo meldet „an" und hielt
-       das Zimmer sonst für beleuchtet (Befund Demo-Aufnahme 2026-09-14). */
-    const lights = (room?.lights ?? []).filter((device) => (device.domain ?? 'light') === 'light');
-    if (lights.length === 0) return false;
-    return lights.every((device) => (mergedDevice(room?.id ?? '', device) as LightValue | undefined)?.on !== true);
-  });
-  const allAssignedLightsOff = $derived(simulation.lightsOff ?? roomLightsOff);
+  const allAssignedLightsOff = $derived(simulation.lightsOff ?? roomHeroLightsOff(room));
   const showImmersion = $derived(!allAssignedLightsOff);
   /* „Lampe im Bild aus“ (R67, Owner 2026-10-19, abgenommen 2026-10-24): Das
      Raumbild zeigt die Lampen tagsüber immer und nachts brennend, sobald eine

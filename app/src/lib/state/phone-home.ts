@@ -43,16 +43,15 @@ export type PhoneHeroVariant = SharedPhoneHeroVariant;
 /* Die Demo zeigt im Raum keine Kamera (RoomControls) — dann auch kein Symbol. */
 const IS_DEMO_BUILD = import.meta.env?.VITE_DEMO === '1';
 
-/* Wie auf der grossen Buehne: Brennt nachts im Raum keine bekannte Lampe, zeigt
-   die Kachel die unbeleuchtete Nachtfassung. Kennt Hauser dort gar keine
-   Lampe, bleibt es bei der beleuchteten — „keine bekannte Lampe" heißt nicht
-   „dunkel". Tagsüber ändert sich nichts. */
+/* Ohne verknüpfte Beleuchtung bestimmt die Abenddämmerung die Nachtfassung. */
 export function phoneHeroVariantForRoom(
   summary: PhoneRoomSummary,
   base: PhoneHeroVariant,
+  evening: boolean,
 ): PhoneHeroVariant {
   if (base !== 'dark') return base;
-  return summary.lightsTotal > 0 && summary.lightsOn === 0 ? 'dark-off' : 'dark';
+  const lit = summary.lightsTotal > 0 ? summary.lightsOn > 0 : evening;
+  return lit ? 'dark' : 'dark-off';
 }
 
 /** Phone Home keeps its sun-driven light/dark input while delegating all URL,

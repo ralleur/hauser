@@ -86,7 +86,7 @@
       ? (appState.heroSun.day ? 'light' : 'dark')
       : appState.theme;
     const summary = roomSummaries.find((candidate) => candidate.id === roomId);
-    return summary ? phoneHeroVariantForRoom(summary, base) : base;
+    return summary ? phoneHeroVariantForRoom(summary, base, appState.heroEvening) : base;
   }
   const sheetHeroVariant = $derived(sheetHeroVariantFor(appState.currentRoom));
   type PhoneFeatureId = 'calendar' | 'media' | 'library-detail' | 'library' | 'energy'
@@ -425,20 +425,11 @@
   /* Paket 5 (docs/20): Nach dem Antippen liegen die Hero-Bilder der beiden
      Nachbarräume im Cache — die nächste Kachel öffnet ohne Ladepause. */
   function preloadNeighbourHeroes(roomId: string): void {
-    const base: PhoneHeroVariant = appState.heroSun
-      ? (appState.heroSun.day ? 'light' : 'dark')
-      : appState.theme;
-    /* Vorgeladen wird, was die Nachbarkachel danach wirklich anfragt — sonst
-       wärmte der Cache abends die falsche Nachtfassung. */
-    const variantFor = (id: string): PhoneHeroVariant => {
-      const summary = roomSummaries.find((candidate) => candidate.id === id);
-      return summary ? phoneHeroVariantForRoom(summary, base) : base;
-    };
     void import('../components/hero-preload.ts').then(async ({ neighbourRoomIds, preloadHeroes }) => {
       const { roomHeroConfig } = await import('../state/room-hero-config.svelte.ts');
       const ids = neighbourRoomIds(appState.rooms.map((room) => room.id), roomId);
       preloadHeroes(ids.map((id) => resolvePhoneHero(
-        import.meta.env.BASE_URL, id, variantFor(id), roomHeroConfig(id),
+        import.meta.env.BASE_URL, id, sheetHeroVariantFor(id), roomHeroConfig(id),
       )));
     }).catch(() => { /* ohne Vorladen weiter */ });
   }

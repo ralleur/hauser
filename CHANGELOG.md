@@ -3,6 +3,10 @@
 All notable user-visible changes to Hauser are documented here. The project uses
 Semantic Versioning for its public release line.
 
+## [0.55.3] - 2026-12-04
+
+- Rooms without smart lighting now show the lit evening picture after sunset and switch to the unlit night picture at the end of civil twilight. Available on web and native iOS.
+
 ## [0.55.2] - 2026-12-03
 
 - Set a custom duration when starting an idle Home Assistant timer in web and native iOS.

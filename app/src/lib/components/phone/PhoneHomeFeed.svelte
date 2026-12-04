@@ -158,7 +158,7 @@
         <RoomSummaryCard
           summary={room}
           active={currentRoom === room.id}
-          heroVariant={phoneHeroVariantForRoom(room, heroVariant)}
+          heroVariant={phoneHeroVariantForRoom(room, heroVariant, appState.heroEvening)}
           {onopen}
         />
       {/each}

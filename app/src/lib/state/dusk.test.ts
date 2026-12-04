@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DUSK_BAND_DEG, duskProgress, inDuskBand } from './dusk.ts';
+import { DUSK_BAND_DEG, duskProgress, inDuskBand, useEveningRoomImage } from './dusk.ts';
 
 describe('duskProgress', () => {
   it('ohne Sonnenhöhe bleibt es beim Hartschnitt', () => {
@@ -28,5 +28,14 @@ describe('inDuskBand', () => {
     expect(inDuskBand(0)).toBe(false);
     expect(inDuskBand(1)).toBe(false);
     expect(inDuskBand(0.5)).toBe(true);
+  });
+});
+
+describe('useEveningRoomImage', () => {
+  it('uses the lit image at dusk until the sun reaches −6°, and skips it at dawn', () => {
+    expect(useEveningRoomImage({ day: false, elevation: -5.9, rising: false })).toBe(true);
+    expect(useEveningRoomImage({ day: false, elevation: -6, rising: false })).toBe(false);
+    expect(useEveningRoomImage({ day: false, elevation: -3, rising: true })).toBe(false);
+    expect(useEveningRoomImage({ day: false })).toBe(false);
   });
 });
