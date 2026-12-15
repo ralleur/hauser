@@ -86,7 +86,12 @@ describe('offline start shell assets', () => {
     for (const asset of fullSizeHeroAssets) {
       expect(config.START_SCREEN_PRECACHE_ASSETS).not.toContain(asset);
     }
-    expect(viteConfigSource).toMatch(/urlPattern: \/\\\/\(\?:hero\|rooms\|room-images\|mdi-icons\)\\\/\//);
+    expect(viteConfigSource).toContain('urlPattern: cacheVisualAsset');
+    const cached = (path: string) => config.cacheVisualAsset({ url: new URL(path, 'https://panel.test') });
+    for (const path of ['/hero/day.avif', '/rooms/room.png', '/assets/room-images/set/light.avif', '/mdi-icons/check.svg']) {
+      expect(cached(path)).toBe(true);
+    }
+    expect(cached('/api/room-images/scenes/den')).toBe(false);
     expect(viteConfigSource).toMatch(/clientsClaim:\s*false/);
     expect(viteConfigSource).toMatch(/skipWaiting:\s*false/);
   });

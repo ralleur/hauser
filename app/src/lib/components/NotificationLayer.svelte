@@ -5,7 +5,7 @@
   import NotificationTile from './NotificationTile.svelte';
   import Icon from './Icon.svelte';
   import { nav } from '../state/nav.svelte.ts';
-  import { ambientState } from '../state/ambient.svelte.ts';
+  import { ambientState, standbyDisplay } from '../state/ambient.svelte.ts';
   import { layoutManager } from '../state/layout-manager.svelte.ts';
   import type { Component } from 'svelte';
   import { m } from '../../paraglide/messages.js';
@@ -30,7 +30,7 @@
   // The Android home surface paints its own inbox. Only notification data and
   // existing notification actions cross this DOM boundary; no native bridge.
   function publishTabletNotifications(): void {
-    window.dispatchEvent(new CustomEvent('hauser:notification-state', { detail: notifications.items.map((item) => ({
+    window.dispatchEvent(new CustomEvent('hauser:notification-state', { detail: standbyDisplay.shared ? [] : notifications.items.map((item) => ({
       ...item, iconUrl: iconAssetUrlFromId(item.icon ?? 'i-bell'),
       group: item.source === 'hauser-update' || item.source.startsWith('room-image:') ? 'system'
         : item.source.startsWith('app:') ? 'apps' : 'home',
@@ -189,7 +189,7 @@
 </script>
 
 
-{#if notifications.items.length > 0}
+{#if !standbyDisplay.shared && notifications.items.length > 0}
   <aside bind:this={layer} class="notification-layer" class:is-sidebar={sidebar} class:is-hidden={hidden} class:is-ambient={ambientState.active} aria-label={m.settings_section_notifications_label()}>
     {#if !ambientState.active}
     <button class="notification-inbox-button secondary-btn pressable" type="button" onclick={() => { inboxOpen = true; }}>

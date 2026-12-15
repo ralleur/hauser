@@ -1,7 +1,7 @@
 /* GENERIERT aus server/api-contract.mjs — nicht von Hand ändern.
    Neu erzeugen mit: node scripts/generate-api-contract.mjs */
 
-import type { AppFileListResponse, AppStatesResponse, BackupRestoreResponse, BuildInfoResponse, HaConnectionResponse, HealthResponse, HouseholdConfigModeResponse, MomentsResponse, NotificationRulesResponse, PairingClaimResponse, PairingDevicesResponse, PairingStartResponse, RemindersResponse, RemoteStatusResponse, SharedConfigResponse, ShoppingResponse } from './types.ts';
+import type { AppFileListResponse, AppStatesResponse, BackupRestoreResponse, BuildInfoResponse, HaConnectionResponse, HealthResponse, HouseholdConfigModeResponse, MomentsResponse, NotificationRulesResponse, PairingClaimResponse, PairingDevicesResponse, PairingSessionResponse, PairingStartResponse, RemindersResponse, RemoteStatusResponse, SharedConfigResponse, ShoppingResponse } from './types.ts';
 
 export const API_CONTRACT_VERSION = 1;
 
@@ -75,6 +75,11 @@ export const API_ROUTES = {
   roomImageJobSourcePreview: { methods: ['GET', 'HEAD'], path: '/api/room-image-jobs/:jobId/source-preview', area: 'room-images', access: 'admin' },
   roomImageJobCandidatePreview: { methods: ['GET', 'HEAD'], path: '/api/room-image-jobs/:jobId/previews/:candidateId', area: 'room-images', access: 'admin' },
   roomImageJobFinalPreview: { methods: ['GET', 'HEAD'], path: '/api/room-image-jobs/:jobId/final-previews/:variant', area: 'room-images', access: 'admin' },
+  roomScene: { methods: ['GET'], path: '/api/room-images/scenes/:roomId', area: 'room-images', access: 'admin' },
+  roomSceneLightMap: { methods: ['POST'], path: '/api/room-image-assets/:assetId/light-map', area: 'room-images', access: 'admin' },
+  roomSceneSave: { methods: ['PUT'], path: '/api/room-image-assets/:assetId/scenes/:roomId', area: 'room-images', access: 'admin' },
+  roomSceneTransition: { methods: ['POST'], path: '/api/room-image-assets/:assetId/scenes/:roomId/transition', area: 'room-images', access: 'admin' },
+  roomSceneMap: { methods: ['GET'], path: '/api/room-image-assets/:assetId/maps/:digest', area: 'room-images', access: 'admin' },
   roomImageAssets: { methods: ['GET'], path: '/api/room-image-assets', area: 'room-images', access: 'origin' },
   roomImageOvercast: { methods: ['POST'], path: '/api/room-image-assets/:assetId/overcast', area: 'room-images', access: 'admin' },
   roomImageRegions: { methods: ['POST', 'PUT'], path: '/api/room-image-assets/:assetId/regions', area: 'room-images', access: 'admin' },
@@ -105,6 +110,8 @@ export const API_ROUTES = {
   hotelUnlock: { methods: ['POST'], path: '/api/hotel-mode/unlock', area: 'hotel', access: 'guest' },
   hotelLock: { methods: ['POST'], path: '/api/hotel-mode/lock', area: 'hotel', access: 'guest' },
   pairingStart: { methods: ['POST'], path: '/api/pairing/start', area: 'app', access: 'origin' },
+  pairingLimited: { methods: ['POST'], path: '/api/pairing/limited', area: 'app', access: 'origin' },
+  pairingSession: { methods: ['GET'], path: '/api/pairing/session', area: 'app', access: 'public' },
   pairingWebSession: { methods: ['POST'], path: '/api/pairing/web-session', area: 'app', access: 'session' },
   pairingClaim: { methods: ['POST'], path: '/api/pairing/claim', area: 'app', access: 'public' },
   pairingDevices: { methods: ['GET'], path: '/api/pairing/devices', area: 'app', access: 'origin' },
@@ -152,6 +159,8 @@ export interface ApiResponses {
   shoppingNotion: ShoppingResponse;
   moments: MomentsResponse;
   pairingStart: PairingStartResponse;
+  pairingLimited: PairingStartResponse;
+  pairingSession: PairingSessionResponse;
   pairingClaim: PairingClaimResponse;
   pairingDevices: PairingDevicesResponse;
   appBundle: AppFileListResponse;

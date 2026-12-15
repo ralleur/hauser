@@ -14,7 +14,8 @@
   import { SHEET_SWIPE_IGNORE, swipedown } from '../actions/swipedown.ts';
   import { swipeleft } from '../actions/swipeleft.ts';
   import { appState } from '../state/app.svelte.ts';
-  import { roomEdit, closeRoomEdit, finishRoomEditClose } from '../state/overlay.svelte.ts';
+  import { roomEdit, closeRoomEdit, finishRoomEditClose, setupRoomSheet } from '../state/overlay.svelte.ts';
+  import RoomImageEditorDialog from './settings/RoomImageEditorDialog.svelte';
   import { openSceneEdit, scenes } from '../state/scene-manager.svelte.ts';
   import {
     addDeviceToRoom,
@@ -39,7 +40,8 @@
   } from '../state/immersion-light.ts';
   import { roomHeroConfig } from '../state/room-hero-config.svelte.ts';
   import { normalizeHeroRoom, roomImageAssetUrl } from './room-hero-assets.ts';
-  import RoomImageEditor from './settings/RoomImageEditor.svelte';
+  import { selection, studioEnabled } from '../room-images/scene/state.svelte.ts';
+  import RoomImageEditor, { type RoomImageEditorPage } from './settings/RoomImageEditor.svelte';
   import RoomImageSetup from './settings/RoomImageSetup.svelte';
   import ImageEditorHelp from './settings/ImageEditorHelp.svelte';
   import { roomImageDevices } from '../state/room-image-devices.ts';
@@ -96,12 +98,18 @@
   let categoryFilter = $state<DeviceCategory | null>(null);
   let view = $state<'devices' | 'immersion' | 'background'>('devices');
   let selectedLightId = $state('');
-  let imagePage = $state<'overview' | 'change' | 'setup'>('overview');
+  let imagePage = $state<RoomImageEditorPage>('overview');
   /* „Geräte zuweisen“ steht wieder in den Raumeinstellungen (simon42,
      Cpt.Hardy, 0.47.0) — der Pfeil führt dorthin zurück, woher man kam. */
   let immersionBack = $state<'devices' | 'background'>('background');
   /* Alle Geräte bekommen eine skalierbare Kreis- oder Rechteckfläche. */
   const placeableDevices = $derived(roomImageDevices(room));
+  const firstLight = $derived(roomEdit.firstLightId && room?.lights.find(lamp => lamp.entityId === roomEdit.firstLightId));
+  function handOver() {
+    if (onPhone) setupRoomSheet.showImage = true;
+    else layoutManager.setHomeView('image');
+    closeRoomEdit(true);
+  }
   const placements = $derived(roomLightPlacements(room?.id));
   /* Während eines Zugs an Ecke oder Drehanker lebt die Zone nur hier;
      gespeichert wird beim Loslassen, nicht bei jeder Bewegung. */
@@ -261,8 +269,8 @@
     categoryFilter = null;
     adding = false;
     releaseSearchLift();
-    view = requestedView;
-    imagePage = 'overview';
+    view = requestedView === 'correct' ? 'background' : requestedView;
+    imagePage = requestedView === 'correct' ? 'correct' : 'overview';
     immersionBack = 'background';
     selectedLightId = untrack(() => requestedView === 'immersion'
       ? (roomImageDevices(room).find(device => !roomLightPlacements(room?.id)[device.entityId]) ?? roomImageDevices(room)[0])?.entityId ?? ''
@@ -280,6 +288,11 @@
   }
 
   function openImmersionEditor(back: 'devices' | 'background' = 'background') {
+    if(studioEnabled && room && selection(room.id)) {
+      view = 'background';
+      imagePage = 'devices';
+      return;
+    }
     immersionBack = back;
     view = 'immersion';
     selectedLightId = placeableDevices[0]?.entityId ?? '';
@@ -446,7 +459,7 @@
     return `max(${preset.slotMinPx}px, min(${preset.totalPercent}vw, calc(100vw - ${preset.heroMinPx}px - var(--space-8))))`;
   });
   /* Eine Kachel in der Hand gehört dem Ordnen — dort greifen weder Raumwechsel noch Schließen. */
-  const MIRROR_SWIPE_IGNORE = `${SHEET_SWIPE_IGNORE}, [data-reorder-tile], .room-image-windows-stage`;
+  const MIRROR_SWIPE_IGNORE = `${SHEET_SWIPE_IGNORE}, [data-reorder-tile], .room-image-windows-stage, dialog`;
   /* Wie das Raumblatt: die Demo hat Kameras ohne Bild und zeigt sie deshalb nicht. */
   const IS_DEMO_BUILD = import.meta.env?.VITE_DEMO === '1';
   let adding = $state(false);
@@ -540,7 +553,7 @@
   let blueprint = $state<{ url: string; position: string } | null>(null);
   let blueprintKey = '';
   $effect(() => {
-    if (roomEdit.mode === 'hidden' || !room) return;
+    if (roomEdit.mode === 'hidden' || !room || firstLight) return;
     const roomId = room.id;
     const config = roomHeroConfig(roomId);
     const phone = onPhone;
@@ -570,7 +583,7 @@
   let dragging = $state(false);
   const dragX = $derived(dragLeft + dragRight);
   let slideFrom = 0;
-  const roomSwipeEnabled = $derived(onPhone && view !== 'immersion');
+  const roomSwipeEnabled = $derived(onPhone && view !== 'immersion' && imagePage !== 'correct' && imagePage !== 'devices');
   function endRoomDrag(): void { dragLeft = 0; dragRight = 0; dragging = false; }
   function switchRoom(delta: 1 | -1): void {
     const ids = appState.rooms.map((entry) => entry.id);
@@ -685,6 +698,11 @@
 
 <svelte:window onkeydown={onKeydown} onresize={onViewportResize} />
 
+{#if firstLight && room}
+  <RoomImageEditorDialog roomId={room.id} name={room.name} onclose={() => closeRoomEdit(true)}>
+    <RoomImageSetup roomId={room.id} {firstLight} onhandover={handOver} oncancel={() => closeRoomEdit(true)} />
+  </RoomImageEditorDialog>
+{:else}
 <div class="room-edit" class:is-open={roomEdit.mode === 'open'} class:is-phone={onPhone}
      class:is-panel-mirror={panelMirror} style:--re-column={panelMirror ? panelColumn : undefined}
      class:is-from-sheet={roomEdit.origin === 'sheet'} class:has-blueprint={blueprint !== null}
@@ -706,7 +724,7 @@
   <div class="room-edit-panel overlay-panel on-image" class:is-immersion={view === 'immersion'} class:is-background={view === 'background'}
        class:is-blueprint={onPhone} class:has-blueprint={blueprint !== null}
        role="dialog" aria-modal="true"
-       aria-label={m.room_edit_devices_label({ room: room?.name ?? '' })} tabindex="-1" bind:this={panelEl}
+       aria-label={view === 'background' ? `${room?.name ?? ''} · ${m.img_and_style()}` : m.room_edit_devices_label({ room: room?.name ?? '' })} tabindex="-1" bind:this={panelEl}
        use:swipedown={{ onSwipe: () => closeRoomEdit(), surface: () => panelEl,
                         atTop: (t) => Boolean(t?.closest('.ld-header'))
                                       || (panelEl?.scrollTop ?? 0) <= searchAnchor,
@@ -744,7 +762,7 @@
         {#snippet editHeader()}
           <header class="ld-header">
             {#if view !== 'devices'}
-              <button class="re-btn pressable" type="button" aria-label={(view === 'immersion' && immersionBack === 'background') || imagePage !== 'overview' ? m.room_background() : m.room_back_to_devices()}
+              <button class="re-btn pressable" type="button" aria-label={(view === 'immersion' && immersionBack === 'background') || imagePage !== 'overview' ? m.img_and_style() : m.room_back_to_devices()}
                       onclick={() => { if (view === 'background' && imagePage !== 'overview') imagePage = 'overview'; else view = view === 'immersion' ? immersionBack : 'devices'; selectedLightId = ''; }}>
                 <Icon name="i-chevron-left" cls="icon icon-md" />
               </button>
@@ -761,7 +779,7 @@
               {:else}
                 <button class="re-rename pressable" type="button" aria-label={m.room_rename()} onclick={startRename}>{room.name}<Icon name="i-pencil" cls="icon icon-sm" /></button>
               {/if}
-              <span class="re-subtitle">{view === 'immersion' ? m.img_setup() : view === 'background' ? m.room_background() : m.room_devices()}</span></h2>
+              <span class="re-subtitle">{view === 'immersion' ? m.img_setup() : view === 'background' ? m.img_and_style() : m.room_devices()}</span></h2>
             <button class="ld-close pressable" type="button" aria-label={m.common_close()}
                     onclick={() => closeRoomEdit()}>×</button>
           </header>
@@ -896,7 +914,7 @@
             <button class="re-quick-entry pressable" type="button" onclick={openBackgroundEditor}>
               <span class="re-icon" aria-hidden="true"><Icon name="i-image" /></span>
               <span class="re-label">
-                <span class="re-name">{m.room_background()}</span>
+                <span class="re-name">{m.img_and_style()}</span>
                 <small class="re-meta">{background ? m.room_background_custom() : m.room_background_default()}</small>
               </span>
               <Icon name="i-chevron-right" cls="icon icon-md" />
@@ -1372,6 +1390,7 @@
   </div>
 </div>
 
+{/if}
 <style>
   .re-immersion-preview { background-size: cover; background-position: center; background-repeat: no-repeat; }
 </style>

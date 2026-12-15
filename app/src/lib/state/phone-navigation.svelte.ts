@@ -39,6 +39,40 @@ export function canonicalTargetForMain(
   return null;
 }
 
+const HOME_RETURN_AFTER_MS = 5 * 60 * 1000;
+
+export function observePhoneBackgroundReturn(
+  doc: Pick<Document, 'hidden' | 'addEventListener' | 'removeEventListener'>,
+  page: Pick<Window, 'addEventListener' | 'removeEventListener'>,
+  onReturnHome: () => void,
+): () => void {
+  let hiddenAt: number | null = null;
+
+  function markHidden() {
+    hiddenAt ??= Date.now();
+  }
+
+  function updateVisibility() {
+    if (doc.hidden) {
+      markHidden();
+    } else if (hiddenAt !== null) {
+      const elapsed = Date.now() - hiddenAt;
+      hiddenAt = null;
+      if (elapsed >= HOME_RETURN_AFTER_MS) onReturnHome();
+    }
+  }
+
+  updateVisibility();
+  doc.addEventListener('visibilitychange', updateVisibility);
+  page.addEventListener('pagehide', markHidden);
+  page.addEventListener('pageshow', updateVisibility);
+  return () => {
+    doc.removeEventListener('visibilitychange', updateVisibility);
+    page.removeEventListener('pagehide', markHidden);
+    page.removeEventListener('pageshow', updateVisibility);
+  };
+}
+
 interface HistoryPort {
   readonly state: unknown;
   pushState(data: unknown, unused?: string, url?: string | URL | null): void;

@@ -1179,15 +1179,15 @@ button.security-bar {
   overflow: hidden;
 }
 
-/* Label-Spalte: Name + optionale Wert-Zeile (info/temp/media-Kacheln).
-   Bei Wert-Zeile bleibt der Name einzeilig, damit die Kachelhöhe hält. */
+/* Neben einem Wert bleibt der Name auf dem Panel einzeilig. Im scrollbaren
+   Raumblatt dürfen auch längere Namen beide Zeilen nutzen. */
 .light-tile-label {
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 1px;
 }
-.light-tile-label:has(.light-tile-state) .light-tile-name {
+.light-tile-label:has(.light-tile-state) .light-tile-name:not(.room-sheet *) {
   -webkit-line-clamp: 1;
   line-clamp: 1;
 }
@@ -1197,6 +1197,13 @@ button.security-bar {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Letzte Meldung und Befehlsstatus bleiben auch im schmalen Raumblatt lesbar. */
+.light-tile-state.has-report {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: var(--leading-snug);
 }
 
 /* Rollo mit Tasten auf der Kachel (P29, `ralleur/hauser#39`). Zwei
@@ -1237,6 +1244,10 @@ button.security-bar {
   text-align: left;
 }
 .cover-tile.is-compact .cover-tile-main { padding: 0 var(--space-1) 0 var(--space-2); }
+.room-sheet .cover-tile.is-large .cover-tile-main {
+  gap: var(--space-2);
+  padding-inline: var(--space-1);
+}
 .cover-tile-btn {
   display: grid;
   place-items: center;
@@ -1417,6 +1428,25 @@ button.security-bar {
   color: var(--color-text-primary);
   background: var(--color-surface-2);
   outline: none;
+}
+/* Im schmalen Blatt braucht der Name die ganze Zeile. Die Tasten behalten
+   ihre Größe, den Platz für die zweite Zeile liefern die Abstände. */
+@media (max-width: 560px) {
+  .light-detail-panel:has(.ld-header.has-title-row) { padding: var(--space-4); }
+  .ld-header.has-title-row {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+  .ld-header.has-title-row .ld-title {
+    order: -1;
+    flex: 1 0 100%;
+    font-size: var(--text-base);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .ld-header.has-title-row .ld-symbol { margin-inline-end: auto; }
+  .ld-header.has-title-row ~ .ld-body { gap: var(--space-4); }
 }
 .ld-name-error {
   margin: calc(var(--space-3) * -1) 0 var(--space-4);
@@ -4198,6 +4228,9 @@ button.security-bar {
    Sitzt wie das HUD über allem, nimmt aber Eingaben an. Bewusst schmal und
    links unten: die Bühne rechts bleibt frei, denn genau die wird beurteilt. */
 .sim-panel {
+  max-height: 80dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   position: fixed;
   /* Rechts, nicht links: links liegen die Raumkacheln und die Szenen- und
      Lichtschalter — dort verdeckte das Feld genau das, was man beim Prüfen

@@ -7,6 +7,8 @@ cd "$ROOT"
 python3 - <<'PY'
 from pathlib import Path
 import hashlib
+import json
+import zipfile
 
 required = [
     Path('LICENSE'),
@@ -128,12 +130,39 @@ for path in third_party_roots:
 
 required_notices = (
     'SIL Open Font License 1.1', 'Material Design Icons', 'Apache License 2.0',
+    'Sculta 0.4.6 — GPL-3.0-or-later', 'Jolteon 0.1.0 — MIT', 'js-sha256',
     # Die Beispielkarte und der Standby-Stadtplan stammen aus OpenStreetMap.
     'Open Database License',
 )
 for phrase in required_notices:
     if phrase not in notice_text:
         raise SystemExit(f'NOTICE is missing third-party license text: {phrase}')
+
+# Only the two public illustrations and their declared maps may supply the demo.
+hero = Path('app/public/hero')
+examples = json.loads(Path('app/src/lib/demo/demo-scenes.json').read_text())
+lamps = {'wohnzimmer': {'globe', 'read', 'table', 'tv'}, 'kinderzimmer': {'ceiling', 'night'}}
+if examples.keys() != lamps.keys() or '`scene-*`' not in asset_text:
+    raise SystemExit('Unexpected demo rooms or missing CC BY declaration.')
+media = {}
+for room, example in examples.items():
+    scene = example['scene']
+    if scene['source'] != 'hauser' or {light['id'] for light in scene['lights']} != lamps[room]:
+        raise SystemExit(f'Unexpected scene or missing light in {room}')
+    master = scene['master']
+    if hashlib.sha256((hero / f'{room}-light.avif').read_bytes()).hexdigest() != master:
+        raise SystemExit(f'Wrong daylight illustration for {room}')
+    tile = example['tiles'][master]
+    media[hero / f'scene-{tile}.avif'] = tile
+    for light in scene['lights']:
+        key = light['pass']
+        media[hero / f'scene-{key}.png'] = key
+if len(media) != 8 or set(hero.glob('scene-*')) != media.keys():
+    raise SystemExit('Incomplete or unexpected scene media in hero/')
+for path, digest in media.items():
+    if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        raise SystemExit(f'Incorrect demo image hash: {path}')
+print('scene_media=2 rooms, 6 lights, 2 thumbnails PASS')
 
 asset_suffixes = {
     '.avif', '.eot', '.gif', '.ico', '.jpeg', '.jpg', '.m4a', '.mov', '.mp3',
@@ -170,26 +199,31 @@ if unknown:
 # Android packages may contain only the declared release artifact, never a
 # development keystore, device evidence or arbitrary private download files.
 android_metadata = Path('website/downloads/release.json')
-if android_metadata.is_file():
-    import json, zipfile
-    metadata = json.loads(android_metadata.read_text())
-    apk = android_metadata.parent / metadata['file']
-    if apk.parent != android_metadata.parent or apk.suffix != '.apk':
-        raise SystemExit('Android release path is outside downloads/.')
-    if hashlib.sha256(apk.read_bytes()).hexdigest() != metadata['sha256']:
-        raise SystemExit('Android APK hash does not match release metadata.')
-    if metadata['debuggable'] is not False or metadata['package'] != 'de.ralleur.hauser':
-        raise SystemExit('Android release metadata is not the public production package.')
-    if metadata['signerSha256'] != Path('android/signer-sha256.txt').read_text().strip():
-        raise SystemExit('Android release signer metadata is unexpected.')
-    with zipfile.ZipFile(apk) as package:
-        names = package.namelist()
-        if any(name.endswith(('.keystore', '.jks', '.p12')) or '/device-tests/' in name for name in names):
-            raise SystemExit('Android APK includes private signing or device-test material.')
-        for required in ('assets/LICENSE.txt', 'assets/LICENSE-Alegreya-OFL.txt', 'assets/LICENSE-ZXing.txt', 'assets/NOTICE.txt'):
-            if required not in names:
-                raise SystemExit(f'Android APK missing bundled notice: {required}')
-    print('android_distribution_boundary=PASS')
+if not android_metadata.is_file():
+    raise SystemExit('Missing Android release metadata.')
+metadata = json.loads(android_metadata.read_text())
+apk = android_metadata.parent / metadata['file']
+if apk.parent != android_metadata.parent or apk.suffix != '.apk':
+    raise SystemExit('Android release path is outside downloads/.')
+pages_copy = Path('.pages/downloads') / apk.name
+packages = set(Path('.').rglob('*.apk'))
+if apk not in packages or packages - {apk, pages_copy}:
+    raise SystemExit('Missing production APK or unexpected Android packages.')
+for package_path in packages:
+    if hashlib.sha256(package_path.read_bytes()).hexdigest() != metadata['sha256']:
+        raise SystemExit(f'Android APK hash does not match release metadata: {package_path}')
+if metadata['debuggable'] is not False or metadata['package'] != 'de.ralleur.hauser':
+    raise SystemExit('Android release metadata is not the public production package.')
+if metadata['signerSha256'] != Path('android/signer-sha256.txt').read_text().strip():
+    raise SystemExit('Android release signer metadata is unexpected.')
+with zipfile.ZipFile(apk) as package:
+    names = package.namelist()
+    if any(name.endswith(('.keystore', '.jks', '.p12')) or '/device-tests/' in name for name in names):
+        raise SystemExit('Android APK includes private signing or device-test material.')
+    for required in ('assets/LICENSE.txt', 'assets/LICENSE-Alegreya-OFL.txt', 'assets/LICENSE-ZXing.txt', 'assets/NOTICE.txt'):
+        if required not in names:
+            raise SystemExit(f'Android APK missing bundled notice: {required}')
+print('android_distribution_boundary=PASS')
 
 print('license_files=PASS')
 print('media_asset_boundary=PASS')

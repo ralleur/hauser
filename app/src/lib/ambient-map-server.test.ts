@@ -183,7 +183,7 @@ describe('Ambient-Map-Verdrahtung im direkten Modus', () => {
     const asset = await get(base, `/assets/ambient-maps/${SVG_ID}.svg`);
     expect(asset.status).toBe(200);
     expect(asset.headers.get('content-type')).toBe('image/svg+xml; charset=utf-8');
-    expect(asset.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+    expect(asset.headers.get('cache-control')).toBe('private, no-store');
     expect(asset.headers.get('etag')).toBe(`"${SVG_ID}"`);
     expect(await asset.text()).toBe(SVG);
   });

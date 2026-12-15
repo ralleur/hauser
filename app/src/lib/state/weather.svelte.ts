@@ -1,6 +1,6 @@
-import { parseWeatherDetails, type WeatherDetails, DEMO_COORDS, openMeteoUrl, parseOutdoor, classifyTrend, type TempTrend, type OutdoorReading } from './weather.ts';
+import { parseWeatherDetails, type WeatherDetails, openMeteoUrl, parseOutdoor, classifyTrend, type TempTrend, type OutdoorReading } from './weather.ts';
 import { apiPath } from '../api/client.ts';
-import { IS_DEMO, RECORDING_HOME_COORDS, RECORDING_DEMO } from '../demo/recording-mode.ts';
+import { RECORDING_HOME_COORDS, RECORDING_DEMO } from '../demo/recording-mode.ts';
 import { createSnapshotStore } from '../data/query-cache.ts';
 import { registerRevalidation } from '../data/revalidation.ts';
 
@@ -28,6 +28,7 @@ const snapshot = createSnapshotStore<OutdoorReading>({
   validate: isOutdoorReading,
 });
 
+export const sceneWeather = $state({ storm: false });
 export const outdoor = $state<OutdoorReading>({
   temp: null,
   trend: null,
@@ -52,11 +53,9 @@ export const weatherRefresh = $state({ intervalMs: 15 * 60 * 1000 });
 export function openWeather(): void { weatherView.open = true; void refreshWeather(); }
 let inflight = false;
 
-/* Der Ort gehört dem Server: er liest ihn aus Home Assistant und fragt
-   Open-Meteo selbst (Issue #15 — vorher stand hier eine feste Stadt). Nur die
-   statische Demo ohne Server ruft Open-Meteo direkt mit Beispielkoordinaten. */
+/* Die statische Demo beantwortet auch das Bühnenwetter lokal in demo-mode.ts. */
 function weatherUrl(): string {
-  return IS_DEMO ? openMeteoUrl(RECORDING_DEMO ? RECORDING_HOME_COORDS : DEMO_COORDS) : apiPath('weather');
+  return RECORDING_DEMO ? openMeteoUrl(RECORDING_HOME_COORDS) : apiPath('weather');
 }
 
 export async function refreshWeather(): Promise<void> {
@@ -73,6 +72,7 @@ export async function refreshWeather(): Promise<void> {
     weatherView.details = parseWeatherDetails(data);
     // Nur übernehmen, wenn eine Temperatur da ist; sonst letzten Wert halten.
     if (reading.temp !== null) {
+      sceneWeather.storm = [95, 96, 99].includes(data.current?.weather_code);
       outdoor.temp = reading.temp;
       outdoor.trend = reading.trend;
       outdoor.tempDelta = reading.tempDelta;

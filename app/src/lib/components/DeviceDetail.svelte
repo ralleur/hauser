@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { deviceStatus } from '../state/device-status.ts';
   import { fitOverlay } from '../actions/fit-overlay.ts';
   /* Geräte-Detail (zweite Ebene, docs/07): EIN Modal für alle Overlay-Kategorien,
      per Long-Press (bzw. Tap bei nicht-schaltbaren Kacheln) geöffnet. Die Shell
@@ -15,7 +16,7 @@
   import { climateControl, climateStep } from '../state/room-display-config.svelte.ts';
   import { appState, COLOR_TEMP_MIN, COLOR_TEMP_MAX, HVAC_MODES, HVAC_MODES_ALL, ROOM_SEED, type Light } from '../state/app.svelte.ts';
   import {
-    mergedDevice, devicePending, deviceUnconfirmed, deviceReconcile,
+    deviceOperable, mergedDevice, devicePending, deviceUnconfirmed, deviceReconcile,
     setBrightness, setColorTemp, setColor,
     setClimateTarget, setClimateHvac, setClimateFanMode, setClimatePreset, setClimateSwing,
     toggleMediaEntity, setMediaVolume,
@@ -26,12 +27,13 @@
     setHumidifierTarget, setHumidifierMode, setWaterHeaterTarget, setWaterHeaterMode, setWaterHeaterOn,
     mowerCommand, alarmCommand, setNumberValue, selectOption, pressButton, timerCommand, type AlarmAction,
   } from '../state/device-commands.ts';
-  import { coverCommand, coverTiltCommand, setCoverPosition, setCoverTilt, setCoverConfirmation } from '../state/cover-commands.ts';
+  import { coverCommand, coverTiltCommand, setCoverPosition, setCoverTilt, setCoverFabric } from '../state/cover-commands.ts';
+  import { selection } from '../room-images/scene/state.svelte.ts';
   import { deviceDetail, closeDeviceDetail, finishDeviceDetailClose, openDeviceDetail } from '../state/overlay.svelte.ts';
   import { isGroupableCategory } from '../state/device-config.ts';
   import { pulse } from '../actions/pulse.ts';
   import { LIGHT_COLOR_SWATCHES, tempTint, climateTint, lightLevel } from '../state/light-presets.ts';
-  import { fanPresetIcon, fanPresetLabel, fanSpinDuration } from '../state/fan-presets.ts';
+  import { fanPresetIcon, fanPresetLabel, fanSpinDuration, selectOptionLabel } from '../state/fan-presets.ts';
   import { alarmStateLabel, coverStateLabel, lockStateLabel, modeIcon, mowerStateLabel, vacuumStateLabel } from '../state/device-labels.ts';
   import { intlLocale } from '../state/locale.svelte.ts';
   import { defaultIconFor, iconForDevice, persistLightIconOverride, resetLightIconOverride } from '../state/light-icons.ts';
@@ -59,6 +61,8 @@
   // Gemergte Sicht (Server bzw. pending Intent); undefined tolerieren —
   // frisch eingeblendete Geräte haben ggf. noch keinen Wert (commands.ts).
   const cur = $derived(device ? mergedDevice(roomId, device) : undefined);
+  const report = $derived(device && deviceStatus(device));
+  const operable = $derived(!report || deviceOperable(entityId));
   const light = $derived(category === 'light' ? (cur as LightValue | undefined) : undefined);
   const sw = $derived(category === 'switch' || (category === 'info' && device?.domain === 'binary_sensor') ? (cur as SwitchValue | undefined) : undefined);
   const climate = $derived(category === 'temp' ? (cur as ClimateValue | undefined) : undefined);
@@ -211,7 +215,7 @@
   let dragHumidity = $state<number | null>(null);
   let dragHeater = $state<number | null>(null);
   let dragNumber = $state<number | null>(null);
-  const positionDisplay = $derived(dragPosition ?? cover?.position ?? 0);
+  const positionDisplay = $derived(dragPosition ?? cover?.measuredPosition ?? cover?.position ?? 0);
   const tiltDisplay = $derived(dragTilt ?? cover?.tilt ?? 0);
   const humidityDisplay = $derived(dragHumidity ?? humidifier?.target ?? 50);
   const heaterDisplay = $derived(dragHeater ?? heater?.target ?? 50);
@@ -387,7 +391,7 @@
        onanimationend={(e) => { if (deviceDetail.mode === 'closing' && e.target === e.currentTarget) finishDeviceDetailClose(); }}>
     {#if device}
       {#key deviceId}
-        <header class="ld-header">
+        <header class="ld-header" class:has-title-row={category === 'cover' || category === 'light'}>
           <!-- Piktogramm: Tap öffnet die Symbol-Auswahl (nicht der Schalter) -->
           <button class="ld-symbol pressable" class:is-on={isActive}
                   class:is-spinning={fanSpin !== null}
@@ -405,13 +409,13 @@
                    onkeydown={onNameKeydown} onblur={() => void saveName()} />
           {:else}
             <button class="ld-title ld-title-button pressable" type="button"
-                    aria-label={`${device.name} umbenennen`} onclick={beginNameEdit}>{device.name}</button>
+                    aria-label={m.dev_rename_label({ name: device.name })} onclick={beginNameEdit}>{device.name}</button>
           {/if}
           {#if hasPower}
             <!-- Primäraktion: Schalten bzw. Play/Pause (die Skalen schalten nie aus) -->
             <button class="ld-power pressable" class:is-on={isActive} type="button"
-                    aria-pressed={isActive}
-                    aria-label={category === 'media' ? `${device.name} Wiedergabe umschalten` : `${device.name} schalten`}
+                    disabled={!operable} aria-pressed={operable ? isActive : undefined}
+                    aria-label={category === 'media' ? m.dev_toggle_playback({ name: device.name }) : m.phone_action_toggle_label({ name: device.name })}
                     use:pulse={{ seq: toggleWobble + echoWobble, cls: 'is-wobble', ms: 200 }}
                     onclick={onPower}>
               <Icon name={category === 'media' ? (media?.playing ? 'i-pause' : 'i-play') : 'i-power'} />
@@ -443,8 +447,14 @@
         {#if nameError}<p id="device-name-error" class="ld-name-error" role="alert">{nameError}</p>{/if}
 
         <div class="ld-body">
-          {#if category === 'light'}
-            {#if device.dimmable}
+          {#if report}
+            <section class="ld-section" role="status">
+              <span class="caps-label">{m.dev_state()}</span>
+              <p class="ld-device-status">{report}</p>
+            </section>
+          {/if}
+          {#if category === 'light' && operable}
+            {#if device.dimmable && !light?.brightnessUnknown}
               <section class="ld-section ld-brightness">
                 <span class="caps-label">{m.dev_brightness()}</span>
                 {#key `${deviceId}-${brightnessIntro}`}
@@ -486,14 +496,6 @@
                     </button>
                   {/if}
                 </div>
-              </section>
-            {/if}
-          {:else if category === 'switch'}
-            <!-- Ohne bekannten Zustand keine Zeile mit Strich (R3, docs/23). -->
-            {#if sw}
-              <section class="ld-section">
-                <span class="caps-label">{m.dev_state()}</span>
-                <p class="ld-big-value">{sw.on ? m.dev_on() : m.dev_off()}</p>
               </section>
             {/if}
           {:else if category === 'fan'}
@@ -658,11 +660,13 @@
               </section>
             {/if}
           {:else if category === 'cover' || category === 'valve'}
-            {#if cover}
+            {#if cover && operable}
+              {#if category === 'valve'}
               <section class="ld-section">
                 <span class="caps-label">{m.dev_state()}</span>
-                <p class="ld-big-value">{coverStateLabel(cover.on, cover.moving)}</p>
+                <p class="ld-big-value">{cover.available === false ? m.media_unavailable() : coverStateLabel(cover.on, cover.moving)}</p>
               </section>
+              {/if}
               <section class="ld-section">
                 <div class="action-row" role="group" aria-label={device.name}>
                   {#if cover.supportsOpen}
@@ -682,7 +686,7 @@
                   {/if}
                 </div>
               </section>
-              {#if cover.supportsPosition}
+              {#if cover.supportsPosition && (category === 'valve' || cover.measuredPosition != null)}
                 <section class="ld-section ld-brightness">
                   <span class="caps-label">{m.dev_position()}</span>
                   {#key `${deviceId}-${brightnessIntro}`}
@@ -692,7 +696,7 @@
                   {/key}
                 </section>
               {/if}
-              {#if cover.supportsTilt}
+              {#if cover.supportsTilt && !cover.tiltUnknown}
                 <section class="ld-section">
                   <span class="caps-label">{m.dev_tilt()}</span>
                   <TickScale ariaLabel={m.dev_tilt()} orientation="horizontal" mode="fill"
@@ -714,14 +718,19 @@
               {/if}
             {/if}
             {#if category === 'cover'}
-              {@const confirmation = !!deviceManager.config.devices[entityId]?.coverConfirm}
-              <section class="ld-section ld-switch-row">
-                <span id="cover-confirm-label">{m.dev_cover_confirm()}</span>
-                <button class="re-toggle pressable" type="button" role="switch"
-                        aria-checked={confirmation} class:is-on={confirmation}
-                        aria-labelledby="cover-confirm-label" onclick={() => setCoverConfirmation(entityId, !confirmation)}>
-                  <span class="re-toggle-knob"></span>
-                </button>
+              {@const fabric = deviceManager.config.devices[entityId]?.coverFabric
+                ?? Object.values(selection(roomId)?.bindings ?? {}).find(b => b.entityId === entityId && b.type !== 'none')?.type}
+              <section class="ld-section">
+                <div class="choice-pill" role="radiogroup" aria-label={m.studio_shades()}>
+                  <button class="choice-seg pressable" type="button" role="radio" aria-checked={fabric !== 'screen'}
+                          onclick={() => setCoverFabric(entityId, 'roll')}>
+                    <Icon name="i-window-shutter" cls="icon icon-md" /><span>{m.studio_roll()}</span>
+                  </button>
+                  <button class="choice-seg pressable" type="button" role="radio" aria-checked={fabric === 'screen'}
+                          onclick={() => setCoverFabric(entityId, 'screen')}>
+                    <Icon name="i-weather-sunny" cls="icon icon-md" /><span>{m.studio_screen()}</span>
+                  </button>
+                </div>
               </section>
             {/if}
           {:else if category === 'vacuum'}
@@ -944,7 +953,7 @@
                     <button class="choice-card pressable" type="button" role="radio"
                             aria-checked={select.option === option}
                             onclick={() => selectOption(entityId, selectDomain, option)}>
-                      <span class="choice-label">{option}</span>
+                      <span class="choice-label">{selectOptionLabel(option)}</span>
                       <span class="choice-check" aria-hidden="true"><Icon name="i-check" /></span>
                     </button>
                   {/each}

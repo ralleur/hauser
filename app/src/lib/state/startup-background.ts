@@ -7,7 +7,9 @@ import { startQueryRevalidation } from '../data/revalidation.ts';
 import { initFamilyCalendar } from './calendar.svelte.ts';
 import { buildRuntimeRooms, loadDeviceConfig } from './device-config.ts';
 import { deviceManager } from './device-manager.svelte.ts';
-import { rehydrateLayoutManager } from './layout-manager.svelte.ts';
+import { layoutManager, rehydrateLayoutManager } from './layout-manager.svelte.ts';
+import { openRoomEdit, roomEdit, setupRoomSheet } from './overlay.svelte.ts';
+import { uiMode } from './ui-mode.svelte.ts';
 import { editMode, initialMinutes } from './edit-mode.svelte.ts';
 import { rehydrateImmersionLight } from './immersion-light.svelte.ts';
 import { notifications } from './notifications.svelte.ts';
@@ -107,6 +109,31 @@ export async function bootstrapSharedConfigBeforeRuntime(
   startRuntime();
 }
 
+// Einmaliger Übergang über den Neustart nach /setup/activate. Erst nach
+// dem Haushaltsabgleich öffnen, damit ausgeblendete Geräte außen vor bleiben.
+function enterSetupRoom() {
+  let choice: { roomId: string; entityId?: string };
+  try {
+    const raw = sessionStorage.getItem('hmi:first-room');
+    if (!raw) return;
+    sessionStorage.removeItem('hmi:first-room');
+    choice = JSON.parse(raw);
+  } catch { return; }
+  const room = appState.rooms.find(room => room.id === choice?.roomId);
+  if (!room) return;
+  appState.currentRoom = room.id;
+  const phone = uiMode.effective === 'phone';
+  if (phone) setupRoomSheet.open = true;
+  else {
+    layoutManager.setAppliedRoom(layoutManager.applied.slots[0].id, room.id);
+    layoutManager.setHomeView('fullscreen');
+  }
+  const lamp = room.lights.find(item => item.entityId === choice.entityId && item.entityId.startsWith('light.'));
+  if (!lamp || !editMode.active || IS_DEMO) return;
+  openRoomEdit(room.id, 'immersion', phone ? 'sheet' : 'elsewhere');
+  roomEdit.firstLightId = lamp.entityId;
+}
+
 export async function startBackgroundRuntime(isCancelled: () => boolean) {
   /* B-08E11: Die Betriebsart des Live-Kanals läuft parallel zur Shared Config
      und muss wie sie vor dem Verbindungsaufbau feststehen. Bewusst neben dem
@@ -127,6 +154,7 @@ export async function startBackgroundRuntime(isCancelled: () => boolean) {
   }
   if (startHaEarly) await sharedConfigReady;
   if (isCancelled()) return null;
+  enterSetupRoom();
 
   initFamilyCalendar();
   initReminders();

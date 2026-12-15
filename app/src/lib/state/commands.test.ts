@@ -46,6 +46,12 @@ describe('Bewegungsbestätigung für Rollos und Fenster', () => {
   it('wartet bei geschützten Fahrbefehlen auf Zustimmung und sendet Stopp direkt', async () => {
     const entityId = 'cover.dachfenster';
     const groupId = 'group.dachfenster';
+    const position = haToValue(entityId,{
+      state:'open',attributes:{current_position:60,supported_features:15},
+    });
+    const connection = vi.spyOn(runtime, 'connectionStatus', 'get').mockReturnValue('connected');
+    const merged = vi.spyOn(runtime, 'merged').mockReturnValue(position);
+    const reported = vi.spyOn(runtime, 'reported').mockReturnValue(position);
     const config = deviceManager.config;
     const phoneActionEntity = phoneActionConfig.entityId;
     phoneActionConfig.entityId = entityId;
@@ -77,6 +83,9 @@ describe('Bewegungsbestätigung für Rollos und Fenster', () => {
     } finally {
       dispatch.mockRestore();
       vi.unstubAllGlobals();
+      merged.mockRestore();
+      reported.mockRestore();
+      connection.mockRestore();
       deviceManager.config = config;
       phoneActionConfig.entityId = phoneActionEntity;
     }
@@ -175,4 +184,25 @@ describe('Fernbedienung eines Fernsehers', () => {
     ]);
     dispatch.mockRestore();
   });
+});
+
+it('unbekannte, offline oder reine Auf/Zu-Geräte erhalten keine Positions- oder Stoppbefehle',()=>{
+  const id='cover.test_position';
+  const connection=vi.spyOn(runtime,'connectionStatus','get').mockReturnValue('connected');
+  const reported=vi.spyOn(runtime,'reported');
+  const dispatch=vi.spyOn(runtime,'dispatch').mockImplementation(()=>{});
+  try {
+    for(const v of [undefined,haToValue(id,{state:'unavailable',attributes:{supported_features:15}}),
+      haToValue(id,{state:'open',attributes:{current_position:40,supported_features:3}})]) {
+      reported.mockReturnValue(v);
+      setCoverPosition(id,'cover',70);
+      coverCommand(id,'cover','stop');
+    }
+    expect(dispatch).not.toHaveBeenCalled();
+    coverCommand(id,'cover','close');
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    connection.mockReturnValue('disconnected');
+    coverCommand(id,'cover','close');
+    expect(dispatch).toHaveBeenCalledTimes(1);
+  } finally {connection.mockRestore();reported.mockRestore();dispatch.mockRestore();}
 });

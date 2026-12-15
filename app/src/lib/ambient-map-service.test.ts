@@ -573,7 +573,7 @@ describe('ambient map routes', () => {
     await service.close();
   });
 
-  it('serves only the current hash via GET/HEAD with immutable headers, ETag/304, and strict 404/405 behavior', async () => {
+  it('serves only the current hash via GET/HEAD without persistent HTTP caching, ETag/304, and strict 404/405 behavior', async () => {
     const paths = tempPaths();
     const service = createAmbientMapService({ ...paths, jobRunner: async () => renderResult('<svg>asset</svg>') });
     await service.ready;
@@ -586,7 +586,7 @@ describe('ambient map routes', () => {
     expect(get.text).toBe('<svg>asset</svg>');
     expect(get.headers).toMatchObject({
       'Content-Type': 'image/svg+xml; charset=utf-8',
-      'Cache-Control': 'public, max-age=31536000, immutable',
+      'Cache-Control': 'private, no-store',
       ETag: etag,
     });
     const head = await invoke(service, url, 'HEAD');

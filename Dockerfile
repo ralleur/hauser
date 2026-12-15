@@ -58,6 +58,8 @@ RUN npm run build && \
       --noEmitOnError true && \
     ./node_modules/.bin/tsc \
       --ignoreConfig \
+      src/lib/room-images/scene/model.ts \
+      src/lib/room-images/scene/mounting.ts \
       src/lib/room-images/sharp-runtime.ts \
       src/lib/room-images/room-image-transform-policy-v1.ts \
       src/lib/room-images/room-image-prompt-policy-v1.ts \
@@ -85,8 +87,16 @@ RUN go mod download
 COPY tools/tunnel/ ./
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/hauser-tunnel .
 
+# CPU only. Keep the toolchain, workshop and example scenes out of the server.
+FROM rust:1-alpine@sha256:2f8c15e04967a212aa08ed42123f793030e0db65b3d5da840b54cc48ef4bd51b AS scene-tools
+WORKDIR /build
+ADD --checksum=sha256:a7be3bb1c6ac1639cada0ce4617a0f68d53f131188e90f8c88df031b5e9a8611 https://codeload.github.com/wrong-nebula/sculta/tar.gz/74e1f9df481427fda887ac9b4e99c19b8cc16665 sculta.tar.gz
+ADD --checksum=sha256:469f8337e272ced680246d8141fe53af2822d7bb8980c52f35f873b4ea40c11e https://codeload.github.com/wrong-nebula/jolteon/tar.gz/211fdc43be42782a6597f5432a77b14f6e5b5b29 jolteon.tar.gz
+COPY container/build-scene-tools.sh ./
+RUN sh build-scene-tools.sh
+
 FROM image-library-runtime AS runtime
-ARG HAUSER_VERSION=0.55.3
+ARG HAUSER_VERSION=0.56.0
 ARG HAUSER_REVISION=""
 ARG HAUSER_SOURCE_URL=""
 LABEL org.opencontainers.image.title="Hauser" \
@@ -122,6 +132,8 @@ COPY --chown=node:node app/server.mjs app/package.json ./
 COPY --chown=node:node app/server/ ./server/
 COPY --chown=node:node container/healthcheck.mjs container/start.mjs ./container/
 COPY --from=tunnel --chown=node:node /out/hauser-tunnel ./bin/hauser-tunnel
+COPY --from=scene-tools /out/ ./
+COPY NOTICE ./licenses/NOTICE
 RUN mkdir -p /config /data/songs /assets && chown -R node:node /opt/hauser /config /data /assets
 
 VOLUME ["/config", "/data", "/assets"]

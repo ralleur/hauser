@@ -1,3 +1,5 @@
+import { m } from '../../paraglide/messages.js';
+import { IS_DEMO } from '../demo/recording-mode.ts';
 import type { FanValue } from '../adapter/types.ts';
 
 /* Preset-Modi der fan-Domäne kommen als freie Zeichenketten aus Home Assistant
@@ -28,8 +30,28 @@ export function fanPresetIcon(preset: string): string {
   return PRESET_ICONS[preset.trim().toLowerCase()] ?? 'i-fan';
 }
 
+// Names from real devices, including custom options, are never translated.
+const demoModes: Record<string, () => string> = {
+  normal: m.demo_mode_normal, standard: m.card_style_standard, auto: m.sys_auto,
+  breeze: m.demo_mode_breeze, sleep: m.demo_mode_sleep, quiet: m.demo_mode_quiet,
+  electric: m.demo_mode_electric, performance: m.demo_mode_performance, off: m.dev_off,
+  boost: m.demo_mode_boost, eco: m.demo_mode_eco,
+};
+
+export function selectOptionLabel(option: string): string {
+  if (!IS_DEMO) return option;
+  switch (option) {
+    case 'Normal': return m.demo_mode_normal();
+    case 'Party': return m.demo_mode_party();
+    case 'Nacht': return m.dev_arm_night();
+    case 'Urlaub': return m.dev_arm_vacation();
+    default: return option;
+  }
+}
+
 /** „sleep_mode" → „Sleep Mode": Unterstriche weg, Wortanfänge groß. */
 export function fanPresetLabel(preset: string): string {
+  if (IS_DEMO && demoModes[preset]) return demoModes[preset]();
   return preset
     .replace(/[_-]+/g, ' ')
     .trim()

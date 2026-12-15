@@ -36,6 +36,7 @@
   import { feedback } from '../state/feedback.svelte.ts';
   import { appState } from '../state/app.svelte.ts';
   import { ambientLight, watchAmbientLight } from '../state/ambient-light.svelte.ts';
+  import { standbyDisplay } from '../state/ambient.svelte.ts';
   import { settingsValues } from '../state/settings.svelte.ts';
   import { m } from '../../paraglide/messages.js';
 
@@ -105,6 +106,7 @@
     nav.screen === screen.id || nav.entering === screen.id || nav.leaving === screen.id
   )));
   const screenEls: Partial<Record<ScreenId, HTMLElement>> = $state({});
+  let ambientFailed = $state(false);
   let AmbientLayerComponent = $state<Component | null>(null);
   /* Rückgängig-Streifen (Paket 6): erst laden, wenn es etwas zurückzunehmen
      gibt — der Startpfad bleibt unberührt. */
@@ -198,6 +200,7 @@
         void loadLayer('ambient').then((loaded) => {
           if (!cancelled) AmbientLayerComponent = loaded.default;
         }).catch(() => {
+          ambientFailed = true;
           // Ambient ist rein dekorativ. Der success-only Cache erlaubt beim
           // nächsten Shell-Mount einen echten neuen Versuch ohne UI-Blocker.
         });
@@ -229,6 +232,11 @@
   {/if}
 {/snippet}
 
+{#if standbyDisplay.shared && !AmbientLayerComponent}
+  {#if ambientFailed}
+    <button class="secondary-btn pressable" type="button" onclick={() => location.reload()}>{m.shell_retry()}</button>
+  {/if}
+{:else}
 <div class="status-scrim" aria-hidden="true"></div>
 
 <!-- Gesperrt, solange keine Verbindung steht (auch beim Reconnect, nicht erst
@@ -328,4 +336,5 @@
 
 {#if auth.needsToken}
   <LoginScreen />
+{/if}
 {/if}

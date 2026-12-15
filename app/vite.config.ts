@@ -16,11 +16,15 @@ import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { VitePWA } from 'vite-plugin-pwa';
 import type { Plugin } from 'vite';
 import { buildProvenanceProblems, resolveBuildInfo } from './src/lib/config/build-info.ts';
+import { sceneStudio } from './vite-scene.ts';
 
 // @ts-expect-error Vitest runs in Node; production app types intentionally exclude Node globals.
 const BUILD_ENV: Record<string, string | undefined> = process.env;
 
 const CI_TEST_TIMEOUT = BUILD_ENV.CI === 'true' ? 60_000 : 5_000;
+
+export const cacheVisualAsset = ({ url }: { url: URL }) =>
+  !url.pathname.startsWith('/api/') && /\/(?:hero|rooms|room-images|mdi-icons)\//.test(url.pathname);
 
 /* Herkunft der gebauten Fassung (AGPL §13): die vollständige Commit-SHA wird
    eingebettet, damit die Oberfläche auf den Corresponding Source genau dieser
@@ -241,6 +245,7 @@ export default defineConfig({
   cacheDir: '.vite',
   plugins: [
     svelte(),
+    sceneStudio,
     requiredPreMountMetadataPlugin,
     /* Mehrsprachigkeit (ADR-021): Paraglide übersetzt die Kataloge beim Bauen in
        Funktionen. Bewusst compilerbasiert statt Laufzeit-Wörterbuch — kein
@@ -292,7 +297,7 @@ export default defineConfig({
         // jedem Kaltstart über Netz, obwohl `resolveRoomHero` genau sie
         // bevorzugt.
         runtimeCaching: [{
-          urlPattern: /\/(?:hero|rooms|room-images|mdi-icons)\//,
+          urlPattern: cacheVisualAsset,
           handler: 'CacheFirst',
           options: {
             cacheName: 'hmi-visual-assets-v1',
@@ -305,6 +310,40 @@ export default defineConfig({
   ],
   define: {
     __HAUSER_BUILD_INFO__: JSON.stringify(BUILD_INFO),
+  },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // Gemeinsam benötigte Module bündeln. Das spart kleine gzip-Dateien
+          // und wiederholte Preload-Listen, ohne weitere Abhängigkeiten vorzuziehen.
+          includeDependenciesRecursively: false,
+          groups: [
+            {
+              name: 'shell-labels',
+              test: /\/src\/paraglide\/messages\/(?:cat_|nav_|conn_|shell_load|pwa_update_|phone_(?:home|presence_|view_)|common_close|ha_device_name_empty)/,
+            },
+            {
+              // Auch auf eingeschränkten Displays verwendet.
+              name: 'display-labels',
+              test: /\/src\/paraglide\/messages\/(?:shell_retry|media_unavailable|phone_lights_unavailable)\.js$/,
+            },
+            {
+              name: 'app-controls',
+              test: /\/src\/lib\/state\/(?:(?:climate-central-config|phone-action|device-manager|theme|simulation)\.svelte|commands|dusk)\.ts$/,
+            },
+            {
+              name: 'shell-gestures',
+              test: /\/src\/lib\/(?:actions\/(?:longpress|swipeleft)|motion\/index|state\/hidden-gestures\.svelte)\.ts$/,
+            },
+            {
+              name: 'phone-home',
+              test: /\/src\/lib\/(?:components\/phone\/(?:PhoneHomeFeed|PhoneBottomNav|PhoneNavIcon|RoomSummaryCard)\.svelte|state\/phone-(?:navigation|nav-order|layout|home|lazy-loader)(?:\.svelte)?\.ts)$/,
+            },
+          ],
+        },
+      },
+    },
   },
   server: {
     fs: {
@@ -349,7 +388,7 @@ export default defineConfig({
     /* Testserver schreiben ihr Fehlerbuch nur in den Speicher (R58): der
        Standardpfad ist der echte Haushalt, und die Werkstatt schickt ihr Buch
        von selbst ins Postfach. */
-    env: { HMI_ERROR_BOOK_PATH: '' },
+    env: { HMI_ERROR_BOOK_PATH: '', ROOM_SCENE_BASE: '/mock-scene/' },
     environment: 'node',
     testTimeout: CI_TEST_TIMEOUT,
     hookTimeout: CI_TEST_TIMEOUT,

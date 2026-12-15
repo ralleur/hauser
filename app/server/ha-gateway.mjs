@@ -13,6 +13,7 @@
 
 import { WebSocketServer } from 'ws';
 import { HA_SUPERVISOR_WEBSOCKET_URL, readSupervisorToken } from './ha-supervisor.mjs';
+import { createLimitedChannel } from './limited-session.mjs';
 
 /* Der offizielle HA-Client bildet seine Adresse als `<basis>/api/websocket`.
    Same-Origin heißt hier deshalb exakt dieser Pfad — er spricht den
@@ -129,6 +130,8 @@ export function createHaWebSocketGateway({
   connectionMode = 'direct',
   env = process.env,
   originAllowed = () => true,
+  sessionAllowed = () => true,
+  limitedAccess = () => null,
   WebSocketImpl = WebSocket,
   upstreamUrl = HA_SUPERVISOR_WEBSOCKET_URL,
   clientMessageTypes = HA_GATEWAY_CLIENT_MESSAGE_TYPES,
@@ -144,12 +147,13 @@ export function createHaWebSocketGateway({
     : null;
   const sessions = new Set();
 
-  function openSession(downstream) {
+  function openSession(downstream, req) {
     let upstream = null;
     let ready = false;
     let authenticated = false;
     let haVersion = null;
     const session = {
+      allowed: () => sessionAllowed(req),
       close() {
         try { downstream.close(); } catch { /* best effort */ }
         try { upstream?.close(); } catch { /* best effort */ }
@@ -165,12 +169,16 @@ export function createHaWebSocketGateway({
 
     const toDownstream = (message) => {
       if (downstream.readyState !== downstream.OPEN) return;
+      if (!session.allowed()) return shutdown(CLOSE_POLICY);
       if (downstream.bufferedAmount > DOWNSTREAM_BUFFER_MAX) {
         shutdown(CLOSE_OVERLOADED);
         return;
       }
       downstream.send(JSON.stringify(message));
     };
+    const access = limitedAccess(req);
+    const limited = access && createLimitedChannel(access, toDownstream,
+      (message) => upstream.send(JSON.stringify(message)), () => shutdown(CLOSE_POLICY));
 
     downstream.on('close', () => shutdown());
     downstream.on('error', () => shutdown());
@@ -180,7 +188,7 @@ export function createHaWebSocketGateway({
        Sekunde und nicht erst nach dem Upstream-Handshake. */
     downstream.on('message', (data) => {
       const message = parseFrame(data);
-      if (!message || !allowedClientTypes.has(message.type)) {
+      if (!message || !session.allowed() || !allowedClientTypes.has(message.type)) {
         shutdown(CLOSE_POLICY);
         return;
       }
@@ -203,7 +211,8 @@ export function createHaWebSocketGateway({
         shutdown();
         return;
       }
-      upstream.send(JSON.stringify(message));
+      if (limited) void limited.request(message);
+      else upstream.send(JSON.stringify(message));
     });
 
     void (async () => {
@@ -246,6 +255,10 @@ export function createHaWebSocketGateway({
         /* Unbekannte oder Auth-Frames erreichen den Browser nicht. */
         const allowed = frames.filter((frame) => allowedServerTypes.has(frame.type));
         if (!allowed.length) return;
+        if (limited) {
+          for (const frame of allowed) limited.receive(frame);
+          return;
+        }
         toDownstream(batched ? allowed : allowed[0]);
       });
 
@@ -271,11 +284,14 @@ export function createHaWebSocketGateway({
       }
     },
     handleUpgrade(req, socket, head) {
-      if (!originAllowed(req)) {
+      if (!originAllowed(req) || !sessionAllowed(req)) {
         socket.destroy();
         return;
       }
-      server.handleUpgrade(req, socket, head, (downstream) => openSession(downstream));
+      server.handleUpgrade(req, socket, head, (downstream) => openSession(downstream, req));
+    },
+    closeUnauthorized() {
+      for (const session of sessions) if (!session.allowed()) session.close();
     },
     close() {
       for (const session of [...sessions]) session.close();

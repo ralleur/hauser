@@ -29,11 +29,12 @@ export function finishDeviceDetailClose() {
 /* ── Raum-Geräte-Editor: Long-Press auf eine Raum-Kachel (Home) öffnet das
    Bearbeiten-Modal (Reihenfolge, Hinzufügen per Suche, Entfernen). Gleiche
    Zustandsmaschine wie deviceDetail, eigener Stack-Slot. */
-export type RoomEditView = 'devices' | 'immersion' | 'background';
+export type RoomEditView = 'devices' | 'immersion' | 'background' | 'correct';
 
 export const roomEdit = $state({
   mode: 'hidden' as 'hidden' | 'open' | 'closing',
   roomId: '',
+  firstLightId: '',
   /* Aus dem Raumblatt des Telefons geöffnet: die Konfiguration blendet dann
      an Ort und Stelle über das Blatt, statt von unten einzufliegen. */
   origin: 'elsewhere' as 'sheet' | 'elsewhere',
@@ -44,10 +45,13 @@ export const roomEdit = $state({
 
 export function openRoomEdit(roomId: string, view: RoomEditView = 'devices', origin: 'sheet' | 'elsewhere' = 'elsewhere') {
   roomEdit.roomId = roomId;
+  roomEdit.firstLightId = '';
   roomEdit.view = view;
   roomEdit.origin = origin;
   roomEdit.mode = 'open';
 }
+
+export const setupRoomSheet = $state({ open: false, showImage: false });
 
 export function closeRoomEdit(instant = false) {
   if (roomEdit.mode === 'hidden' || roomEdit.mode === 'closing') return;

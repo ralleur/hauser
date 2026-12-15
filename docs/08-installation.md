@@ -1,8 +1,8 @@
 # Installation and operation
 
-Hauser `v0.55.3` is the current public technical beta. Once a tag passes
+This tree targets the Hauser `v0.56.0` beta. Once its tag passes
 the release workflow, the release package uses
-`ghcr.io/ralleur/hauser:v0.55.3`. An explicit source-build overlay remains
+`ghcr.io/ralleur/hauser:v0.56.0`. An explicit source-build overlay remains
 available for development and source-level verification. Neither path comes with
 a support promise.
 
@@ -19,6 +19,62 @@ Prerequisites:
 - network access to GHCR, or Buildx when deliberately building from source;
 - a browser that can reach the published port;
 - later, a reachable Home Assistant instance and a dedicated long-lived token.
+
+## Room lighting beta
+
+**Before installing**, restrict port 4173 to devices you trust with the whole
+household. Anyone who can reach the direct LAN interface can operate it.
+Origin checks and hiding controls do not give a shared screen separate access
+rights. Keep this port off the public internet.
+
+**Before updating**, note the running image and save all three volumes with
+[`scripts/backup.sh`](#backup). Keep the archive and the old image together.
+For Home Assistant OS, include Hauser in a cold Home Assistant backup and
+retain the previous App version. Protect backups like the original household.
+
+1. Update the server and reload the web client. Existing pictures, crops and
+   controls stay in place. Check the classic room first. A bundled picture
+   or a photo on your own server works for the first light. Only use the test
+   button when you intend to switch the real lamp.
+2. In room picture settings, choose **Try lighting on the current picture**.
+   Select a room with an assigned daylight picture in the library. Reuse
+   a position or tap the lamp and assign its device. Resolve overlapping groups.
+   Lights without a marker remain available on their tiles.
+3. Preview day and night. **Check draft** leaves the current room in place.
+   Close the assistant to cancel. **Enable for this room** changes just that
+   room after confirmation. The preview sends no device commands.
+4. To undo, reopen the same assistant and confirm **Restore previous picture**.
+   This restores one previous assignment, including its light maps and device
+   bindings. The classic variants, focus, regions and control positions stay
+   intact. Check a lamp and the other rooms after reloading. A failed preview
+   can be retried while keeping the classic controls.
+5. For a full rollback, stop the service, select the saved previous image and
+   [restore the matching pre-update archive](#restore) before restarting it.
+   This replaces all three volumes and loses changes made since the backup.
+   For the App, restore Hauser from the matching Home Assistant backup. Check
+   health, pictures and device assignments before resuming use.
+
+**Where pictures go.** Local photos and light maps stay on your Hauser
+server. No account, external model or GPU is required for local lighting.
+For an optional illustration the server sends the photo and, depending on
+the step, derived pictures to the selected service (OpenAI or Cloudflare).
+Check the image for people and private details. Review each consent prompt
+before starting or retrying. Calls may cost money or count against a quota.
+
+**Scope.** Start with a current desktop or mobile browser and the packaged
+Linux server. The renderer runs one job at a time. The reference test used
+two CPU cores and a 512 MiB container with one example picture on arm64 and
+emulated amd64. This is a measurement, not a minimum for every photo or host.
+Allow extra memory and writable space for variants, maps and backups. If
+image preparation is busy, let it finish before retrying. Small HA hosts and
+native amd64 hardware have not been qualified.
+
+Android 1.0.0-beta.4 loads the server UI. WebView memory and frame times
+still limit tablet recommendations. Older clients can continue to show
+classic pictures. Paired iOS needs a separately distributed compatible build,
+tested to date in the simulator. Direct Apple Home keeps its local picture
+workflow without this server renderer. No external household upgrade has
+been verified for this beta.
 
 ## First start
 

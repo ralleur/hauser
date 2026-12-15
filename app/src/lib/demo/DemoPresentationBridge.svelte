@@ -1,38 +1,49 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-  /* Same-origin, demo-only director. Scenes use the application's real state and
-     commands. Acknowledgements gate reading time in the website player. */
+  /* Only the same-origin presentation directs this demo. All light changes
+     come from the normal image controls and their simulated confirmations. */
   import { onMount, tick } from 'svelte';
   import { appState } from '../state/app.svelte.ts';
   import { showScreen, endTransition } from '../state/nav.svelte.ts';
   import { layoutManager } from '../state/layout-manager.svelte.ts';
   import { setAppearanceMode } from '../state/theme.svelte.ts';
-  import { changeLocale } from '../state/locale.svelte.ts';
+  import { isLocale } from '../../paraglide/runtime.js';
+  import { changeLocale, localeState } from '../state/locale.svelte.ts';
   import { setUiModePreference } from '../state/ui-mode.svelte.ts';
   import { requestAmbientPreview, ambientState } from '../state/ambient.svelte.ts';
   import { setAmbientCityMap } from '../state/settings.svelte.ts';
   import { ensureAmbientMapStatus } from '../state/ambient-map.svelte.ts';
-  import { closeDeviceDetail, closeRoomEdit, closeCentralClimateEdit, closeRoomClimate } from '../state/overlay.svelte.ts';
-  import { roomHeroConfig } from '../state/room-hero-config.svelte.ts';
-  import { resolveRoomHero, loadRoomHero } from '../components/room-hero-assets.ts';
+  import { closeDeviceDetail, closeRoomEdit, closeCentralClimateEdit, closeRoomClimate, setupRoomSheet } from '../state/overlay.svelte.ts';
+  import { selection } from '../room-images/scene/state.svelte.ts';
   import { runtime } from '../adapter/runtime.svelte.ts';
-  import { applyScene } from '../state/scene-manager.svelte.ts';
-  import { shopping, refreshShopping, toggleShoppingItem } from '../state/shopping.svelte.ts';
-  import { refreshCommute } from '../state/commute.svelte.ts';
-  import { setClockPreview } from '../state/clock.svelte.ts';
+  import { commuteView, refreshCommute } from '../state/commute.svelte.ts';
+  import { clockNow, setClockPreview } from '../state/clock.svelte.ts';
+  import { demoSeeds } from './recording-mode.ts';
   import type { LightValue } from '../adapter/types.ts';
+
+  const tell = (type: string, data: Record<string, unknown> = {}) => window.parent.postMessage({ source: 'hauser-demo', type, ...data }, location.origin);
+  let lamp = $state<{ entityId: string; room: string; requestId: number } | null>(null);
+  $effect(() => {
+    if (!lamp) return;
+    const value = runtime.reported(lamp.entityId) as LightValue | undefined;
+    const here = appState.currentRoom === lamp.room;
+    const on = value?.on === true;
+    document.documentElement.toggleAttribute('data-lamp-hint', here && !on);
+    tell('lamp', { requestId: lamp.requestId, here, on });
+    return () => document.documentElement.removeAttribute('data-lamp-hint');
+  });
 
   onMount(() => {
     const root = document.documentElement;
-    const mobile = new URLSearchParams(location.search).get('device') === 'mobile';
+    const mobile = () => root.dataset.presentationDevice === 'mobile';
     root.dataset.presentation = 'guided';
-    root.dataset.presentationDevice = mobile ? 'mobile' : 'desktop';
+    root.dataset.presentationDevice = new URLSearchParams(location.search).get('device') === 'mobile' ? 'mobile' : 'desktop';
+    const initialCommute = commuteView.mode;
+    // The sample route's timestamp must follow the same morning as the wall clock.
+    demoSeeds.clock = clockNow;
     let controller = new AbortController();
-    let disposed = false;
-    let shoppingId: string | undefined;
-    const tell = (type: string, data: Record<string, unknown> = {}) => window.parent.postMessage({ source: 'hauser-demo', type, ...data }, location.origin);
-    function cancel() { controller.abort(); controller = new AbortController(); }
-    function alive(signal: AbortSignal) { if (signal.aborted || disposed) throw new DOMException('Scene cancelled', 'AbortError'); }
+    function cancel() { controller.abort(); controller = new AbortController(); lamp = null; }
+    function alive(signal: AbortSignal) { if (signal.aborted) throw new DOMException('Scene cancelled', 'AbortError'); }
     function waitFor(find: () => Element | null | undefined, signal: AbortSignal): Promise<Element> {
       return new Promise((resolve, reject) => {
         const done = (element?: Element, error?: Error) => { clearInterval(timer); clearTimeout(timeout); signal.removeEventListener('abort', abort); error ? reject(error) : resolve(element!); };
@@ -44,132 +55,153 @@
         if (signal.aborted) abort(); else check();
       });
     }
-    async function pictures() {
-      const room = appState.rooms.find(r => r.id === 'wohnzimmer');
-      if (!room) throw new Error('Demo room missing');
-      let done = 0;
-      await Promise.all((['dark-off', 'dark'] as const).map(async variant => {
-        const base = { baseUrl: import.meta.env.BASE_URL, roomId: room.id, config: roomHeroConfig(room.id) };
-        await loadRoomHero(resolveRoomHero(mobile ? { ...base, target: 'phone', variant } : { ...base, target: 'panel', sun: undefined, fallbackTheme: 'dark', allAssignedLightsOff: variant === 'dark-off' }));
-        if (!disposed) tell('loading', { phase: 3 + ++done / 2, done, total: 2 });
-      }));
-      await document.fonts.ready;
-    }
-    function lightsOff() {
-      for (const room of appState.rooms) for (const lamp of room.lights) {
-        if ((lamp.domain ?? 'light') !== 'light') continue;
-        const value = runtime.merged(lamp.entityId) as LightValue | undefined;
-        runtime.dispatch({ entityId: lamp.entityId, domain: 'light', service: 'turn_off', data: {}, queuedAt: Date.now() }, { ...value, on: false });
-      }
-    }
     function wake() {
       if (!ambientState.active) return;
       const ambient = document.querySelector<HTMLElement>('.ambient.is-on');
       for (const type of ['pointerdown', 'pointerup']) ambient?.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: innerWidth / 2, clientY: innerHeight / 2, pointerId: 1 }));
     }
-    async function navigate(id: string, signal: AbortSignal) {
-      wake();
-      // Complete the ambient wake before replacing its underlying screen.
-      await waitFor(() => !ambientState.active ? document.body : null, signal);
-      alive(signal);
-      closeDeviceDetail(true); closeRoomEdit(true); closeCentralClimateEdit(true); closeRoomClimate(true);
-      document.querySelector<HTMLElement>('.room-sheet-scrim')?.click();
-      const panel = !mobile || ['commute', 'quiet'].includes(id);
-      setUiModePreference(panel ? 'panel' : 'phone');
-      appState.currentRoom = null; layoutManager.finishHide(); endTransition();
-      showScreen(id === 'energy' ? 'energy' : ['shopping', 'checked'].includes(id) ? 'notes' : 'home');
-      if (!['energy', 'shopping', 'checked'].includes(id)) {
-        layoutManager.setHomeView('image'); layoutManager.setAppliedRoom('slot-1', 'wohnzimmer');
-        if (panel) appState.currentRoom = 'wohnzimmer';
-      }
-      await tick(); alive(signal);
-      if (!panel && !['energy', 'shopping', 'checked'].includes(id)) {
-        const room = appState.rooms.find(r => r.id === 'wohnzimmer');
-        const card = await waitFor(() => [...document.querySelectorAll<HTMLButtonElement>('[data-shell="phone"] .phone-room-card')].find(button => button.getAttribute('aria-label')?.startsWith(`${room?.name},`)), signal);
-        alive(signal); (card as HTMLElement).click();
-      }
-    }
-    async function present(id: string, signal: AbortSignal) {
+    async function present(id: string, requestId: number, signal: AbortSignal) {
       root.dataset.presentationScene = id;
       const morning = id === 'commute';
+      const wall = morning || id === 'quiet';
+      const panel = !mobile() || wall;
+      const room = id === 'child' ? 'kinderzimmer' : 'wohnzimmer';
       const date = new Date(); date.setHours(morning ? 7 : 19, morning ? 24 : 42, 0, 0);
       setClockPreview(date);
       setAppearanceMode(id === 'energy' ? 'fixed-light' : 'fixed-dark');
-      await navigate(id, signal); alive(signal);
-      if (id === 'welcome') lightsOff();
-      if (id === 'lamp') {
-        lightsOff();
-        const lamp = appState.rooms.find(r => r.id === 'wohnzimmer')?.lights.find(l => l.entityId === 'light.wohnzimmer_fensterlampe');
-        if (lamp) runtime.dispatch({ entityId: lamp.entityId, domain: 'light', service: 'turn_on', data: { brightness: 210 }, queuedAt: Date.now() }, { ...(runtime.merged(lamp.entityId) as LightValue), on: true, brightness: 82 });
+      wake();
+      await waitFor(() => !ambientState.active ? document.body : null, signal);
+      alive(signal);
+      closeDeviceDetail(true); closeRoomEdit(true); closeCentralClimateEdit(true); closeRoomClimate(true);
+      if (panel || id === 'energy') document.querySelector<HTMLElement>('.room-sheet-scrim')?.click();
+      layoutManager.finishHide(); endTransition();
+      if (id !== 'energy') {
+        layoutManager.setHomeView('image'); layoutManager.setAppliedRoom('slot-1', room);
       }
-      if (['cozy', 'photo', 'illustration', 'finish'].includes(id)) applyScene('wohnzimmer', 'gemuetlich');
-      if (id === 'evening') lightsOff();
-      if (id === 'commute' || id === 'quiet') {
+      appState.currentRoom = id === 'energy' ? null : room;
+      setUiModePreference(panel ? 'panel' : 'phone');
+      showScreen(id === 'energy' ? 'energy' : 'home');
+      await tick(); alive(signal);
+      await waitFor(() => document.querySelector(panel ? '[data-shell="panel"]' : '[data-shell="phone"]'), signal);
+      alive(signal);
+
+      if (wall) {
+        // Choose the preview before it opens so standby never flashes the route.
+        commuteView.mode = morning;
         setAmbientCityMap(true); void ensureAmbientMapStatus({ immediate: true });
         await refreshCommute(); alive(signal); requestAmbientPreview();
-        await waitFor(() => document.querySelector('.ambient.is-on .commute-view-switch'), signal); alive(signal);
-        // Preview initially includes the route; quiet explicitly returns to the home view.
-        if (id === 'quiet') {
-          const button = await waitFor(() => document.querySelector('.commute-view-switch[aria-pressed="true"]'), signal);
-          alive(signal); (button as HTMLElement).click();
-          await waitFor(() => document.querySelector('.ambient.is-on:not(.has-commute)'), signal);
-        } else await waitFor(() => document.querySelector('.commute-traffic-detail.is-drawn'), signal);
-      } else if (id === 'shopping' || id === 'checked') {
-        await refreshShopping(); alive(signal);
-        const section = shopping.sections.find(section => section.items.some(item => item.id === shoppingId)) ?? shopping.sections.find(section => section.items.length);
-        const item = section?.items.find(item => item.id === shoppingId) ?? section?.items.find(item => !item.checked) ?? section?.items[0];
-        if (!section || !item) throw new Error('Demo shopping list missing');
-        shoppingId = item.id;
-        if (item.checked !== (id === 'checked')) { await toggleShoppingItem(section.id, item); alive(signal); }
-        await waitFor(() => document.querySelector('.notes-screen, .phone-shopping'), signal);
-      } else if (id === 'energy') await waitFor(() => document.querySelector('.energy-stage, .phone-energy'), signal);
-      else await waitFor(() => document.querySelector('.hero-device-target, .room-sheet.is-open, .room-sheet'), signal);
+        await waitFor(() => document.querySelector(morning
+          ? '.ambient.is-on.has-commute .commute-traffic-detail.is-drawn'
+          : '.ambient.is-on:not(.has-commute) .ambient-content'), signal);
+      } else if (id === 'energy') {
+        await waitFor(() => document.querySelector('.energy-stage, .phone-energy'), signal);
+      } else {
+        if (!panel) {
+          const card = await waitFor(() => document.querySelector('.room-sheet, .phone-room-card[data-room-id="' + room + '"]'), signal);
+          alive(signal);
+          if (!document.querySelector('.room-sheet')) (card as HTMLElement).click();
+          const sheet = await waitFor(() => document.querySelector('.room-sheet'), signal);
+          alive(signal);
+          if (!sheet.classList.contains('is-controls-hidden')) sheet.querySelector<HTMLButtonElement>('.room-sheet-more')?.click();
+        }
+        // Only a rendered, bound source is a cue. No independent tour hitbox.
+        const source = id === 'child' ? 'ceiling' : 'tv';
+        await waitFor(() => document.querySelector('.scene-stage .scene.ready [data-renderer]')
+          && document.querySelector('.hero-device-target[data-demo-source="' + source + '"]'), signal);
+        alive(signal);
+        const entityId = selection(room)?.bindings[source]?.entityId;
+        if (!entityId) throw new Error('Missing demo lamp');
+        lamp = { entityId, room, requestId };
+      }
       await tick(); alive(signal);
-      // Decode visible images before the parent starts this scene's reading time.
-      await Promise.all([...document.images].filter(img => img.getClientRects().length && img.currentSrc).map(img => img.decode().catch(() => {})));
-      alive(signal);
     }
     async function receive(event: MessageEvent) {
       if (event.origin !== location.origin || event.source !== window.parent || event.data?.source !== 'hauser-story') return;
       const data = event.data;
-      if (data.type === 'cancel') cancel();
-      if (data.type === 'locale' && ['de', 'en'].includes(data.locale)) await changeLocale(data.locale);
-      if (data.type === 'mode') {
-        root.dataset.presentation = data.mode === 'explore' ? 'explore' : 'guided';
-        if (data.mode === 'explore') { delete root.dataset.presentationScene; cancel(); setClockPreview(null); if (mobile) { wake(); setUiModePreference('phone'); } }
+      if (data.type === 'locale' && isLocale(data.locale) && data.locale !== localeState.current) {
+        const sheet = mobile() && document.querySelector('.room-sheet');
+        const room = sheet && appState.currentRoom;
+        if (!sheet || !room) return changeLocale(data.locale);
+        const imageOnly = sheet.classList.contains('is-controls-hidden');
+        const signal = controller.signal;
+        // Closing the sheet pops its history entry. Finish that traversal
+        // before opening the same room in the new shell or it closes immediately.
+        const closed = new Promise<void>(resolve => {
+          if (!history.state) return resolve();
+          const done = () => {
+            clearTimeout(timeout);
+            window.removeEventListener('popstate', done);
+            signal.removeEventListener('abort', done);
+            resolve();
+          };
+          // Same upper bound as the phone shell's modal release for missing events.
+          const timeout = window.setTimeout(done, 300);
+          signal.addEventListener('abort', done, { once: true });
+          window.addEventListener('popstate', done, { once: true });
+        });
+        sheet.closest<HTMLElement>('.room-sheet-scrim')?.click();
+        await Promise.all([closed, changeLocale(data.locale)]);
+        if (signal.aborted || !mobile() || appState.currentRoom) return;
+        appState.currentRoom = room;
+        setupRoomSheet.showImage = imageOnly;
+        setupRoomSheet.open = true;
       }
-      if (data.type === 'scene' && ['welcome', 'lamp', 'cozy', 'commute', 'photo', 'illustration', 'energy', 'shopping', 'checked', 'evening', 'quiet', 'finish'].includes(data.id)) {
+      if (data.type === 'explore') {
+        cancel();
+        root.dataset.presentation = 'explore';
+        root.dataset.presentationDevice = data.device;
+        delete root.dataset.presentationScene;
+        setClockPreview(null);
+        wake();
+        commuteView.mode = initialCommute;
+        setUiModePreference(mobile() ? 'phone' : 'panel');
+        if (isLocale(data.locale)) await changeLocale(data.locale);
+      }
+      if (data.type === 'scene' && ['illustration', 'child', 'commute', 'energy', 'quiet'].includes(data.id)) {
         cancel(); const signal = controller.signal;
-        try { if (['de', 'en'].includes(data.locale)) await changeLocale(data.locale); alive(signal); await present(data.id, signal); tell('scene-ready', { requestId: data.requestId }); }
-        catch (error) { if (!signal.aborted && !disposed) tell('scene-error', { requestId: data.requestId }); }
+        root.dataset.presentation = 'guided';
+        root.dataset.presentationDevice = data.device;
+        try {
+          if (isLocale(data.locale)) await changeLocale(data.locale);
+          alive(signal);
+          await present(data.id, data.requestId, signal);
+          tell('scene-ready', { requestId: data.requestId });
+        } catch {
+          if (!signal.aborted) tell('scene-error', { requestId: data.requestId });
+        }
       }
-    }
-    function interaction(event: Event) {
-      if (!event.isTrusted || root.dataset.presentation !== 'guided') return;
-      cancel(); tell('interaction');
     }
     window.addEventListener('message', receive);
-    document.addEventListener('pointerdown', interaction, true);
-    document.addEventListener('keydown', interaction, true);
     tell('loading', { phase: 3 });
-    void (async () => { setAppearanceMode('fixed-dark'); lightsOff(); await navigate('welcome', controller.signal); await pictures(); if (!disposed) tell('ready'); })().catch(() => { if (!disposed) tell('loading', { phase: 4 }); });
+    const signal = controller.signal;
+    void (async () => {
+      await present('illustration', 0, signal);
+      tell('loading', { phase: 4 });
+      await document.fonts.ready; alive(signal);
+      tell('ready');
+    })().catch(() => { if (!signal.aborted) tell('load-error'); });
     return () => {
-      disposed = true; cancel(); setClockPreview(null);
+      cancel(); setClockPreview(null);
+      delete demoSeeds.clock;
       delete root.dataset.presentation; delete root.dataset.presentationDevice; delete root.dataset.presentationScene;
       window.removeEventListener('message', receive);
-      document.removeEventListener('pointerdown', interaction, true); document.removeEventListener('keydown', interaction, true);
     };
   });
 </script>
 <style>
+  :global(html[data-lamp-hint][data-presentation-scene="illustration"] [data-demo-source="tv"]::after),
+  :global(html[data-lamp-hint][data-presentation-scene="child"] [data-demo-source="ceiling"]::after) {
+    opacity: 1;
+    border-style: solid;
+    background: transparent;
+    box-shadow: var(--pill-edge), 0 0 var(--space-3) var(--color-accent-warm);
+  }
   :global(html[data-presentation="guided"][data-presentation-scene="commute"] .ambient-status),
   :global(html[data-presentation="guided"][data-presentation-scene="commute"] .ambient-greeting),
   :global(html[data-presentation="guided"][data-presentation-scene="commute"] .ambient-shopping),
   :global(html[data-presentation="guided"][data-presentation-scene="commute"] .ambient-postits),
   :global(html[data-presentation="guided"][data-presentation-scene="commute"] .ambient-week) { display: none; }
-  :global(html[data-presentation-device="mobile"] .demo-badge) { visibility: hidden; pointer-events: none; }
   :global(html[data-presentation-device="mobile"] .room-sheet-title) { font-size: clamp(var(--text-lg), 8vw, var(--text-xl)); overflow-wrap: normal; }
-  :global(html[data-presentation="guided"] .demo-badge),
   :global(html[data-presentation="guided"] .status-bar),
   :global(html[data-presentation="guided"] .standby-fab) { visibility: hidden; pointer-events: none; }
 </style>

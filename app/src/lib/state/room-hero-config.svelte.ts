@@ -14,7 +14,14 @@ export function replaceRoomImageFocus(rooms: Record<string, FocusRoom>): void {
   imageFocus = rooms;
 }
 export function roomImageFocus(roomId: string | null | undefined, target: 'panel' | 'phone'): { x: number; y: number } | undefined {
-  return roomId ? imageFocus[roomId]?.imageFocus?.[target] : undefined;
+  if (!roomId) return undefined;
+  const saved = imageFocus[roomId]?.imageFocus?.[target];
+  if (!saved && import.meta.env.VITE_DEMO === '1' && import.meta.env.VITE_BACKEND === 'fake' && !configs[roomId]) {
+    // Keep the pendant and the star together, including on narrow phones.
+    if (roomId === 'kinderzimmer') return { x: 0.09, y: 0.08 };
+    if (roomId === 'wohnzimmer') return { x: 0.55, y: 0.2 };
+  }
+  return saved;
 }
 
 function cloneConfig(config: RoomHeroConfig | null | undefined): RoomHeroConfig | null {

@@ -10,9 +10,12 @@
    - `public`   — ohne Origin-Prüfung erreichbar (Health, Build-Info, Ambient).
    - `origin`   — Browser-Anfrage von einer freigegebenen Origin (Trusted LAN).
    - `admin`    — hinter dem Hotel-Admin-Gate, wenn Hotel Mode eingerichtet ist.
-   - `session`  — verlangt eine zuvor freigegebene Sitzung (PIN-Cookie).
+   - `session`  — verlangt eine zuvor freigegebene Sitzung.
    - `guest`    — für Hotelgäste ohne Adminsitzung erreichbar.
 
+   Im geschützten Supervisor-Betrieb gilt zusätzlich die Geräteprüfung vor
+   allen Routen. Begrenzte Geräte nutzen nur ihre Sitzungsprojektion, die
+   gefilterten App-Zustände und Befehle sowie das gefilterte Gateway.
    Antworttypen (`response`) verweisen auf Namen in `src/lib/api/types.ts`;
    ohne Angabe ist die Antwort für den Client `unknown`. */
 
@@ -104,6 +107,11 @@ export const API_ROUTES = [
   { id: 'roomImageJobSourcePreview', methods: ['GET', 'HEAD'], path: '/api/room-image-jobs/:jobId/source-preview', area: 'room-images', access: 'admin', purpose: 'Vorschau des Quellfotos.' },
   { id: 'roomImageJobCandidatePreview', methods: ['GET', 'HEAD'], path: '/api/room-image-jobs/:jobId/previews/:candidateId', area: 'room-images', access: 'admin', purpose: 'Vorschau einer Variante.' },
   { id: 'roomImageJobFinalPreview', methods: ['GET', 'HEAD'], path: '/api/room-image-jobs/:jobId/final-previews/:variant', area: 'room-images', access: 'admin', purpose: 'Vorschau des finalen Satzes (light, dark, dark-off).' },
+  { id: 'roomScene', methods: ['GET'], path: '/api/room-images/scenes/:roomId', area: 'room-images', access: 'admin', purpose: 'Aktive Bildszene mit Version und Gerätezuordnung.' },
+  { id: 'roomSceneLightMap', methods: ['POST'], path: '/api/room-image-assets/:assetId/light-map', area: 'room-images', access: 'admin', purpose: 'Lichtkarte für eine markierte Lampe lokal berechnen, ohne den Raum zu ändern.' },
+  { id: 'roomSceneSave', methods: ['PUT'], path: '/api/room-image-assets/:assetId/scenes/:roomId', area: 'room-images', access: 'admin', purpose: 'Bildszene vor der Zuweisung eines neuen Bildsets speichern.' },
+  { id: 'roomSceneTransition', methods: ['POST'], path: '/api/room-image-assets/:assetId/scenes/:roomId/transition', area: 'room-images', access: 'admin', purpose: 'Entwurf prüfen, nach Bestätigung für genau diesen Raum aktivieren oder die vorige Fassung wiederherstellen.' },
+  { id: 'roomSceneMap', methods: ['GET'], path: '/api/room-image-assets/:assetId/maps/:digest', area: 'room-images', access: 'admin', purpose: 'Geprüfte Bilddatei einer Szene oder Kachel.' },
   { id: 'roomImageAssets', methods: ['GET'], path: '/api/room-image-assets', area: 'room-images', access: 'origin', purpose: 'Bibliothek der Bildsets.', cacheable: true },
   { id: 'roomImageOvercast', methods: ['POST'], path: '/api/room-image-assets/:assetId/overcast', area: 'room-images', access: 'admin', purpose: 'Trübe Bildvariante eines Bildsets erzeugen und dazulegen.' },
   { id: 'roomImageRegions', methods: ['POST', 'PUT'], path: '/api/room-image-assets/:assetId/regions', area: 'room-images', access: 'admin', purpose: 'Flächen eines Bildsets erkennen (POST; Fenster, Sitzflächen, Tische …) oder von Hand setzen (PUT) und im Katalog festhalten.' },
@@ -140,6 +148,8 @@ export const API_ROUTES = [
 
   /* ── Companion-App (Plan 21) ── */
   { id: 'pairingStart', methods: ['POST'], path: '/api/pairing/start', area: 'app', access: 'origin', purpose: 'Einmalcode für die Kopplung eines Telefons (nur im LAN).', response: 'PairingStartResponse' },
+  { id: 'pairingLimited', methods: ['POST'], path: '/api/pairing/limited', area: 'app', access: 'origin', purpose: 'Einzellichter zum Anzeigen oder Schalten koppeln. Erstmalig die Kopplungspflicht im Heimnetz ausdrücklich bestätigen.', response: 'PairingStartResponse' },
+  { id: 'pairingSession', methods: ['GET'], path: '/api/pairing/session', area: 'app', access: 'public', purpose: 'Zugangsart dieses Geräts und nur ihm freigegebene Lichter.', response: 'PairingSessionResponse' },
   { id: 'pairingWebSession', methods: ['POST'], path: '/api/pairing/web-session', area: 'app', access: 'session', purpose: 'Gültigen Gerätetoken in eine HttpOnly-WebView-Sitzung tauschen.' },
   { id: 'pairingClaim', methods: ['POST'], path: '/api/pairing/claim', area: 'app', access: 'public', purpose: 'Code einlösen, Gerätetoken erhalten (nur im LAN).', response: 'PairingClaimResponse' },
   { id: 'pairingDevices', methods: ['GET'], path: '/api/pairing/devices', area: 'app', access: 'origin', purpose: 'Gekoppelte Geräte.', response: 'PairingDevicesResponse' },

@@ -47,7 +47,7 @@ export interface MainCandidatesJobRequest {
   crop: RoomImageCrop;
   canonicalCropPixels: RoomImageCanonicalCropPixels;
   focus: RoomImageFocus;
-  stylePreset: 'hauser-room-v1' | 'hauser-exterior-v1';
+  stylePreset: 'hauser-room-v1' | 'hauser-exterior-v1' | 'hauser-scene-v1' | 'folk-scene-v1';
   adjustments: {
     declutter: 'none' | 'light' | 'strong';
     tone: 'neutral' | 'warm' | 'cool';
@@ -621,7 +621,7 @@ function parseJob(value: unknown): RoomImageJob | null {
 function rebuildMain(request: MainCandidatesJobRequest): MainCandidatesJobRequest {
   if (request.kind !== 'main_candidates' || !isRoomImageClientRequestId(request.clientRequestId)
       || !opaqueId(request.uploadId)
-      || !oneOf(request.stylePreset, ['hauser-room-v1', 'hauser-exterior-v1'] as const)
+      || !oneOf(request.stylePreset, ['hauser-room-v1', 'hauser-exterior-v1', 'hauser-scene-v1', 'folk-scene-v1'] as const)
       || request.noticeVersion !== 'room-image-v1' || request.costConfirmed !== true
       || !oneOf(request.candidateCount, [1, 2] as const)
       || request.confirmedProviderCalls !== request.candidateCount + 1) throw invalidRequest();

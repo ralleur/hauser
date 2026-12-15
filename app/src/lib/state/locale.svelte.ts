@@ -63,24 +63,32 @@ export async function changeLocale(
   // Sprachwahl muss dort persistieren, ohne ihn vor dem Config-Bootstrap zu laden.
   if (options.syncDemoNames === false) return;
 
-  // Demo-Namen hängen an der Sprache, nicht am Katalog — neu setzen.
-  const [{ applyDemoNames }, { appState }] = await Promise.all([
-    import('../demo/demo-names.ts'),
-    import('./app.svelte.ts'),
-  ]);
-  applyDemoNames(appState.rooms);
   const { IS_DEMO } = await import('../demo/recording-mode.ts');
-  if (IS_DEMO) {
-    const [{ demoTodoSeed, translateDemoReminderTitles }, calendar, reminders, shopping, commute] = await Promise.all([
-      import('../demo/demo-mode.ts'),
-      import('./calendar.svelte.ts'), import('./reminders.svelte.ts'),
-      import('./shopping.svelte.ts'), import('./commute.svelte.ts'),
-    ]);
-    reminders.reminders.items = translateDemoReminderTitles(reminders.reminders.items);
-    const shoppingTitles = new Map(demoTodoSeed().flatMap(([, items]) => items.map(item => [item.id, item.title] as const)));
-    shopping.shopping.doneLog = shopping.shopping.doneLog.map(item => ({ ...item, title: shoppingTitles.get(item.id) ?? item.title }));
-    await Promise.all([calendar.refreshFamilyCalendar(), shopping.refreshShopping(), commute.refreshCommute()]);
+  if (!IS_DEMO) return;
+  const [names, lists, demo, { appState, ROOM_SEED, ENERGY_SENSORS }, { deviceManager },
+    calendar, reminders, shopping, commute, settings] = await Promise.all([
+    import('../demo/demo-names.ts'), import('../demo/demo-locale.ts'), import('../demo/demo-mode.ts'),
+    import('./app.svelte.ts'), import('./device-manager.svelte.ts'),
+    import('./calendar.svelte.ts'), import('./reminders.svelte.ts'), import('./shopping.svelte.ts'),
+    import('./commute.svelte.ts'), import('./shopping-settings.svelte.ts'),
+  ]);
+  // Only refresh the labels. Reapplying the initial demo state would reset climate and presence.
+  names.translateDemoNames(ROOM_SEED);
+  names.translateDemoNames(appState.rooms);
+  names.translateDemoDevices(deviceManager.catalog);
+  names.translateDemoLoads(ENERGY_SENSORS.load);
+  for (const player of appState.media.players) player.name = lists.demoLabel(player.name, names.DEMO_ROOM_NAMES[player.id]);
+
+  demo.translateDemoStores(settings.shoppingConfig.stores);
+  reminders.reminders.items = demo.translateDemoReminderTitles(reminders.reminders.items);
+  for (const source of [...reminders.reminders.sources, ...reminders.availableReminderLists.sources]) {
+    source.name = lists.demoLabel(source.name, lists.demoListNames[source.entityId]);
   }
+  for (const item of shopping.shopping.doneLog) item.title = lists.demoListTitle('todo.' + item.store, item);
+  await Promise.all([
+    calendar.refreshFamilyCalendar(), shopping.refreshShopping(), commute.refreshCommute(),
+    calendar.availableCalendars.loaded && calendar.loadAvailableCalendars(),
+  ]);
 }
 
 /** Einmalig beim Start: `lang` am Dokument spiegeln (Screenreader, Silbentrennung). */

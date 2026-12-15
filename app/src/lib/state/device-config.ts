@@ -132,6 +132,7 @@ export interface DeviceOverride {
   /** Rollo-Kachel: alte Ansicht oder kompakt mit Tasten; ohne Angabe groß mit Tasten. */
   coverTile?: StoredCoverTileMode;
   coverConfirm?: true;
+  coverFabric?: 'roll' | 'screen';
 }
 
 /* Gerätegruppe (Owner-Wunsch 2026-09-13): mehrere Lampen, Ventilatoren,
@@ -214,6 +215,7 @@ export function parseDeviceConfig(raw: string | null): DeviceConfig {
         if (typeof v.countsAsLight === 'boolean') o.countsAsLight = v.countsAsLight;
         if (v.coverTile === 'plain' || v.coverTile === 'compact') o.coverTile = v.coverTile;
         if (v.coverConfirm === true) o.coverConfirm = true;
+        if (v.coverFabric === 'roll' || v.coverFabric === 'screen') o.coverFabric = v.coverFabric;
         devices[entityId] = o;
       }
     }

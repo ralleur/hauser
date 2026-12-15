@@ -544,7 +544,7 @@ export function createAmbientMapService({
     if (layer) bytes = Buffer.from(ambientMapLayerSvg(bytes.toString('utf8'), layer));
     const headers = {
       'Content-Type': 'image/svg+xml; charset=utf-8',
-      'Cache-Control': 'public, max-age=31536000, immutable',
+      'Cache-Control': 'private, no-store',
       ETag: `"${id}${layer ? `-${layer}` : ''}"`,
       'Content-Length': String(bytes.byteLength),
     };

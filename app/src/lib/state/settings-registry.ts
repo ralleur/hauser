@@ -260,6 +260,8 @@ const ALL_SETTINGS_ENTRIES: readonly SettingsEntry[] = [
     keywords: ['bedienen', 'sperren', 'kindersicherung', 'automatisch', 'timeout', 'minuten', 'edit', 'lock'] },
   { id: 'edit-mode-pin', section: 'appearance', get label() { return m.settings_entry_edit_pin_label(); },
     keywords: ['pin', 'code', 'sperre', 'schutz', 'bearbeiten', 'edit', 'lock'] },
+  { id: 'standby-display', section: 'ambient', get label() { return m.standby_display(); },
+    keywords: ['standby', 'gemeinsam', 'privat', 'shared', 'private', 'ruhebild', 'vorschau'] },
   { id: 'standby-now', section: 'ambient', get label() { return m.settings_entry_standby_now_label(); },
     keywords: ['ruhezustand', 'idle', 'bildschirmschoner', 'screensaver', 'schlafen', 'aus'] },
   { id: 'standby-layout', section: 'ambient', get label() { return m.settings_entry_standby_layout_label(); },

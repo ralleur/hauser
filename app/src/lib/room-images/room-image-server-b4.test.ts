@@ -570,7 +570,7 @@ describe('B-08E10 lane B4 publish, assets, ETags and assignment', () => {
     const image = await fetch(`${app.base}${asset.variants.light}`);
     expect(image.status).toBe(200);
     expect(image.headers.get('content-type')).toBe('image/avif');
-    expect(image.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+    expect(image.headers.get('cache-control')).toBe('private, no-store');
     expect(new Uint8Array(await image.arrayBuffer())).toEqual(bytes('fixture-avif'));
     const head = await fetch(`${app.base}${asset.variants.darkOff}`, { method: 'HEAD' });
     expect(head.status).toBe(200);

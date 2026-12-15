@@ -37,6 +37,9 @@
    den oberen Rand, wo nichts bedient wird. Panel und Desktop bleiben, wie sie
    waren: dort ist unten rechts die ruhigste Ecke. */
 @media (max-width: 768px) {
+  :root:has(.demo-badge) .room-sheet .room-sheet-scroll {
+    padding-block-start: calc(var(--touch-min) + env(safe-area-inset-top));
+  }
   .demo-badge {
     inset-block-end: auto;
     inset-block-start: max(var(--space-3, 12px), env(safe-area-inset-top));

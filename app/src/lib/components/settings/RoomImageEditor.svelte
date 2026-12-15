@@ -1,10 +1,17 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<script module lang="ts">
+  export type RoomImageEditorPage = 'overview' | 'change' | 'setup' | 'style' | 'correct' | 'devices';
+</script>
+
 <script lang="ts">
   import { m } from '../../../paraglide/messages.js';
   import Icon from '../Icon.svelte';
+  import { followScene, selection, studioEnabled } from '../../room-images/scene/state.svelte.ts';
+  import { assetURL } from '../../room-images/scene/render.ts';
   import RoomImageWizard from './RoomImageWizard.svelte';
   import RoomImageLibrary from './RoomImageLibrary.svelte';
   import RoomImageSetup from './RoomImageSetup.svelte';
+  import RoomImageStyles from './RoomImageStyles.svelte';
   import { EXTERIOR_HERO_ID } from '../../config/household-config.ts';
   import { normalizeHeroRoom, roomImageAssetUrl } from '../room-hero-assets.ts';
   import { energyAssetUrl } from '../energy-hero-assets.ts';
@@ -16,7 +23,7 @@
 
   let { roomId, ondevices, onarrange, onleave, initialAction = null, page = $bindable('overview'), nested = false }: {
     roomId: string; ondevices?: () => void; onarrange?: () => void; onleave?: () => void;
-    initialAction?: 'generate' | 'manual' | 'library' | null; page?: 'overview' | 'change' | 'setup'; nested?: boolean;
+    initialAction?: 'generate' | 'manual' | 'library' | null; page?: RoomImageEditorPage; nested?: boolean;
   } = $props();
   let wizardOpen = $state(false);
   let manual = $state(false);
@@ -26,8 +33,14 @@
   let error = $state(false);
   let restoreConfirm = $state(false);
   const exterior = $derived(roomId === EXTERIOR_HERO_ID);
+  const title = $derived(exterior ? m.room_background() : m.img_and_style());
+  const changeTitle = $derived(exterior ? m.img_change() : m.img_adjust());
   const config = $derived(roomHeroConfig(roomId));
-  const previewUrl = $derived(config ? roomImageAssetUrl(config.assetId, 'light.avif') : defaultUrl());
+  $effect(()=>{
+    if(studioEnabled && !exterior)return followScene(roomId,config?.assetId);
+  });
+  const active=$derived(studioEnabled&&!exterior?selection(roomId):null);
+  const previewUrl = $derived(active?assetURL(active.scene.master):config ? roomImageAssetUrl(config.assetId, 'light.avif') : defaultUrl());
   function defaultUrl(): string {
     return exterior ? energyAssetUrl({ baseUrl: import.meta.env.BASE_URL, sun: { day: true }, fallbackTheme: 'light' })
       : `${import.meta.env.BASE_URL}hero/${normalizeHeroRoom(roomId)}-light.avif`;
@@ -57,15 +70,27 @@
   }
 </script>
 
-<section class="image-editor" aria-label={m.room_background()}>
+<section class="image-editor" aria-label={title}>
+  {#if import.meta.env.DEV && import.meta.env.ROOM_SCENE && active && (page==='correct'||page==='devices')}
+    {#if !nested}<button class="image-back pressable" onclick={()=>page='overview'}><Icon name="i-chevron-left" cls="icon icon-sm" />{title}</button>{/if}
+    <h3>{m.scene_correct()}</h3>
+    {#await import('../../room-images/scene/SceneSetup.svelte') then loaded}
+      <loaded.default {roomId} correct start={page==='devices'?'devices':'light'} oncancel={()=>page='overview'} />
+    {/await}
+  {:else}
   {#if page !== 'overview'}
-    {#if !nested}<button class="image-back pressable" type="button" onclick={() => page = 'overview'}><Icon name="i-chevron-left" cls="icon icon-sm" />{m.room_background()}</button>{/if}
-    <h3>{page === 'change' ? m.img_change() : m.img_setup()}</h3>
+    {#if !nested}<button class="image-back pressable" type="button" onclick={() => page = 'overview'}><Icon name="i-chevron-left" cls="icon icon-sm" />{title}</button>{/if}
+    <h3>{page === 'change' ? changeTitle : page === 'style' ? m.img_style() : m.img_setup()}</h3>
   {/if}
   {#if page === 'overview'}
     <div class="image-entries">
-      <button class="image-entry pressable" type="button" onclick={() => page = 'change'}><Icon name="i-image" cls="icon icon-md" /><span><strong>{m.img_change()}</strong><small>{m.img_change_hint()}</small></span><Icon name="i-chevron-right" cls="icon icon-md" /></button>
-      <button class="image-entry pressable" type="button" onclick={setup}><Icon name="i-cursor-default-click" cls="icon icon-md" /><span><strong>{m.img_setup()}</strong><small>{m.img_setup_hint()}</small></span><Icon name="i-chevron-right" cls="icon icon-md" /></button>
+      <button class="image-entry pressable" type="button" onclick={() => page = 'change'}><Icon name="i-image" cls="icon icon-md" /><span><strong>{changeTitle}</strong><small>{m.img_change_hint()}</small></span><Icon name="i-chevron-right" cls="icon icon-md" /></button>
+      {#if active}
+        <button class="image-entry pressable" type="button" onclick={()=>page='correct'}><Icon name="i-cursor-default-click" cls="icon icon-md" /><span><strong>{m.scene_correct()}</strong><small>{m.studio_pins()} · {m.rimg_object_window()} · {m.room_devices()}</small></span><Icon name="i-chevron-right" cls="icon icon-md" /></button>
+      {:else}
+        <button class="image-entry pressable" type="button" onclick={setup}><Icon name="i-cursor-default-click" cls="icon icon-md" /><span><strong>{m.img_setup()}</strong><small>{m.img_setup_hint()}</small></span><Icon name="i-chevron-right" cls="icon icon-md" /></button>
+      {/if}
+      {#if !exterior}<button class="image-entry pressable" type="button" onclick={() => page = 'style'}><Icon name="i-palette-outline" cls="icon icon-md" /><span><strong>{m.img_style()}</strong><small>{m.img_style_hint()}</small></span><Icon name="i-chevron-right" cls="icon icon-md" /></button>{/if}
     </div>
   {:else if page === 'change'}
     <div class="image-choices">
@@ -74,17 +99,20 @@
       <button type="button" class="image-choice pressable" onclick={() => libraryOpen = true}><Icon name="i-image-multiple" cls="icon icon-md" /><strong>{m.img_from_library()}</strong><span>{m.img_from_library_hint()}</span></button>
     </div>
     <p class="image-hint">{m.img_keep_current()}</p>
-  {:else}
+  {:else if page === 'setup'}
     <RoomImageSetup {roomId} onarrange={arrange} />
+  {:else if !exterior}
+    <RoomImageStyles />
   {/if}
 
   {#if page === 'overview'}
-    <figure class="image-preview"><img src={previewUrl} alt={m.room_background_preview()} onerror={(event) => { const image = event.currentTarget as HTMLImageElement; const fallback = new URL(defaultUrl(), location.href).href; if (image.src !== fallback) image.src = fallback; }} /><figcaption>{config ? m.room_background_custom() : m.room_background_default()}</figcaption></figure>
+    <figure class="image-preview"><img src={previewUrl} alt={m.room_background_preview()} onerror={(event) => { const image = event.currentTarget as HTMLImageElement; const fallback = new URL(defaultUrl(), location.href).href; if (image.src !== fallback) image.src = fallback; }} /><figcaption>{active?m.batch_active():config ? m.room_background_custom() : m.room_background_default()}</figcaption></figure>
     {#if config}<button class="image-back pressable" type="button" disabled={busy} onclick={restore}>{restoreConfirm ? m.img_restore_confirm() : m.room_background_restore()}</button>{/if}
   {/if}
   {#if busy}<p role="status">{m.room_background_saving_hint()}</p>{:else if message}<p class:is-error={error} role="status">{message}</p>{/if}
+  {/if}
 </section>
-{#if wizardOpen}<RoomImageWizard open {roomId} initialWay={manual ? 'manual' : 'auto'} onclose={() => wizardOpen = false} />{/if}
+{#if wizardOpen}<RoomImageWizard open {roomId} batch={!manual && !exterior} initialWay={manual ? 'manual' : 'auto'} onclose={() => wizardOpen = false} />{/if}
 {#if libraryOpen}<RoomImageLibrary open targetRoomId={roomId} onclose={() => libraryOpen = false} onassigned={() => libraryOpen = false} />{/if}
 
 <style>

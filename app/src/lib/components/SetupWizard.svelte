@@ -41,6 +41,7 @@
     preserveSetupRoomHeroes,
     removeSetupRoom,
     renameSetupRoom,
+    setupLightRooms,
   } from '../config/setup-household.ts';
   import {
     AVAILABLE_LOCALES,
@@ -51,7 +52,9 @@
   } from '../state/locale.svelte.ts';
   import { m } from '../../paraglide/messages.js';
   import { openRoomEdit } from '../state/overlay.svelte.ts';
-  import { setAmbientCityMap } from '../state/settings.svelte.ts';
+  import { setAmbientCityMap, setRoomOnboardHidden } from '../state/settings.svelte.ts';
+  import StandbyDisplaySettings from './settings/StandbyDisplaySettings.svelte';
+  import { standbyDisplay } from '../state/ambient.svelte.ts';
   import RoomListEditor from './settings/RoomListEditor.svelte';
   import DeviceAddress from './DeviceAddress.svelte';
   import type { Snippet } from 'svelte';
@@ -81,6 +84,23 @@
   let draftRestored = $state(false);
   let message = $state('');
   let suggestion = $state<SetupHouseholdSuggestion | null>(null);
+  let lightGroups = $state.raw(new Set<string>());
+  const lightRooms = $derived(status === 'done' && suggestion ? setupLightRooms(suggestion.config, lightGroups) : []);
+  let chosenRoom = $state('');
+  let chosenLight = $state('');
+  const firstRoom = $derived(lightRooms.find(room => room.id === chosenRoom) ?? lightRooms[0]);
+  const firstLight = $derived(firstRoom?.lights.find(light => light.entityId === chosenLight) ?? firstRoom?.lights[0]);
+
+  function enterRoom(guide: boolean) {
+    const roomId = firstRoom?.id ?? suggestion?.config.rooms[0]?.id;
+    if (roomId) {
+      setRoomOnboardHidden(true);
+      try {
+        sessionStorage.setItem('hmi:first-room', JSON.stringify({ roomId, entityId: guide ? firstLight?.entityId : null }));
+      } catch { /* Auch ohne Sitzungsspeicher bleibt der Haushalt erreichbar. */ }
+    }
+    returnToDashboard();
+  }
   let omittedCount = $state(0);
   let jellyfinEnabled = $state(false);
   /* Opt-out: standardmäßig an, weil Hauser den Ort ohnehin aus Home Assistant
@@ -89,6 +109,7 @@
      ungefährer Bereich an OpenStreetMap geht — die Entscheidung fällt damit
      informiert und vor dem ersten Abruf. */
   let cityMapEnabled = $state(true);
+  let displayPending = $state(false);
   let jellyfinUrl = $state(JELLYFIN_URL_DEFAULT);
   let jellyfinUsername = $state('');
   let jellyfinPassword = $state('');
@@ -302,6 +323,9 @@
         ? await discoverViaServer()
         : await discoverHomeAssistant(haUrl, token);
       const discovered = buildSetupHouseholdSuggestion(snapshot);
+      lightGroups = new Set(snapshot.states
+        .filter(state => Array.isArray(state.attributes?.entity_id) && state.attributes.entity_id.length)
+        .map(state => state.entity_id));
       suggestion = previousSuggestion
         ? {
             ...discovered,
@@ -481,7 +505,7 @@
       jellyfinSession = null;
       /* Nur im Erstlauf: die Reconfigure-Ansicht zeigt den Schritt nicht und
          darf eine später getroffene Wahl nicht überschreiben. */
-      if (!reconfigure) applyCityMapChoice();
+      if (!reconfigure && !standbyDisplay.shared) applyCityMapChoice();
       await refreshHouseholdConfigRuntimeCache();
       if (reconfigure) {
         reconfigureDraft = null;
@@ -490,7 +514,11 @@
       }
       /* Erstlauf: erst die Adresse zeigen, unter der die Endgeräte Hauser
          öffnen — danach übernimmt der normale Start. */
-      else if (!embedded) { status = 'done'; message = ''; }
+      else if (!embedded) {
+        status = 'done'; message = '';
+        await tick();
+        window.scrollTo(0, 0);
+      }
       else location.reload();
     } catch (error) {
       status = 'error';
@@ -504,6 +532,7 @@
 {#key localeState.current}
 <main class:embedded class="setup-shell">
   <section class:embedded class="setup-card" aria-labelledby={embedded ? undefined : 'setup-title'}>
+    {#if status !== 'done'}
     {#if !reconfigure}
       <section class="language-step" aria-labelledby="setup-language-title">
         <p class="eyebrow">{m.setup_step_language()}</p>
@@ -763,6 +792,10 @@
           {/if}
         </section>
 
+        {#if !reconfigure}
+          <StandbyDisplaySettings bind:pending={displayPending} />
+        {/if}
+        {#if !standbyDisplay.shared && !displayPending}
         <section class="service-step" aria-labelledby="setup-map-title">
           <p class="eyebrow">{m.setup_step_map()}</p>
           <h2 id="setup-map-title">{m.setup_map_title()}</h2>
@@ -786,6 +819,7 @@
           </label>
         </section>
         {/if}
+        {/if}
 
         <!-- Sichtbarer Vorrang des Entwurfs: ohne diesen Hinweis zeigte die
              Sektion nach langer Abwesenheit stillschweigend etwas anderes als
@@ -808,7 +842,7 @@
             class="primary"
             type="button"
             onclick={() => void activate()}
-            disabled={status === 'activating' || (!embedded && jellyfinEnabled && !jellyfinSession)}
+            disabled={displayPending || status === 'activating' || (!embedded && jellyfinEnabled && !jellyfinSession)}
           >
             {status === 'activating'
               ? (reconfigure ? m.setup_saving() : m.setup_activating())
@@ -822,12 +856,27 @@
       </div>
     {/if}
 
-    {#if status === 'done'}
+    {:else}
       <div class="done">
         <p class="eyebrow">{m.setup_done_eyebrow()}</p>
-        <h2>{m.setup_done_title()}</h2>
+        <h1 id="setup-title">{m.setup_done_title()}</h1>
+        {#if firstRoom && firstLight}
+          <h2>{m.first_light_title()}</h2>
+          <label>{m.rimg_room()}
+            <select value={firstRoom.id} onchange={event => { chosenRoom = event.currentTarget.value; chosenLight = ''; }}>
+              {#each lightRooms as room}<option value={room.id}>{room.name}</option>{/each}
+            </select>
+          </label>
+          <label>{m.cat_light()}
+            <select value={firstLight.entityId} onchange={event => chosenLight = event.currentTarget.value}>
+              {#each firstRoom.lights as lamp}<option value={lamp.entityId}>{lamp.name}</option>{/each}
+            </select>
+            <small>{firstLight.entityId}</small>
+          </label>
+          <button type="button" class="primary" onclick={() => enterRoom(true)}>{m.img_setup()}</button>
+        {/if}
+        <button class="secondary" type="button" onclick={() => enterRoom(false)}>{firstRoom ? m.first_light_skip() : m.setup_done_open()}</button>
         <DeviceAddress />
-        <button class="primary" type="button" onclick={() => location.reload()}>{m.setup_done_open()}</button>
       </div>
     {/if}
   </section>
@@ -845,7 +894,8 @@
   .language-selector { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
   .language-option { border: 1px solid var(--color-border); background: var(--color-surface-0); color: var(--color-text-secondary); }
   .language-option.is-active { border-color: var(--color-accent-warm); background: color-mix(in srgb, var(--color-accent-warm) 14%, var(--color-surface-0)); color: var(--color-text-primary); }
-  .done { display: grid; gap: var(--space-4); margin-top: var(--space-6); padding-top: var(--space-6); border-top: 1px solid var(--color-border); }
+  .done { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); overflow-wrap: anywhere; }
+  .done select { width: 100%; }
   .setup-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
   .eyebrow { margin: 0 0 var(--space-2); color: var(--color-text-secondary); font-size: var(--text-xs); font-weight: var(--font-weight-semibold); letter-spacing: var(--tracking-caps); text-transform: uppercase; }
   h1, h2 { margin: 0; font-weight: var(--font-weight-semibold); letter-spacing: var(--tracking-snug); }

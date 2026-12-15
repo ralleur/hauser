@@ -91,9 +91,16 @@ export function commuteInWindow(config, date) {
 export function commuteGeometry(route) {
   if (!Array.isArray(route?.points) || route.points.length < 2 || route.points.length > 10_000 || !route.points.every(point)) return null;
   const points = route.points;
-  const lat = points.reduce((sum, p) => sum + p[0], 0) / points.length;
+  // Traffic can change the route's bends. Keep the map projection anchored to the trip endpoints.
+  const endpoint = (place, fallback) => {
+    const coordinates = [place?.latitude, place?.longitude];
+    return point(coordinates) ? coordinates : fallback;
+  };
+  const start = endpoint(route.start, points[0]), end = endpoint(route.destination, points.at(-1));
+  const anchors = start[0] === end[0] && start[1] === end[1] ? points : [start, end];
+  const lat = (start[0] + end[0]) / 2;
   const cos = Math.cos(lat * Math.PI / 180);
-  const xs = points.map((p) => p[1] * cos), ys = points.map((p) => p[0]);
+  const xs = anchors.map((p) => p[1] * cos), ys = anchors.map((p) => p[0]);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
   const scale = Math.min(680 / Math.max(maxX - minX, .003), 285 / Math.max(maxY - minY, .003));
   const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
@@ -208,18 +215,21 @@ export function createCommuteService({ configStore, clientFactory, resolveCreden
     return { config: config(), home: commutePlace({ ...home?.attributes, label: home?.attributes?.friendly_name || 'Home' }), routes: [...ids.values()] };
   }
   function roadsFor(geo, bounds) {
-    if (bounds === MAP_EXTENT_LIMIT) return { roads: [], areas: [], mapStatus: 'too-large' };
+    if (bounds === MAP_EXTENT_LIMIT) return { map: { roads: [], areas: [], mapStatus: 'too-large' } };
     const [south, west, north, east] = geo.geographicBounds(bounds);
-    if (south < -85.0511 || north > 85.0511 || west < -180 || east > 180) return { roads: [], areas: [], mapStatus: 'too-large' };
+    if (south < -85.0511 || north > 85.0511 || west < -180 || east > 180) return { map: { roads: [], areas: [], mapStatus: 'too-large' } };
     const key = [south, west, north, east].map((n) => n.toFixed(5)).concat(Object.values(bounds)).join(',');
-    if (roadCache.has(key)) return roadCache.get(key).map;
+    if (roadCache.has(key)) return { map: roadCache.get(key).map };
     const projection = geo.geographicBounds(DEFAULT_MAP_BOUNDS).map((n) => n.toFixed(5)).join(',');
+    let fallback;
     for (const entry of roadCache.values()) {
-      if (entry.projection === projection && entry.bounds.minX <= bounds.minX && entry.bounds.minY <= bounds.minY
-        && entry.bounds.maxX >= bounds.maxX && entry.bounds.maxY >= bounds.maxY) return entry.map;
+      if (entry.projection !== projection) continue;
+      if (entry.bounds.minX <= bounds.minX && entry.bounds.minY <= bounds.minY
+        && entry.bounds.maxX >= bounds.maxX && entry.bounds.maxY >= bounds.maxY) return { map: entry.map };
+      fallback = entry.map;
     }
     if (mapFailures.has(key) && now() - mapFailures.get(key) < 60_000) {
-      return { roads: [], areas: [], mapStatus: 'unavailable' };
+      return { map: fallback ?? { roads: [], areas: [], mapStatus: 'unavailable' } };
     }
     if (!roadsFlights.has(key)) {
       const flight = (async () => {
@@ -237,7 +247,9 @@ export function createCommuteService({ configStore, clientFactory, resolveCreden
           if (roads.length || areas.length) return { roads, areas, mapKey: `overview-v1:${key}`, mapStatus: 'ready', mapSource: 'openfreemap' };
           return;
         }
-        if (north - south > 1.2 || east - west > 1.8) return overview();
+        // Packaged tiles serve the first view without waiting for a live Overpass query.
+        const tiles = await overview().catch(() => null);
+        if (tiles || north - south > 1.2 || east - west > 1.8) return tiles;
         // Coarsen regional routes.
         const regional = north - south > .3 || east - west > .4;
         const types = regional ? 'motorway|trunk|primary|secondary' : 'motorway|trunk|primary|secondary|tertiary|residential';
@@ -286,8 +298,6 @@ export function createCommuteService({ configStore, clientFactory, resolveCreden
             if (roads.length || areas.length) return { roads, areas, mapKey: `overscan-v2:${key}`, mapStatus: 'ready' };
           } catch { /* Try the same alternate map source as the home map. */ }
         }
-        // Local routes also need a background when both live Overpass mirrors fail.
-        return overview();
       })().catch(() => null).then((map) => {
         if (map) {
           roadCache.set(key, { key, bounds, projection, map });
@@ -298,13 +308,7 @@ export function createCommuteService({ configStore, clientFactory, resolveCreden
       }).finally(() => { roadsFlights.delete(key); });
       roadsFlights.set(key, flight);
     }
-    return { roads: [], areas: [], mapStatus: 'loading' };
-  }
-  function withMap({ geometry, ...status }, bounds) {
-    // Map geometry is useful even outside the live traffic freshness window.
-    const map = geometry && bounds ? roadsFor(geometry, bounds) : { roads: [], areas: [] };
-    if (!status.route) return status;
-    return { ...status, route: { ...status.route, ...map } };
+    return { map: { ...(fallback ?? { roads: [], areas: [] }), mapStatus: 'loading' }, pending: roadsFlights.get(key) };
   }
   async function readRoute() {
     const selected = config();
@@ -327,19 +331,25 @@ export function createCommuteService({ configStore, clientFactory, resolveCreden
     })().finally(() => { inflight = null; });
     return inflight;
   }
-  async function preparedMap(status, bounds, wait) {
-    const first = withMap(status, bounds);
-    if (!wait || first.route?.mapStatus !== 'loading') return first;
-    await Promise.all([...roadsFlights.values()]);
-    return withMap(status, bounds);
+  async function preparedMap({ geometry, ...status }, bounds, wait) {
+    // Warm the map even outside the live traffic freshness window.
+    let map = { roads: [], areas: [] };
+    if (geometry && bounds) {
+      const prepared = roadsFor(geometry, bounds);
+      map = prepared.map;
+      if (wait && status.route && prepared.pending && !map.mapKey) {
+        await prepared.pending;
+        map = roadsFor(geometry, bounds).map;
+      }
+    }
+    return status.route ? { ...status, route: { ...status.route, ...map } } : status;
   }
   async function read(bounds = DEFAULT_MAP_BOUNDS, wait = false) { return preparedMap(await readRoute(), bounds, wait); }
   async function preload() {
     const { geometry } = await readRoute();
     if (!geometry) return;
     const bounds = roadCache.size ? [...roadCache.values()].map((entry) => entry.bounds) : [DEFAULT_MAP_BOUNDS];
-    for (const coverage of bounds) roadsFor(geometry, coverage);
-    await Promise.all([...roadsFlights.values()]);
+    await Promise.all(bounds.map((coverage) => roadsFor(geometry, coverage).pending));
   }
   async function serve(req, res, allowedOrigins) {
     try {

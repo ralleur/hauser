@@ -6,18 +6,18 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="robots" content="index,follow">
   <meta name="theme-color" content="#0b0e12">
-  <meta name="description" content="Come on in. Explore Hauser, the free visual home interface for Home Assistant and Apple Home, through its working demo.">
+  <meta name="description" content="Tap a lamp in a picture of your room. Try Hauser, the free, open-source interface for Home Assistant and Apple Home, in a simulated home.">
   <title>Hauser — Come on in.</title>
   <link rel="icon" href="/brand/hauser-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/design-tokens/tokens.css">
-  <link rel="stylesheet" href="/experience/experience.css?v=float-2">
+  <link rel="stylesheet" href="/experience/experience.css?v=rooms-2">
 <link rel="canonical" href="https://hauserhome.app/">
   <link rel="alternate" hreflang="en" href="https://hauserhome.app/">
   <link rel="alternate" hreflang="de" href="https://hauserhome.app/de/">
   <link rel="alternate" hreflang="x-default" href="https://hauserhome.app/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Hauser — Come on in.">
-  <meta property="og:description" content="Come on in. Explore Hauser, the free visual home interface for Home Assistant and Apple Home, through its working demo.">
+  <meta property="og:description" content="Tap a lamp in a picture of your room. Try Hauser, the free, open-source interface for Home Assistant and Apple Home, in a simulated home.">
   <meta property="og:url" content="https://hauserhome.app/">
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="de_DE">
@@ -25,71 +25,78 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <script src="/language.js"></script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Hauser", "description": "Come on in. Explore Hauser, the free visual home interface for Home Assistant and Apple Home, through its working demo.", "applicationCategory": "LifestyleApplication", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "inLanguage": "en", "operatingSystem": "Home Assistant OS, Docker, iOS", "url": "https://hauserhome.app/", "license": "https://github.com/ralleur/hauser/blob/main/LICENSE"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Hauser", "description": "Tap a lamp in a picture of your room. Try Hauser, the free, open-source interface for Home Assistant and Apple Home, in a simulated home.", "applicationCategory": "LifestyleApplication", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "inLanguage": "en", "operatingSystem": "Home Assistant OS, Docker, iOS, Android", "url": "https://hauserhome.app/", "license": "https://github.com/ralleur/hauser/blob/main/LICENSE"}</script>
 </head>
-<body data-mode="welcome" data-chapter="welcome" data-loading="true">
+<body data-mode="welcome" data-loading="true">
   <a class="skip-link" href="#story" data-copy="skip">Skip to the introduction</a>
-  <div class="stage" id="stage">
-    <iframe id="home" data-demo-src="/presentation/?presentation=1&amp;build=d862456a2e20f935c88f5bd8c607e4ae2bd3f2b8&amp;idle=240#image" title="Hauser — interactive demo with simulated devices" tabindex="-1" inert></iframe>
-    <img class="room-photo" id="room-photo" src="/media/wizard-input-raw-1100.webp" alt="" aria-hidden="true">
-  </div>
-  <div class="welcome-shade" aria-hidden="true"></div>
-
   <header class="site-header">
-    <button class="brand" id="brand" aria-describedby="brand-beta" aria-label="Hauser — back to the beginning"><img src="/demo/brand/hauser-logo-dark.svg" alt="Hauser" width="139" height="48"><span class="brand-beta" id="brand-beta" data-copy="betaLabel">Beta versions</span></button>
-    <span class="header-note" data-copy="headerNote">A little closer to home.</span>
-    <nav class="header-actions" aria-label="Website">
-      <button class="text-button" id="about" data-copy="about">The idea</button>
-      <button class="language" id="language" aria-label="Auf Deutsch ansehen">DE</button>
+    <button class="brand" id="brand" aria-describedby="brand-beta" data-label="brand" aria-label="Hauser — back to the beginning"><img src="/demo/brand/hauser-logo-dark.svg" alt="Hauser" width="139" height="48"><span class="brand-beta" id="brand-beta" data-copy="betaLabel">Public beta</span></button>
+    <nav class="header-actions" data-label="navigation" aria-label="Website">
+      <button class="text-button" id="about" data-copy="about">Photo comparison</button>
+      <label class="language" hidden><span aria-hidden="true"></span><select id="language" data-label="language" aria-label="Language"></select></label>
       <button class="get-button" id="get" data-copy="get">Get Hauser ↗</button>
     </nav>
   </header>
 
   <main id="story">
     <section class="invitation" id="welcome" aria-labelledby="welcome-title">
-      <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span><span data-copy="introKicker">THIS IS ALREADY HAUSER.</span></p>
-      <h1 id="welcome-title" data-copy="introTitle">Less dashboard.<br>More <em>home.</em></h1>
-      <p class="intro-text" data-copy="introText">The best way to understand Hauser<br>is to make yourself at home.</p>
-      <div id="loading-slot"><div class="loading-panel" id="loading">
-        <p class="loading-title" id="loading-title">Getting your home ready.</p>
-        <progress id="loading-progress" max="5" value="0" aria-labelledby="loading-title loading-phase"></progress>
-        <p class="loading-phase" id="loading-phase" role="status">Connecting to the demo…</p>
-        <div id="loading-slow" hidden><p id="loading-slow-text"></p><button class="detail-link" id="reload-demo" type="button">Load again</button></div>
-      </div></div>
-      <div class="invitation-actions">
-        <button class="primary" id="enter" disabled><span data-copy="enter">Come on in</span><span aria-hidden="true">→</span></button>
-        <button class="text-button explore-link" id="skip" disabled data-copy="explore">I’ll find my own way ↗</button>
+      <div class="opening">
+        <p class="eyebrow" data-copy="introKicker">For Home Assistant or Apple Home</p>
+        <h1 id="welcome-title" data-copy="introTitle">Less dashboard.<br>More <em>home.</em></h1>
       </div>
-      <p class="intro-footnote" data-copy="introFootnote">The real app. A simulated home. Yours to explore.</p>
+      <div class="photo-pair" id="comparison">
+        <figure><img src="/media/wizard-input-raw-700.webp" width="700" height="525" alt="" fetchpriority="high"><figcaption data-copy="photo">Phone photo</figcaption></figure>
+        <figure><img src="/media/room-light-1100.webp" width="1100" height="778" alt="" fetchpriority="high"><figcaption data-copy="illustration">Room controls in Hauser</figcaption></figure>
+      </div>
+      <div class="invitation-copy">
+        <p class="intro-text" data-copy="introText">Recognise your room. Tap a lamp in the picture to turn it on.</p>
+        <p class="terms"><span data-copy="free">Free. No subscription.</span> <a href="https://github.com/ralleur/hauser" target="_blank" rel="noopener" data-copy="openSource">Open Source ↗</a></p>
+        <p class="intro-footnote" data-copy="imageOptions">Use your own photo locally, without an external service. For an optional illustration, your photo goes to an image provider. Fees or usage limits may apply.</p>
+        <div class="invitation-actions">
+          <button class="primary" id="enter" data-copy="enter">Try it yourself →</button>
+          <button class="text-button" id="skip" data-copy="explore" disabled>Explore freely</button>
+        </div>
+        <p class="simulation"><span class="live-dot" aria-hidden="true"></span><span data-copy="simulation">Demo with simulated devices</span></p>
+        <div class="loading-panel" id="loading">
+          <progress id="loading-progress" max="5" value="0" aria-labelledby="loading-phase"></progress>
+          <p id="loading-phase" role="status">Connecting to the demo…</p>
+          <div id="loading-slow" hidden><p id="loading-slow-text"></p><button class="detail-link" id="reload-demo" type="button" data-copy="retry">Try again</button></div>
+        </div>
+      </div>
     </section>
-
-    <div class="scene-meta" aria-hidden="true"><span class="scene-line"></span><span data-copy="sceneMeta">THE LIVING ROOM<br>One ordinary room. A different kind of interface.</span></div>
 
     <aside class="film-copy" id="guide" aria-labelledby="chapter-title" hidden>
       <p class="eyebrow" id="chapter-kicker"></p>
-      <h2 id="chapter-title"></h2>
+      <h2 id="chapter-title" aria-live="polite"></h2>
       <p id="chapter-text"></p>
-      <div class="finish-actions" id="finish-actions" hidden><button class="primary" id="finish-explore"></button><button class="get-button" id="finish-get" data-copy="get">Get Hauser ↗</button></div>
+      <div class="more" id="more" hidden>
+        <button class="pill" data-scene="energy" data-copy="energy">Energy</button>
+        <button class="pill" data-scene="commute" data-copy="commute">Commute</button>
+      </div>
     </aside>
-    <span class="panel-label" id="panel-label" hidden></span>
-    <div class="explore-label" id="explore-label" hidden><span class="live-dot" aria-hidden="true"></span><span data-copy="freeExplore">Make yourself at home. Everything here is simulated.</span></div>
+    <div class="stage" id="stage">
+      <iframe id="home" data-demo-src="/presentation/?presentation=1&amp;build=81ad341bbafc36aabace3f64eba5dd9a5aa81459&amp;idle=240#image" title="Hauser — interactive demo with simulated devices" tabindex="-1" inert></iframe>
+    </div>
+
+    <footer class="experience-footer" id="controls" hidden>
+    <p id="playback-status" role="status"></p>
+    <div class="playback">
+      <button class="play-button" id="next"></button>
+      <label class="chapter-picker"><span id="chapter-number" aria-hidden="true"></span><select id="chapters"></select></label>
+      <button class="mode-button" id="mode"></button>
+    </div>
+    </footer>
   </main>
 
-  <footer class="experience-footer">
-    <div class="welcome-footer"><span data-copy="free">Free. No subscription.</span><span data-copy="for">For Home Assistant & Apple Home</span><button class="text-button" id="welcome-guide" data-copy="guide">A few moments inside ↗</button></div>
-    <div class="story-footer" hidden>
-      <div class="playback" id="playback">
-        <button id="play" class="play-button"></button>
-        <label class="chapter-picker"><span id="chapter-number" aria-hidden="true"></span><select id="chapters"></select></label>
-        <button class="mode-button" id="mode"></button>
-        <progress id="film-progress" max="95" value="0"></progress>
-      </div>
-      <p id="playback-status" role="status"></p>
+  <dialog id="sheet" aria-labelledby="sheet-title">
+    <div class="sheet-top">
+      <div class="sheet-brand"><img src="/brand/hauser-logo-light.svg" width="116" height="40" alt="Hauser"><span class="brand-beta" data-copy="betaLabel">Public beta</span></div>
+      <label class="language" hidden><span aria-hidden="true"></span><select id="sheet-language" data-label="language" aria-label="Language"></select></label>
+      <button class="icon-button" id="close-sheet" data-label="close" aria-label="Close">×</button>
     </div>
-  </footer>
-
-  <dialog id="sheet" aria-labelledby="sheet-title"><div class="sheet-top"><div class="sheet-brand"><img src="/brand/hauser-logo-light.svg" width="116" height="40" alt="Hauser"><span class="brand-beta" data-copy="betaLabel">Beta versions</span></div><button class="icon-button" id="close-sheet" aria-label="Close">×</button></div><div id="sheet-body"></div></dialog>
+    <div id="sheet-body"></div>
+  </dialog>
   <noscript><div class="no-script">Hauser is a free, open-source home interface for Home Assistant and Apple Home. This interactive introduction needs JavaScript. <a href="/docs/getting-started/requirements/">Read about Hauser and installation</a>, or <a href="https://github.com/ralleur/hauser">view the source</a>.</div></noscript>
-  <script type="module" src="/experience/experience.js?v=float-2"></script>
+  <script type="module" src="/experience/experience.js?v=rooms-2"></script>
 </body>
 </html>

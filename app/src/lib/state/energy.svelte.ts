@@ -9,6 +9,7 @@
    die UI rechnet in kW/kWh. `unit` aus dem Sensor entscheidet (W/Wh → /1000).
    ============================================ */
 
+import { m } from '../../paraglide/messages.js';
 import { simulation } from './simulation.svelte.ts';
 import { runtime } from '../adapter/runtime.svelte.ts';
 import { ENERGY_SENSORS, energyRefIds, type EnergySensorRef, type LoadSource } from './app.svelte.ts';
@@ -231,5 +232,5 @@ export function loadBreakdown(friendlyName: (entityId: string) => string | null 
     value: kw(source.entityId),
     group: source.group,
   }));
-  return computeLoadBreakdown(inputs);
+  return computeLoadBreakdown(inputs, { otherLabel: m.energy_other_loads() });
 }

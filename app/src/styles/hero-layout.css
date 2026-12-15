@@ -810,6 +810,9 @@
    liegen alle Räume als Kacheln. Die freie Trefferfläche für den Layout-
    Long-Press bleibt darunter; das Raster selbst lässt Zeiger durch, nur die
    Kacheln fangen sie — die Lücken zwischen ihnen sind also weiter frei. */
+.home-stage {
+  --room-grid-inset: calc(var(--bar-top) + var(--space-4)) var(--space-4) calc(var(--bar-bottom) + var(--space-4));
+}
 .home-stage.is-rooms-view {
   box-sizing: border-box;
   display: flex;
@@ -817,7 +820,7 @@
   /* Die Leisten schweben seit dem rahmenlosen Panel über der Bühne; hier gibt
      es kein Bild, das darunter weiterlaufen dürfte — Kontrollfläche und
      Kacheln beginnen deshalb unter der Uhr und enden über den Pillen. */
-  padding: calc(var(--bar-top) + var(--space-4)) var(--space-4) calc(var(--bar-bottom) + var(--space-4));
+  padding: var(--room-grid-inset);
   background: var(--color-surface-0);
 }
 
@@ -850,11 +853,24 @@
   /* „Zeilen auf einmal": passen nicht alle Räume, scrollt das Raster wie am
      Telefon, statt jede Kachel zum Streifen zu drücken. */
   overflow-y: auto;
-  overscroll-behavior: contain;
+  /* Am Reihenende kein Nachfedern der ganzen Bildfläche in der WebView. */
+  overscroll-behavior: none;
   scrollbar-width: none;
   pointer-events: none;
 }
 .home-room-grid::-webkit-scrollbar { display: none; }
+
+/* Gleicher Ausschnitt auch unter dem Vollbild. Die WebView kann die
+   fertig gerasterte Ebene beim Zurückkehren wieder einblenden. */
+.home-room-grid.fits {
+  isolation: isolate;
+  will-change: opacity;
+}
+.home-room-grid[inert] {
+  position: absolute;
+  inset: var(--room-grid-inset);
+  opacity: 0;
+}
 
 .home-room-grid > * {
   pointer-events: auto;
@@ -862,7 +878,7 @@
 
 /* Gemessen (HomeRoomGrid): jede Zeile ist ein Teil der Höhe. Spezifisch
    genug für das Hochformat unten, das sonst seine eigene Zeilenhöhe setzt. */
-[data-shell="panel"] .home-stage.is-rooms-view .home-room-grid.is-fitted {
+[data-shell="panel"] .home-stage .home-room-grid.is-fitted {
   grid-auto-rows: var(--room-tile-height);
 }
 .home-room-grid.is-fitted > * {
@@ -973,13 +989,16 @@
     padding: 0;
   }
 
-  [data-shell="panel"] .home-stage.is-rooms-view .home-room-grid {
+  [data-shell="panel"] .home-stage .home-room-grid {
     order: -1;
     flex: none;
     box-sizing: border-box;
     height: var(--panel-hero-band);
     padding: calc(var(--bar-top) + var(--space-4)) var(--space-4) 0;
     grid-auto-rows: minmax(var(--touch-preferred), 1fr);
+  }
+  [data-shell="panel"] .home-stage .home-room-grid[inert] {
+    inset: 0 0 auto;
   }
 
   [data-shell="panel"] .home-stage.is-rooms-view .home-panels,

@@ -1,6 +1,7 @@
 <script lang="ts">
   import RoomHero from '../components/RoomHero.svelte';
   import HeroDeviceTargets from '../components/HeroDeviceTargets.svelte';
+  import type { Selection } from '../room-images/scene/state.svelte.ts';
   import RoomControls from '../components/RoomControls.svelte';
   import { editMode, noteBlockedConfigAttempt } from '../state/edit-mode.svelte.ts';
   import PanelRoomSelector from '../components/PanelRoomSelector.svelte';
@@ -18,7 +19,7 @@
   import { cubicOut } from 'svelte/easing';
   import { prefersReducedMotion, tokenDuration, withViewTransition } from '../motion/index.ts';
   import { tick, untrack } from 'svelte';
-  import { ambientState } from '../state/ambient.svelte.ts';
+  import { ambientState, standbyDisplay } from '../state/ambient.svelte.ts';
   import { layoutManager } from '../state/layout-manager.svelte.ts';
   import { layoutHomeView, layoutRoomsPerRow, widthPreset, type HomeViewId, type LayoutSlotId } from '../state/layout-config.ts';
   import { cameraPopouts } from '../state/camera-popouts.svelte.ts';
@@ -49,9 +50,11 @@
      bleibt draußen; bedient wird über die Geräte im Bild. Ein Wisch wechselt
      den Raum, langer Druck öffnet die Konfiguration. */
   const imageView = $derived(renderedHomeView === 'image');
+  let visibleScene = $state.raw<Selection | null>(null);
   let HomeRoomGrid = $state<Component<{
     rooms: typeof appState.rooms;
     activeIds: readonly string[];
+    suspended: boolean;
     roomsPerRow: number;
     rows: number;
     onselect: (roomId: string) => void;
@@ -151,7 +154,7 @@
      des gezeigten Raums. Dort stehen auch Breite, Ansicht und Raster, die
      früher in der Leiste von rechts lagen. Im Bedienen-Modus zählt es als
      Versuch; in der Bildsteuerung erklärt schon der erste den Weg übers h,
-     weil der Hinweis im Bild genau dorthin schickt. */
+     damit der Weg zur Freigabe erkennbar bleibt. */
   function openConfig(): void {
     if (!editMode.active) { noteBlockedConfigAttempt(imageView); return; }
     const roomId = appState.currentRoom ?? appState.rooms[0]?.id;
@@ -176,13 +179,37 @@
     freeDown = { at: event.timeStamp, x: event.clientX, y: event.clientY };
   }
   function onFreeTap(event: PointerEvent): void {
-    if (!imageView) return;
+    if (!imageView || !panelsHidden) return;
     if (event.timeStamp - freeDown.at > 350 || Math.hypot(event.clientX - freeDown.x, event.clientY - freeDown.y) > 12) return;
-    revealDevices = true;
-    clearTimeout(revealTimer);
-    revealTimer = setTimeout(() => { revealDevices = false; }, 4000);
+    showHelp();
   }
-  $effect(() => () => clearTimeout(revealTimer));
+  function showHelp(keyboard = false): void {
+    revealDevices = true;
+    if (keyboard) void tick().then(() => stageEl?.querySelector<HTMLButtonElement>('.image-control-hint')?.focus({ preventScroll: true }));
+    clearTimeout(revealTimer);
+    revealTimer = setTimeout(() => {
+      const focused = stageEl?.querySelector('.image-control-hint:focus-visible');
+      if (focused) focused.addEventListener('blur', () => { revealDevices = false; }, { once: true });
+      else revealDevices = false;
+    }, 4000);
+  }
+  $effect(() => {
+    appState.currentRoom;
+    panelsHidden;
+    imageView;
+    revealDevices = false;
+    return () => clearTimeout(revealTimer);
+  });
+
+  async function showDevices(event: MouseEvent) {
+    panelsHidden = false;
+    if (event.detail === 0) {
+      await tick();
+      const panels = stageEl?.querySelector('.home-panels');
+      const first = panels?.querySelector<HTMLButtonElement>('.light-tile button, button.light-tile') ?? panels?.querySelector('button');
+      first?.focus({ preventScroll: true });
+    }
+  }
 
   function slotRoom(roomId: string | null) {
     return appState.rooms.find((room) => room.id === roomId) ?? appState.rooms[0];
@@ -232,7 +259,7 @@
      (Gerätedetail, Raum bearbeiten) bleibt er weg. */
   initMoments();
   let MomentCelebration = $state<Component | null>(null);
-  const momentVisible = $derived(currentMoment() !== null
+  const momentVisible = $derived(!standbyDisplay.shared && currentMoment() !== null
     && deviceDetail.mode === 'hidden' && roomEdit.mode === 'hidden');
   $effect(() => {
     if (!momentVisible || MomentCelebration) return;
@@ -250,25 +277,20 @@
      class:is-rooms-view={roomsView} class:is-view-changing={viewChanging} style={layoutStyle} bind:this={stageEl}
      use:roomZoom={{ enabled: !viewChanging && !layoutManager.open && deviceDetail.mode === 'hidden' && roomEdit.mode === 'hidden' && !ambientState.active, roomsView, onZoom: zoomRoom }}
      use:swipeleft={{ onSwipe: () => (imageView ? stepRoom(1) : openConfig()), move: false, ignore: '.home-panels, .image-edge-pull', threshold: 120, angle: 60 }}
-     use:swipeleft={{ onSwipe: () => stepRoom(-1), move: false, direction: 'right', ignore: '.image-edge-pull', threshold: 120, angle: 60, enabled: imageView }}>
+     use:swipeleft={{ onSwipe: () => stepRoom(-1), move: false, direction: 'right', ignore: '.home-panels, .image-edge-pull', threshold: 120, angle: 60, enabled: imageView }}>
   {#if !roomsView}
-    <RoomHero />
+    <RoomHero bind:visibleScene />
   {/if}
 
   <!-- Eigene freie Trefferfläche: sie liegt ausschließlich rechts neben den
        Kontrollflächen. Controls und Raumkacheln sind keine Nachfahren und können
        den Layout-Long-Press deshalb nicht versehentlich auslösen. -->
-  <!-- svelte-ignore a11y_no_static_element_interactions — der Doppeltipp
-       der Bildsteuerung ist eine Zusatzgeste; die Geräte im Bild sind Knöpfe. -->
-  <div class="hero-config-hitarea" aria-label={m.home_free_hero_area()}
-       use:longpress={{ onLongPress: openConfig }} onpointerdown={onFreeDown} onpointerup={onFreeTap}></div>
-
-  {#if !roomsView}
-    <HeroDeviceTargets reveal={revealDevices} />
-  {/if}
+  <button type="button" class="hero-config-hitarea" tabindex={imageView && panelsHidden ? 0 : -1}
+          aria-label={imageView ? m.img_device_help() : m.home_free_hero_area()}
+          use:longpress={{ onLongPress: openConfig }} onpointerdown={onFreeDown} onpointerup={onFreeTap}
+          onclick={(event) => { if (!event.detail && imageView && panelsHidden) showHelp(true); }}></button>
 
   {#if imageView}
-    <p class="image-control-hint" class:is-revealed={revealDevices} aria-hidden={!revealDevices}>{m.img_control_way_back()}</p>
     <!-- Vom linken Rand ins Bild gewischt, kommt die Leiste herein — dorthin,
          wohin sie beim Wisch nach links verschwindet. Der Rest der Bühne
          wechselt beim Wisch weiter den Raum. -->
@@ -276,6 +298,10 @@
       <div class="image-edge-pull" aria-hidden="true"
            use:swipeleft={{ onSwipe: () => { panelsHidden = false; }, move: false, direction: 'right', threshold: 60, angle: 60 }}></div>
     {/if}
+  {/if}
+
+  {#if !roomsView}
+    <HeroDeviceTargets reveal={imageView && panelsHidden && revealDevices} scene={visibleScene} onshow={showDevices} />
   {/if}
 
   <div class="camera-popout-layer">
@@ -286,7 +312,7 @@
     {/each}
   </div>
 
-  <div class="home-panels" class:is-hidden={panelsHidden} aria-label={m.home_control_surfaces()}
+  <div class="home-panels" inert={panelsHidden} class:is-hidden={panelsHidden} aria-label={m.home_control_surfaces()}
        use:swipeleft={{ onSwipe: () => { panelsHidden = true; }, angle: 55, enabled: !panelsHidden }}>
     {#each layoutManager.preview.slots as slot, index (slot.id)}
       {@const selected = slotRoom(slot.roomId)}
@@ -324,8 +350,8 @@
     {/each}
   </div>
 
-  {#if roomsView && HomeRoomGrid}
-    <HomeRoomGrid rooms={appState.rooms} activeIds={activeRoomIds} {roomsPerRow}
+  {#if HomeRoomGrid}
+    <HomeRoomGrid rooms={appState.rooms} activeIds={activeRoomIds} {roomsPerRow} suspended={!roomsView}
                   rows={layoutManager.preview.roomsRows} onselect={selectRoomFromTile} />
   {/if}
 

@@ -3,6 +3,15 @@
 All notable user-visible changes to Hauser are documented here. The project uses
 Semantic Versioning for its public release line.
 
+## [0.56.0] - 2026-12-15
+
+- Set up a first light on a bundled picture or a local photo. Check the framing before deliberately testing the lamp. Picture controls show reported states, pending commands and a way back to device tiles. Tapping a blind opens its controls.
+- Try local lighting on an assigned daylight picture. Check missing or conflicting assignments, preview day and night, then enable **one room**. Existing rooms stay classic until you confirm. Restore the previous picture and bindings in the same assistant.
+- Mark the opening of a lampshade on the daylight picture. Hauser fits the light to the opening, and you can adjust its shape and direction before saving.
+- Try both rooms in the [guided tour](https://hauserhome.app/) or [interactive demo](https://hauserhome.app/demo/). Hold a lamp to dim it and adjust the three window coverings independently. The examples use precomputed lighting maps.
+- Choose from eight languages in the web demo and tour. Switching languages keeps the room open and preserves its current state.
+- **Before updating**, back up the installation and keep its working image. Use only a trusted LAN. The server port has no separate login. Local rendering uses CPU and memory on the server. An optional illustration sends image data to the selected provider with consent and can cost money or use quota. See [requirements, clients and recovery](docs/08-installation.md#room-lighting-beta). Native apps ship separately.
+
 ## [0.55.3] - 2026-12-04
 
 - Rooms without smart lighting now show the lit evening picture after sunset and switch to the unlit night picture at the end of civil twilight. Available on web and native iOS.

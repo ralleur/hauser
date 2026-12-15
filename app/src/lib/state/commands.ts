@@ -72,6 +72,12 @@ export function mergedDevice(roomId: string, device: Light): unknown {
   return runtime.merged(device.entityId ?? lightEntityId(roomId, device.id));
 }
 
+export function deviceOperable(entityId: string): boolean {
+  const value = runtime.reported(entityId) as SwitchValue | undefined;
+  return runtime.connectionStatus === 'connected' && !!value && !value.unknown
+    && value.available !== false && typeof value.on === 'boolean';
+}
+
 export function roomHeroLightsOff(room: Room | undefined): boolean {
   if (!room) return false;
   const lights = room.lights.filter((device) => (device.domain ?? 'light') === 'light');

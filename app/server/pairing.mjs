@@ -12,7 +12,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { jsonResponse, readSmallJson, requestOriginAllowed } from './shared.mjs';
+import { jsonResponse, readSmallJson, requestOriginAllowed, sameOriginAsRequest } from './shared.mjs';
 
 export const PAIRING_CODE_TTL_MS = 5 * 60 * 1000;
 export const PAIRING_ROUTE_PREFIX = '/api/pairing';
@@ -137,10 +137,13 @@ export function createDeviceStore(path, { now = Date.now, random = randomBytes }
       try {
         const parsed = JSON.parse(readFileSync(path, 'utf8'));
         if (parsed && Array.isArray(parsed.devices)) {
-          state = { version: 1, devices: parsed.devices.filter((d) => d && typeof d.id === 'string' && typeof d.tokenHash === 'string') };
+          const devices = parsed.devices.filter((d) => d && typeof d.id === 'string' && typeof d.tokenHash === 'string');
+          state = { version: 1, devices, requirePairing: parsed.requirePairing === true || devices.some((d) => 'lights' in d) };
           return state;
         }
-      } catch { /* unlesbar → wie leer, aber nichts überschreiben, bevor neu geschrieben wird */ }
+      } catch { /* Ein beschädigter Speicher darf das LAN nicht erneut öffnen. */ }
+      state = { version: 1, devices: [], requirePairing: true };
+      return state;
     }
     state = { version: 1, devices: [] };
     return state;
@@ -169,6 +172,7 @@ export function createDeviceStore(path, { now = Date.now, random = randomBytes }
       lastSeenAt: device.lastSeenAt ?? null,
       lastSeenVia: device.lastSeenVia ?? null,
       guest: !!device.guest,
+      limited: 'lights' in device,
       expiresAt: device.expiresAt ?? null,
     };
   }
@@ -179,15 +183,39 @@ export function createDeviceStore(path, { now = Date.now, random = randomBytes }
 
   return {
     path,
+    get requirePairing() { return load().requirePairing === true; },
+    lightsFor(id) {
+      const device = load().devices.find((d) => d.id === id);
+      return device && !expired(device) && Array.isArray(device.lights) ? device.lights : [];
+    },
+    /** Der erste Einrichter im bisher vertrauten LAN behält seinen Browser
+        als privates Gerät. Bereits gekoppelte private Geräte bleiben erhalten. */
+    protectLan(registerBrowser) {
+      const previous = load();
+      if (previous.requirePairing) throw new Error('PAIRING_ALREADY_REQUIRED');
+      state = { ...previous, devices: [...previous.devices], requirePairing: true };
+      pending.clear();
+      try {
+        if (registerBrowser) {
+          const { code } = this.startPairing();
+          return this.claim(code, { name: 'Hauser · Web', platform: 'web' }).token;
+        }
+        persist();
+        return null;
+      } catch (error) {
+        state = previous;
+        throw error;
+      }
+    },
     list() {
       return load().devices.map(publicDevice);
     },
     /** Neuer Einmalcode. Ältere offene Codes bleiben bis zu ihrem Ablauf gültig. */
-    startPairing({ guest = false, deviceExpiresAt = null } = {}) {
+    startPairing({ guest = false, deviceExpiresAt = null, lights } = {}) {
       sweep();
       const code = makeCode(random);
       const expiresAt = now() + PAIRING_CODE_TTL_MS;
-      pending.set(code, { expiresAt, guest, deviceExpiresAt });
+      pending.set(code, { expiresAt, guest, deviceExpiresAt, lights });
       return { code, expiresAt, guest };
     },
     /** Code einlösen → Gerät anlegen. Liefert `null` bei unbekanntem oder
@@ -204,7 +232,8 @@ export function createDeviceStore(path, { now = Date.now, random = randomBytes }
         id: random(8).toString('hex'),
         name: trimmed(name) || (entry.guest ? 'Gast' : 'Telefon'),
         platform: trimmed(platform, 20) || 'unknown',
-        person: trimmed(person) || null,
+        person: entry.lights ? null : trimmed(person) || null,
+        ...(entry.lights ? { lights: entry.lights } : {}),
         tokenHash: hashToken(token),
         createdAt: new Date(now()).toISOString(),
         lastSeenAt: null,
@@ -357,7 +386,12 @@ export function pairingLink({ code, lan, remote }) {
   return `hauser://pair?${params.toString()}`;
 }
 
-export function servePairing(req, res, { store, allowedOrigins, remoteUrl = null, claims = null, guestExpiry = async () => null }) {
+function deviceCookie(req, token, persistent = false) {
+  const secure = isRemoteRequest(req) || req.socket?.encrypted || req.headers?.['x-forwarded-proto'] === 'https';
+  return `${DEVICE_SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict${persistent ? '; Max-Age=31536000' : ''}${secure ? '; Secure' : ''}`;
+}
+
+export function servePairing(req, res, { store, allowedOrigins, remoteUrl = null, claims = null, guestExpiry = async () => null, limited = null }) {
   const url = new URL(req.url || '/', 'http://hauser.local');
   const pathname = url.pathname;
   const method = req.method || 'GET';
@@ -369,10 +403,36 @@ export function servePairing(req, res, { store, allowedOrigins, remoteUrl = null
       return jsonResponse(res, 401, { ok: false, code: 'DEVICE_TOKEN_REQUIRED' });
     }
     const token = authorization.slice(7).trim();
-    const secure = isRemoteRequest(req) || req.socket?.encrypted || req.headers?.['x-forwarded-proto'] === 'https';
     return jsonResponse(res, 200, { ok: true, version: 1 }, {
       'cache-control': 'no-store',
-      'set-cookie': `${DEVICE_SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict${secure ? '; Secure' : ''}`,
+      'set-cookie': deviceCookie(req, token, store.requirePairing && req.hauserDevice.platform === 'web'),
+    });
+  }
+
+  // Eigene Route: ein älterer Server darf für diesen Wunsch niemals
+  // versehentlich einen vollwertigen privaten Kopplungscode ausstellen.
+  if (pathname === `${PAIRING_ROUTE_PREFIX}/limited` && method === 'POST') {
+    const authorized = () => !isRemoteRequest(req) && !req.hauserDevice?.guest && !req.hauserDevice?.limited
+      && (req.hauserDevice ? !!store.authenticate(bearerToken(req))
+        : !store.requirePairing && !bearerToken(req) && sameOriginAsRequest(req.headers.origin, req));
+    if (!limited || !authorized()) return jsonResponse(res, 403, { code: 'PAIRING_FORBIDDEN' });
+    return readSmallJson(req, res, async (payload) => {
+      if (!store.requirePairing && payload?.protectLan !== true) return jsonResponse(res, 409, { code: 'PAIRING_CONFIRM_LAN' });
+      try {
+        const lights = await limited.validate(payload?.lights);
+        if (!lights) return jsonResponse(res, 400, { code: 'PAIRING_INVALID_LIGHTS' });
+        if (res.destroyed || !authorized()) return jsonResponse(res, 403, { code: 'PAIRING_FORBIDDEN' });
+        if (!store.requirePairing) {
+          const owner = store.protectLan(!req.hauserDevice);
+          if (owner) res.setHeader('set-cookie', deviceCookie(req, owner, true));
+          limited.closeUnpaired();
+        }
+        const { code, expiresAt } = store.startPairing({ lights });
+        const lan = trimmed(payload?.lan, 200) || null;
+        jsonResponse(res, 200, { ok: true, code, expiresAt, limited: true, lan, remote: null, link: pairingLink({ code, lan }) });
+      } catch {
+        jsonResponse(res, 503, { code: 'PAIRING_LIGHTS_UNAVAILABLE' });
+      }
     });
   }
 
@@ -389,6 +449,9 @@ export function servePairing(req, res, { store, allowedOrigins, remoteUrl = null
         const deviceExpiresAt = await guestExpiry().catch(() => null);
         if (!deviceExpiresAt) return jsonResponse(res, 409, { ok: false, code: 'PAIRING_NO_STAY', message: 'Ohne laufenden Aufenthalt gibt es keinen Gastcode.' });
         guestOptions = { guest: true, deviceExpiresAt };
+      }
+      if (store.requirePairing && (!req.hauserDevice || guestOptions.guest)) {
+        return jsonResponse(res, 403, { code: 'PAIRING_FORBIDDEN' });
       }
       const { code, expiresAt, guest } = store.startPairing(guestOptions);
       const remote = (typeof remoteUrl === 'function' ? remoteUrl() : remoteUrl) || null;
@@ -409,13 +472,13 @@ export function servePairing(req, res, { store, allowedOrigins, remoteUrl = null
         person: payload?.person,
       });
       if (!result) return jsonResponse(res, 404, { ok: false, code: 'PAIRING_CODE_INVALID', message: 'Der Kopplungscode ist unbekannt oder abgelaufen.' });
-      jsonResponse(res, 200, { ok: true, deviceId: result.device.id, name: result.device.name, token: result.token });
+      jsonResponse(res, 200, { ok: true, deviceId: result.device.id, name: result.device.name, token: result.token, limited: result.device.limited });
     });
   }
 
   if (pathname === `${PAIRING_ROUTE_PREFIX}/devices` && method === 'GET') {
     if (!requestOriginAllowed(req, allowedOrigins)) return jsonResponse(res, 403, { ok: false, code: 'PAIRING_ORIGIN_FORBIDDEN', message: 'Die Geräteliste ist nur aus einer freigegebenen Origin lesbar.' });
-    return jsonResponse(res, 200, { ok: true, devices: store.list() }, { 'cache-control': 'no-store' });
+    return jsonResponse(res, 200, { ok: true, devices: store.list(), supervisor: !!limited, protected: store.requirePairing, self: req.hauserDevice?.id ?? null }, { 'cache-control': 'no-store' });
   }
 
   const revoke = pathname.match(new RegExp(`^${PAIRING_ROUTE_PREFIX}/devices/([A-Za-z0-9_-]+)$`));
@@ -433,6 +496,7 @@ export function servePairing(req, res, { store, allowedOrigins, remoteUrl = null
   if (revoke && method === 'DELETE') {
     if (!requestOriginAllowed(req, allowedOrigins)) return jsonResponse(res, 403, { ok: false, code: 'PAIRING_ORIGIN_FORBIDDEN', message: 'Widerrufen geht nur aus einer freigegebenen Origin.' });
     if (!store.revoke(revoke[1])) return jsonResponse(res, 404, { ok: false, code: 'PAIRING_DEVICE_NOT_FOUND', message: 'Das Gerät ist nicht gekoppelt.' });
+    limited?.closeRevoked(revoke[1]);
     return jsonResponse(res, 200, { ok: true });
   }
 

@@ -5,6 +5,34 @@
    AmbientLayer reaktiv mit demselben showAmbient() antwortet wie auf den
    Timeout. Wecken (Tap) und Timer-Verhalten bleiben unverändert. */
 
+// Nur auf diesem Gerät. Ein fehlender Eintrag lässt das bisherige private
+// Ruhebild und dessen separate Schalter und Anordnung unangetastet.
+export interface StandbyDisplay { shared: boolean; date: boolean; sun: boolean }
+const DISPLAY_KEY = 'hmi:shared-standby:v1';
+
+function readDisplay(): StandbyDisplay {
+  try {
+    const raw = localStorage.getItem(DISPLAY_KEY);
+    if (raw === null) return { shared: false, date: false, sun: false };
+    const options = JSON.parse(raw);
+    return { shared: true, date: options?.date === true, sun: options?.sun === true };
+  } catch {
+    // Ein unlesbarer Eintrag darf keine privaten Inhalte freigeben.
+    return { shared: true, date: false, sun: false };
+  }
+}
+
+export const standbyDisplay = $state(readDisplay());
+
+export function saveDisplay(display: StandbyDisplay): boolean {
+  try {
+    if (display.shared) localStorage.setItem(DISPLAY_KEY, JSON.stringify({ date: display.date, sun: display.sun }));
+    else localStorage.removeItem(DISPLAY_KEY);
+    Object.assign(standbyDisplay, display);
+    return true;
+  } catch { return false; }
+}
+
 export const ambientRequest = $state({
   seq: 0,
   mode: 'normal' as 'normal' | 'preview' | 'deep-night-preview' | 'edit',

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { deviceStatus } from '../state/device-status.ts';
   import { m } from '../../paraglide/messages.js';
   /* Geräte-Kachel (ehem. LightCard, B-xx): reduzierte Kachel für ALLE
      Overlay-Kategorien. Schaltbare Kategorien (light/switch/fan) togglen per Tap
@@ -7,7 +8,7 @@
      im Icon-Feld; info/temp/media tragen zusätzlich eine kleine Wert-Zeile. */
   import Icon from './Icon.svelte';
   import { fittext } from '../actions/fittext.ts';
-  import { mergedDevice, devicePending, deviceUnconfirmed, deviceReconcile } from '../state/commands.ts';
+  import { deviceOperable, mergedDevice, devicePending, deviceUnconfirmed, deviceReconcile } from '../state/commands.ts';
   import { coverCommand } from '../state/cover-commands.ts';
   import { coverHasTileButtons, tapDevice, tapToggles } from '../state/device-tap.ts';
   import { pulse } from '../actions/pulse.ts';
@@ -20,7 +21,7 @@
     LightValue, SwitchValue, ClimateValue, SensorValue, MediaValue, FanValue, CoverValue, LockValue, AlarmValue,
     WaterHeaterValue, NumberValue, SelectValue,
   } from '../adapter/types.ts';
-  import { fanSpinDuration, fanPresetLabel } from '../state/fan-presets.ts';
+  import { fanSpinDuration, fanPresetLabel, selectOptionLabel } from '../state/fan-presets.ts';
   import { alarmStateLabel, coverStateLabel, lockStateLabel } from '../state/device-labels.ts';
   import { lightLevel } from '../state/light-presets.ts';
 
@@ -64,7 +65,9 @@
   /* Wert-Zeile der nicht-schaltbaren Kategorien (Kachel-Ebene 1, kein Detail).
      null = kein Messwert; die Zeile bleibt dann leer statt einen Strich zu
      zeigen (R3, docs/23). */
+  const report = $derived(deviceStatus(device));
   const stateLine = $derived.by(() => {
+    if (report) return report;
     if (toggles) return null;
     if (category === 'temp') {
       const c = cur as ClimateValue | undefined;
@@ -98,7 +101,7 @@
     }
     if (category === 'select') {
       const sel = cur as SelectValue | undefined;
-      return sel?.option ?? null;
+      return sel?.option ? selectOptionLabel(sel.option) : null;
     }
     if (device.domain === 'binary_sensor') {
       const s = cur as SwitchValue | undefined;
@@ -121,12 +124,6 @@
      Symbol (und Name) öffnen das Detail mit dem Positionsbalken. */
   const coverValue = $derived(category === 'cover' ? cur as CoverValue | undefined : undefined);
   const coverMode = $derived(coverHasTileButtons(coverValue, device) ? device.coverTile ?? 'large' : 'plain');
-  const coverLine = $derived.by(() => {
-    if (!coverValue) return '';
-    const label = coverStateLabel(coverValue.on, coverValue.moving);
-    return coverValue.supportsPosition ? `${label} · ${Math.round(coverValue.position)} %` : label;
-  });
-
   /* Dieselbe Regel wie ein Tipp aufs Gerät im Raumbild (device-tap.ts). */
   function onTap() {
     tapDevice(roomId, device);
@@ -164,7 +161,7 @@
 <div class="light-tile cover-tile" class:is-large={coverMode === 'large'} class:is-compact={coverMode === 'compact'}
      class:is-on={isOn} class:has-stop={coverValue.supportsStop} role="group" aria-label={device.name}>
   <button class="cover-tile-main pressable" type="button"
-          aria-label={coverMode === 'compact' ? `${device.name}: ${coverLine}` : undefined}
+          aria-label={coverMode === 'compact' ? `${device.name}: ${report}` : undefined}
           use:longpress={{ enabled: true, onLongPress: () => openDeviceDetail(roomId, device.id) }}
           onclick={() => openDeviceDetail(roomId, device.id)}>
     <span class="light-tile-icon" aria-hidden="true">
@@ -174,7 +171,7 @@
     {#if coverMode === 'large'}
       <span class="light-tile-label">
         <span class="light-tile-name" use:fittext={{ text: device.name }}>{device.name}</span>
-        <span class="light-tile-state num">{coverLine}</span>
+        <span class="light-tile-state num" class:has-report={!!report} use:fittext={{ text: report ?? '' }}>{report}</span>
       </span>
     {/if}
   </button>
@@ -195,7 +192,7 @@
 </div>
 {:else}
 <button class="light-tile pressable" type="button"
-        class:is-on={isOn} class:is-value-only={valueOnly} aria-pressed={toggles ? isOn : undefined}
+        class:is-on={isOn} class:is-value-only={valueOnly} aria-pressed={toggles && (!report || deviceOperable(device.entityId)) ? isOn : undefined}
         aria-label={valueOnly ? `${device.name}: ${stateLine}` : undefined}
         use:pulse={{ seq: toggleWobble + echoWobble, cls: 'is-wobble', ms: 200 }}
         use:longpress={{ enabled: true, onLongPress: () => openDeviceDetail(roomId, device.id) }}
@@ -213,7 +210,7 @@
     {:else}
       <!-- Lange Gerätenamen werden kleiner statt abgeschnitten. -->
       <span class="light-tile-name" use:fittext={{ text: device.name }}>{device.name}</span>
-      {#if stateLine !== null}<span class="light-tile-state num" use:fittext={{ text: stateLine }}>{stateLine}</span>{/if}
+      {#if stateLine !== null}<span class="light-tile-state num" class:has-report={!!report} use:fittext={{ text: stateLine }}>{stateLine}</span>{/if}
     {/if}
   </span>
 </button>

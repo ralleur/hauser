@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { m } from '../../../paraglide/messages.js';
-  import { arrivalFor, commuteDateKey, defaultCommute, departureFor, freshCommute, nextCommuteDay, type CommuteConfig, type CommuteRoute, type CommutePlace } from '../../state/commute.ts';
+  import { arrivalFor, commuteDateKey, defaultCommute, departureFor, freshCommute, hasCommuteMap, nextCommuteDay, type CommuteConfig, type CommuteRoute, type CommutePlace } from '../../state/commute.ts';
   import { prepareCommutePreview, refreshCommute } from '../../state/commute.svelte.ts';
   import { intlLocale } from '../../state/locale.svelte.ts';
-  import { requestAmbientPreview } from '../../state/ambient.svelte.ts';
+  import { requestAmbientPreview, standbyDisplay } from '../../state/ambient.svelte.ts';
   import SettingsCardHead from './SettingsCardHead.svelte';
   import TimeField from '../TimeField.svelte';
   import CommutePlaceField from './CommutePlaceField.svelte';
@@ -56,6 +56,7 @@
     try {
       const status = await prepareCommutePreview();
       currentRoute = status.route;
+      if (!currentRoute || !hasCommuteMap(currentRoute)) { error = m.commute_map_unavailable(); return; }
       requestAmbientPreview();
     } catch { error = m.commute_preview_error(); }
     finally { busy = false; previewing = false; }
@@ -246,7 +247,7 @@
     <div class="commute-actions">
       <button class="primary-btn pressable" type="submit" disabled={busy || editing || !dirty || !!validation || (missing && config.entryId !== saved.entryId)}>{m.commute_save()}</button>
       <button class="secondary-btn pressable" type="button" disabled={busy || editing || !dirty} onclick={() => { if (saved) config = structuredClone($state.snapshot(saved)); message = ''; error = ''; }}>{m.commute_discard()}</button>
-      <button class="secondary-btn pressable" type="button" disabled={busy || editing || dirty || !saved.entryId || missing} aria-busy={previewing} onclick={() => void preview()}>{previewing ? m.commute_loading() : m.sys_preview()}</button>
+      <button class="secondary-btn pressable" type="button" disabled={standbyDisplay.shared || busy || editing || dirty || !saved.entryId || missing} aria-busy={previewing} onclick={() => void preview()}>{previewing ? m.commute_loading() : m.sys_preview()}</button>
     </div>
     {#if message}<p role="status">{message}</p>{/if}
     {#if error}<p role="alert">{error}</p>{/if}

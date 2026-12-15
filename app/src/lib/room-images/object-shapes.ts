@@ -7,8 +7,8 @@ export function rectangle(a: Point, b: Point): Point[] {
   return [{ x: Math.min(a.x,b.x), y: Math.min(a.y,b.y) }, { x: Math.max(a.x,b.x), y: Math.min(a.y,b.y) },
     { x: Math.max(a.x,b.x), y: Math.max(a.y,b.y) }, { x: Math.min(a.x,b.x), y: Math.max(a.y,b.y) }];
 }
-export function validShape(points: readonly Point[]): boolean {
-  if (points.length < 3 || points.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.y) || p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) || polygonArea(points) < .003) return false;
+export function validShape(points: readonly Point[], minArea = .003): boolean {
+  if (points.length < 3 || points.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.y) || p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) || polygonArea(points) < minArea) return false;
   if (new Set(points.map(p => `${p.x},${p.y}`)).size !== points.length) return false;
   const cross = (a: Point,b: Point,c: Point) => (b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
   for (let i=0; i<points.length; i++) for (let j=i+2; j<points.length; j++) {

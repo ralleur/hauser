@@ -1,7 +1,7 @@
 export const ROOM_IMAGE_PROMPT_POLICY_V1 = Object.freeze({
   id: 'room-image-prompt-policy-v1',
   phases: Object.freeze(['composition', 'style-light', 'dark', 'dark-off', 'overcast'] as const),
-  stylePresets: Object.freeze(['hauser-room-v1', 'hauser-exterior-v1'] as const),
+  stylePresets: Object.freeze(['hauser-room-v1', 'hauser-exterior-v1', 'hauser-scene-v1', 'folk-scene-v1'] as const),
   declutter: Object.freeze(['none', 'light', 'strong'] as const),
   tones: Object.freeze(['neutral', 'warm'] as const),
   preserveFeatures: Object.freeze([
@@ -136,8 +136,18 @@ function isExterior(specification: RoomImagePromptSpec): boolean {
   return specification.stylePreset === 'hauser-exterior-v1';
 }
 
+// The perspective changes only in the photographic pass (BE-04/05).
+export const SCENE_PROMPTS = {
+  composition: `Make a single photorealistic interior photograph from this exact photo, landscape, same proportions. Strict inventory. Before composing, identify what is actually visible, including the nearest object on EACH side of the image, the windows and their divisions, the pieces of furniture, built-ins and equipment, and all light fixtures. Keep them on their respective sides and maintain their relative positions and proportions. Preserve every visible light, even partially obscured ones, in its current state. Where there is no fixture, leave it that way. Never extend the scene to unseen parts of the room. No staging, new furniture, lights, flowers or decor.
+Set the camera just inside the room at natural eye level (about 1.35 m), looking diagonally through it with a rectilinear moderate wide lens. Straight verticals. Create depth with parallax between EXISTING objects. Bring the nearest visible edges into the lower corners of the picture, where they may be cropped naturally, to frame a clear and generous view of the middle of the room. Keep sightlines open, including the floor leading into the room and the view through any glass. No single object should dominate the frame. When facing only a counter or a wall, look along that surface from one end, let its near edge run out of frame and its lines converge to the far corner. Do not insert any foreground prop. Minimise empty floor and ceiling. No fisheye, frontal elevation or elevated overview. Preserve lived-in irregularities, fabric folds, toys, books and personal objects, tidy only distracting debris. No people, text overlays, UI or border.`,
+  'style-light': `Paint this exact composition as a finely observed, hand-drawn interior environment for a contemporary European graphic novel. A sophisticated, intimate illustration for adults. Preserve camera, framing, all contours, architectural openings, major furniture, light fixtures and every overlap exactly. Edge-to-edge landscape in the same proportions. Let the original place and its everyday irregularities carry the picture.
+Draw expressive, tapered dark ink lines, most confident on nearby occluding edges, thinner and sometimes lost on receding forms. Rich, clean, natural local colours with distinct areas of soft cel shading and painterly transitions. Model volume with layers of colour, subtle contact shadows and selective tactile detail. Observe small creases, sagging fabric, uneven cushions, woven edges, textile patterns, wood grain, plant silhouettes and the small items present in this particular room. Give objects individual character. Reserve fine detail for the foreground and central subject, leave quiet areas of flat colour and gently simplify the far view. Neutral whites, no sepia, paper texture or all-over grain. Avoid uniform heavy outlines, vector gradients, smooth toy-like shapes, children's-book simplification, photorealism, hatching or 3D rendering.
+The illustration is a neutral base for later relighting. Soft overcast diffuse daylight only. Switch off EVERY light and display. All visible bulbs including small glowing globes become unlit matte pale grey glass objects in precisely the same location, retain the shade shapes. Unlit shades are cool and dark inside. Black inactive displays. Remove all glows, cones, pools of light, directional sun patches, shiny floor reflections and strong cast shadows. No changes to the view through any glass, no added lights, candles or objects, no people, words, UI or borders.`,
+};
+
 export function buildCompositionRoomImagePrompt(specification: unknown): string {
   const spec = validateRoomImagePromptSpec(specification);
+  if (spec.stylePreset === 'hauser-scene-v1') return SCENE_PROMPTS.composition;
   return isExterior(spec) ? EXTERIOR_COMPOSITION_PROMPT : COMPOSITION_PROMPT;
 }
 
@@ -202,9 +212,20 @@ AVOID
 
 photorealism, architectural-render appearance, 3D-render appearance, photo-filter appearance, realistic HDR lighting, realistic material microtexture, excessive fabric detail, detailed wood grain, complex reflections, washed-out colors, beige monochrome rendering, heavy orange cast, golden-hour lighting, hard sunlight, dramatic shadows, thin scratchy linework, architectural sketch aesthetics, comic-book styling, flat vector clip-art, poster graphics, heavy painterly brush texture.`;
 
+const SCENE_MASTER = [
+  'Keep viewpoint, perspective, aspect ratio, furniture and the number, shape and exact position of all lamps, panes, frames, mullions and doors. Preserve plants and foreground occlusions.',
+  'Show all blinds and screens fully raised. Do not invent windows, lights or objects.',
+  'Use even diffuse daylight, all lamps, bulbs and displays off. Retain subtle contact shadows. No light cones, direct sun, specular highlights, strong reflections or hard shadows.',
+  'Keep the exterior neutral without precipitation. Fill the image without borders, text, UI or logos.',
+].join(' ');
+
 export function buildStyleLightRoomImagePrompt(specification: unknown): string {
   const spec = validateRoomImagePromptSpec(specification);
   if (isExterior(spec)) return EXTERIOR_STYLE_PROMPT;
+  if (spec.stylePreset === 'folk-scene-v1') return 'Paint a warm folk-art room illustration, matte gouache on paper, simplified shapes and rich flat colors. ' + SCENE_MASTER;
+  if (spec.stylePreset === 'hauser-scene-v1') {
+    return SCENE_PROMPTS['style-light'] + '\n\n' + SCENE_MASTER;
+  }
   return [
     STYLE_PROMPT,
     '',

@@ -2,8 +2,11 @@
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
   import { m } from '../../../paraglide/messages.js';
+  let sceneOpen=$state(false);
   import RoomObjectEditor from './RoomObjectEditor.svelte';
   import RoomImageWizard from './RoomImageWizard.svelte';
+  import FirstLight from './FirstLight.svelte';
+  import type { Light } from '../../state/app.svelte.ts';
   import RoomImageFocusEditor from './RoomImageFocusEditor.svelte';
   import { EXTERIOR_HERO_ID } from '../../config/household-config.ts';
   import { normalizeHeroRoom, PROJECT_OVERCAST_ROOMS, roomImageAssetUrl } from '../room-hero-assets.ts';
@@ -13,7 +16,10 @@
   import type { RoomBackgroundVariant } from '../../state/room-background-client.ts';
   import { fadeOffLamps, setFadeOffLamps } from '../../state/room-display-config.svelte.ts';
 
-  let { roomId, devices, onarrange }: { roomId: string; devices?: Snippet; onarrange?: () => void } = $props();
+  let { roomId, devices, onarrange, firstLight, onhandover, oncancel }: {
+    roomId: string; devices?: Snippet; onarrange?: () => void;
+    firstLight?: Light; onhandover?: () => void; oncancel?: () => void;
+  } = $props();
   let mode = $state<'devices' | 'windows' | 'objects'>(untrack(() => devices ? 'devices' : 'windows'));
   let objectsReady = $state(false);
   let wizardOpen = $state(false);
@@ -39,19 +45,33 @@
     return value === 'light' ? m.rimg_manual_v_light() : value === 'dark' ? (exterior ? m.rimg_manual_v_night() : m.rimg_manual_v_dark())
       : value === 'dark-off' ? m.rimg_manual_v_dark_off() : m.rimg_manual_v_overcast();
   }
-  $effect(() => { if (mode !== 'devices') objectsReady = true; });
+  $effect(() => { if (!firstLight && mode !== 'devices') objectsReady = true; });
   $effect(() => {
     const id = config?.assetId;
     void wizardOpen;
     let current = true;
     asset = null;
-    if (id) void loadRoomImageLibrary().then(library => { if (current) asset = library.assets.find(item => item.assetId === id) ?? null; }).catch(() => {});
+    if (id && !firstLight) void loadRoomImageLibrary().then(library => { if (current) asset = library.assets.find(item => item.assetId === id) ?? null; }).catch(() => {});
     return () => { current = false; };
   });
 </script>
 
 <section class="image-setup" aria-label={m.img_setup()}>
-  {#if !exterior}<details><summary>{m.img_focus()}</summary><RoomImageFocusEditor {roomId} {imageUrl} /></details>{/if}
+  {#if firstLight && onhandover && oncancel}
+    <FirstLight {roomId} {imageUrl} lamp={firstLight} {onhandover} {oncancel} />
+  {:else}
+  {#if !exterior}
+    {#if import.meta.env.DEV && import.meta.env.ROOM_SCENE}
+      <details bind:open={sceneOpen}>
+        <summary>{m.studio_pins()} · {m.studio_shades()}</summary>
+        {#if sceneOpen}
+          {#await import('../../room-images/scene/SceneSetup.svelte') then loaded}
+            {#key roomId}<loaded.default {roomId} />{/key}
+          {/await}
+        {/if}
+      </details>
+    {/if}
+    <details><summary>{m.img_focus()}</summary><RoomImageFocusEditor {roomId} {imageUrl} /></details>{/if}
     <div class="image-segments setup-modes" role="group" aria-label={m.img_setup()}>
       {#if devices}<button type="button" aria-pressed={mode === 'devices'} onclick={() => mode = 'devices'}>{m.img_devices()}</button>{/if}
       <button type="button" aria-pressed={mode === 'windows'} onclick={() => mode = 'windows'}>{m.img_windows()}</button>
@@ -93,6 +113,7 @@
     </div>
   {/if}
 
+  {/if}
 </section>
 {#if wizardOpen}<RoomImageWizard open {roomId} initialWay="manual" onclose={() => wizardOpen = false} />{/if}
 

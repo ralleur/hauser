@@ -107,7 +107,7 @@ function defaultStorage(): ResumeStorage | null {
 /** Das Panel wird auch über http:// im LAN ausgeliefert. Dort fehlt
     crypto.randomUUID (nur Secure Context), deshalb der Fallback über
     getRandomValues — analog zu randomUuid() im Jellyfin-Adapter. */
-function defaultUuid(): string {
+export function defaultUuid(): string {
   const source = globalThis.crypto;
   if (source?.randomUUID) return source.randomUUID();
   const bytes = source.getRandomValues(new Uint8Array(16));

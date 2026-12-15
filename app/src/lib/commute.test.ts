@@ -211,9 +211,10 @@ describe('Morning commute', () => {
   });
   it.each(['ready', 'unavailable'])('reports a loading background map until it is %s', async (result) => {
     let finishMap!: (response: Response) => void;
-    const fetchImpl = vi.fn()
+    const overpass = vi.fn()
       .mockImplementationOnce(() => new Promise<Response>((resolve) => { finishMap = resolve; }))
       .mockResolvedValue({ ok: false });
+    const fetchImpl = (url: string) => url.includes('overpass') ? overpass() : new Response(null, { status: 503 });
     const ws = vi.fn(async (type: string) => type === 'config/entity_registry/list' ? registry : type === 'get_states' ? states : raw);
     const service = createCommuteService({ configStore: { read: () => ({ 'hmi:commute:v1': JSON.stringify(config) }) },
       resolveCredentials: () => ({}), clientFactory: () => ({ ws, close: vi.fn() }), now: () => now, fetchImpl });
@@ -221,6 +222,7 @@ describe('Morning commute', () => {
     const first = (await service.read()).route;
     expect(first).toMatchObject({ mapStatus: 'loading', roads: [], durationMinutes: 37 });
     expect(first.line.length).toBeGreaterThan(1);
+    await vi.waitFor(() => expect(overpass).toHaveBeenCalledTimes(1));
     finishMap(result === 'ready' ? Response.json({ elements: [{
       type: 'way', tags: { highway: 'primary' }, geometry: raw.points.map(([lat, lon]) => ({ lat, lon })),
     }] }) : new Response(null, { status: 503 }));
@@ -230,10 +232,10 @@ describe('Morning commute', () => {
       expect(route.mapStatus).toBe(result);
       expect(route.roads.length).toBe(result === 'ready' ? 1 : 0);
     });
-    expect(fetchImpl.mock.calls.filter(([url]) => String(url).includes('overpass'))).toHaveLength(result === 'ready' ? 1 : 2);
+    expect(overpass).toHaveBeenCalledTimes(result === 'ready' ? 1 : 2);
     expect(ws.mock.calls.filter(([type]) => type === 'tomtom/route')).toHaveLength(1);
   });
-  it('loads a local route background from vector tiles when both Overpass mirrors fail', async () => {
+  it('loads a local route background from vector tiles without querying Overpass', async () => {
     // A synthetic water tile, with no downloaded or household data.
     const tile = new Pbf();
     tile.writeMessage(3, (_: null, layer: Pbf) => {
@@ -254,16 +256,17 @@ describe('Morning commute', () => {
     const { route } = await service.read(undefined, true);
     expect(route).toMatchObject({ mapStatus: 'ready', mapSource: 'openfreemap', durationMinutes: 37 });
     expect(route.areas.length).toBeGreaterThan(0);
-    expect(fetchImpl.mock.calls.filter(([url]) => url.includes('overpass'))).toHaveLength(2);
+    expect(fetchImpl.mock.calls.filter(([url]) => url.includes('overpass'))).toHaveLength(0);
     expect(fetchImpl.mock.calls.some(([url]) => url.startsWith('https://tiles.openfreemap.org/'))).toBe(true);
   });
 
   it('preloads a stale route in the background and reuses its map after a server restart', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'hauser-commute-map-'));
     let current = { ...raw, live: { ...raw.live, at: new Date(now - 60 * 60_000).toISOString() } };
-    const fetchImpl = vi.fn(async () => Response.json({ elements: [{
+    const overpass = vi.fn(async () => Response.json({ elements: [{
       type: 'way', tags: { highway: 'primary' }, geometry: current.points.map(([lat, lon]) => ({ lat, lon })),
     }] }));
+    const fetchImpl = (url: string) => url.includes('overpass') ? overpass() : new Response(null, { status: 503 });
     const ws = vi.fn(async (type: string) => type === 'config/entity_registry/list' ? registry : type === 'get_states' ? states : current);
     const create = () => createCommuteService({ configStore: { read: () => ({ 'hmi:commute:v1': JSON.stringify(config) }) },
       resolveCredentials: () => ({}), clientFactory: () => ({ ws, close: vi.fn() }), now: () => now, fetchImpl,
@@ -272,7 +275,7 @@ describe('Morning commute', () => {
       const service = create();
       await service.preload();
       expect((await service.read()).route).toBeNull();
-      expect(fetchImpl).toHaveBeenCalledTimes(1);
+      expect(overpass).toHaveBeenCalledTimes(1);
 
       current = raw;
       const restarted = create();
@@ -280,7 +283,14 @@ describe('Morning commute', () => {
       expect(route).toMatchObject({ mapStatus: 'ready', durationMinutes: 37 });
       expect(route.roads).toHaveLength(1);
       await restarted.preload();
-      expect(fetchImpl).toHaveBeenCalledTimes(1);
+      expect(overpass).toHaveBeenCalledTimes(1);
+
+      // Traffic may change the intermediate points while keeping both endpoints.
+      current = { ...raw, points: [raw.points[0], [50.97, 6.93], raw.points[2]] };
+      const detour = (await create().read()).route;
+      expect(detour.line).not.toEqual(route.line);
+      expect(detour.mapKey).toBe(route.mapKey);
+      expect(overpass).toHaveBeenCalledTimes(1);
 
       // A changed route must get a matching map rather than old projected roads.
       current = { ...raw, points: raw.points.map(([lat, lon]) => [lat + .01, lon]) };
@@ -288,18 +298,19 @@ describe('Morning commute', () => {
       expect((await changed.read()).route.mapStatus).toBe('loading');
       await changed.preload();
       expect((await changed.read()).route.mapStatus).toBe('ready');
-      expect(fetchImpl).toHaveBeenCalledTimes(2);
+      expect(overpass).toHaveBeenCalledTimes(2);
     } finally { rmSync(directory, { recursive: true, force: true }); }
   });
   it('delivers the prepared map without a polling interval and reuses wider coverage', async () => {
     let finishMap!: (response: Response) => void;
-    const fetchImpl = vi.fn(() => new Promise<Response>((resolve) => { finishMap = resolve; }));
+    const overpass = vi.fn(() => new Promise<Response>((resolve) => { finishMap = resolve; }));
+    const fetchImpl = (url: string) => url.includes('overpass') ? overpass() : new Response(null, { status: 503 });
     const ws = vi.fn(async (type: string) => type === 'config/entity_registry/list' ? registry : type === 'get_states' ? states : raw);
     const service = createCommuteService({ configStore: { read: () => ({ 'hmi:commute:v1': JSON.stringify(config) }) },
       resolveCredentials: () => ({}), clientFactory: () => ({ ws, close: vi.fn() }), now: () => now, fetchImpl });
     const response = { writeHead: vi.fn(), end: vi.fn() };
     const delivery = service.serve({ method: 'GET', url: '/api/commute?waitForMap=1&mapBounds=-512,-512,1536,1024', headers: {} }, response, new Set());
-    await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(overpass).toHaveBeenCalledTimes(1));
     expect(response.end).not.toHaveBeenCalled();
     finishMap(Response.json({ elements: [{ type: 'way', tags: { highway: 'primary' },
       geometry: raw.points.map(([lat, lon]) => ({ lat, lon })),
@@ -311,7 +322,21 @@ describe('Morning commute', () => {
     const smaller = (await service.read()).route;
     expect(smaller.mapKey).toBe(prepared.mapKey);
     expect(smaller.roads).toEqual(prepared.roads);
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(overpass).toHaveBeenCalledTimes(1);
+
+    const wider = { writeHead: vi.fn(), end: vi.fn() };
+    await service.serve({ method: 'GET', url: '/api/commute?waitForMap=1&mapBounds=-768,-512,1536,1024', headers: {} }, wider, new Set());
+    expect(JSON.parse(wider.end.mock.calls[0][0]).route).toMatchObject({
+      mapStatus: 'loading', mapKey: prepared.mapKey, roads: prepared.roads,
+    });
+    await vi.waitFor(() => expect(overpass).toHaveBeenCalledTimes(2));
+    finishMap(Response.json({ elements: [{ type: 'way', tags: { highway: 'primary' },
+      geometry: raw.points.map(([lat, lon]) => ({ lat, lon })),
+    }] }));
+    await vi.waitFor(async () => {
+      await service.serve({ method: 'GET', url: '/api/commute?mapBounds=-768,-512,1536,1024', headers: {} }, wider, new Set());
+      expect(JSON.parse(wider.end.mock.lastCall![0]).route).toMatchObject({ mapStatus: 'ready' });
+    });
   });
   it('loads and clips streets and water using the wider bounds requested by the screen', async () => {
     const bounds = { minX: -512, minY: -512, maxX: 1536, maxY: 1024 };
@@ -320,10 +345,11 @@ describe('Morning commute', () => {
       const [, lon, lat] = geometry.geographicBounds({ minX: x, maxX: x, minY: y, maxY: y });
       return { lat, lon };
     };
-    const fetchImpl = vi.fn(async (_url: string, _init: { body: URLSearchParams }) => Response.json({ elements: [
+    const overpass = vi.fn(async (_init: { body: URLSearchParams }) => Response.json({ elements: [
       { type: 'way', tags: { highway: 'primary' }, geometry: [toOsm(-768, -250), toOsm(-200, -250)] },
       { type: 'way', tags: { natural: 'water' }, geometry: [toOsm(-640, -450), toOsm(-350, -450), toOsm(-350, -300), toOsm(-640, -300), toOsm(-640, -450)] },
     ] }));
+    const fetchImpl = (url: string, init: { body: URLSearchParams }) => url.includes('overpass') ? overpass(init) : new Response(null, { status: 503 });
     const ws = vi.fn(async (type: string) => type === 'config/entity_registry/list' ? registry : type === 'get_states' ? states : raw);
     const service = createCommuteService({ configStore: { read: () => ({ 'hmi:commute:v1': JSON.stringify(config) }) },
       resolveCredentials: () => ({}), clientFactory: () => ({ ws, close: vi.fn() }), now: () => now, fetchImpl });
@@ -336,15 +362,15 @@ describe('Morning commute', () => {
 
     expect(await read('route')).toMatchObject({ roads: [], durationMinutes: 37 });
     expect(await read('-8448,-512,1536,1024')).toMatchObject({ mapStatus: 'too-large', durationMinutes: 37 });
-    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(overpass).not.toHaveBeenCalled();
     await vi.waitFor(async () => {
       const route = await read('-512,-512,1536,1024');
       expect(route.mapStatus).toBe('ready');
       expect(route.roads).toEqual([[[-512, -250], [-200, -250]]]);
       expect(route.areas[0].rings[0]).toContainEqual([-512, -450]);
     });
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
-    expect(fetchImpl.mock.calls[0][1].body.get('data')).toContain(geometry.geographicBounds(bounds).join(','));
+    expect(overpass).toHaveBeenCalledTimes(1);
+    expect(overpass.mock.calls[0][0].body.get('data')).toContain(geometry.geographicBounds(bounds).join(','));
   });
   it.each(['direct', 'supervisor'])('loads settings and live traffic above 1 MiB through the real %s client', async (mode) => {
     const largeStates = [...states, ...Array.from({ length: 2500 }, (_, index) => ({

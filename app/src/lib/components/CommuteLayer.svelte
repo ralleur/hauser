@@ -6,7 +6,7 @@
   import CommuteMapBackdrop from './CommuteMapBackdrop.svelte';
   import { settingsValues } from '../state/settings.svelte.ts';
   import { commute, coverCommuteMap, refreshCommute } from '../state/commute.svelte.ts';
-  import { commuteMapCoverage, commutePanelWidth, departureFor, fitCommuteLayout, formatCommuteDuration, freshCommute, inCommuteWindow, mapPath } from '../state/commute.ts';
+  import { commuteMapCoverage, commutePanelWidth, departureFor, fitCommuteLayout, formatCommuteDuration, freshCommute, hasCommuteMap, inCommuteWindow, mapPath } from '../state/commute.ts';
   import { clockNow } from '../state/clock.svelte.ts';
   import { intlLocale } from '../state/locale.svelte.ts';
   let { active, preview = false, mode = null, clockHost, onlayout, onvisible }: { active: boolean; preview?: boolean; mode?: boolean | null; clockHost?: HTMLElement; onlayout: (layout: { x: number; y: number; width: number }) => void; onvisible: (shown: boolean) => void } = $props();
@@ -15,8 +15,10 @@
   let routeDrawn = $state(false);
   let composition = $state({ width: 1000, height: 600, panelWidth: 320, cardX: 32, cardY: 320, scale: 1, tx: 0, ty: 0, transform: '' });
   let now = $state(new Date());
+  const noAreas: [] = [];
   const prepared = $derived(freshCommute(commute.route, now));
-  const visible = $derived(active && prepared && (mode ?? (preview || inCommuteWindow(commute.config, now))));
+  const visible = $derived(active && prepared && !!commute.route && hasCommuteMap(commute.route) && !!composition.transform
+    && (mode ?? (preview || inCommuteWindow(commute.config, now))));
   $effect(() => { onvisible(visible); });
   $effect(() => {
     if (visible) return () => coverCommuteMap(null);
@@ -35,7 +37,8 @@
   });
   $effect(() => {
     if (commute.route?.mapStatus !== 'loading') return;
-    const poll = setInterval(() => void refreshCommute(), 5_000);
+    void refreshCommute(true);
+    const poll = setInterval(() => void refreshCommute(true), 5_000);
     return () => clearInterval(poll);
   });
   const time = (date: Date) => date.toLocaleTimeString(intlLocale(), { hour: '2-digit', minute: '2-digit' });
@@ -86,26 +89,29 @@
   {@const route = commute.route}
   {@const departure = departureFor(commute.config, route.durationMinutes, now)}
   {@const immediate = mode === true}
+  {@const detailsVisible = immediate || routeDrawn}
   {@const traffic = route.reports.find((report) => !report.group || report.group === 'traffic')}
   {@const weather = route.reports.find((report) => report.category === 'ice') ?? route.reports.find((report) => report.group === 'weather')}
   {@const home = route.line[0]}
   {@const work = route.line[route.line.length - 1]}
   {#key visible}
   <div class="commute-preparation" class:is-buffering={!visible} aria-hidden={!visible} inert={!visible}>
-  <svg class="commute-map" transition:commuteMapTransition={{ commute: true }} bind:this={mapEl} viewBox={`0 0 ${composition.width} ${composition.height}`} style:--commute-map-scale={composition.scale} aria-hidden="true">
+  <svg class="commute-map" transition:commuteMapTransition={{ commute: true, immediate }} bind:this={mapEl} viewBox={`0 0 ${composition.width} ${composition.height}`} style:--commute-map-scale={composition.scale} aria-hidden="true">
     <foreignObject width={composition.width} height={composition.height}>
-      <CommuteMapBackdrop roads={route.roads} areas={route.areas ?? []} width={composition.width} height={composition.height} scale={composition.scale} tx={composition.tx} ty={composition.ty} colors={settingsValues.ambientMapColors} />
+      {#if composition.transform && hasCommuteMap(route)}
+        <CommuteMapBackdrop roads={route.roads} areas={route.areas ?? noAreas} width={composition.width} height={composition.height} scale={composition.scale} tx={composition.tx} ty={composition.ty} colors={settingsValues.ambientMapColors} />
+      {/if}
     </foreignObject>
     <g transform={composition.transform}>
-    <path class="commute-route-halo" in:commuteRouteDraw out:commuteFade d={mapPath(route.line)} />
-    <path class="commute-route-line" in:commuteRouteDraw out:commuteFade d={mapPath(route.line)}
+    <path class="commute-route-halo" in:commuteRouteDraw={{ immediate }} out:commuteFade d={mapPath(route.line)} />
+    <path class="commute-route-line" in:commuteRouteDraw={{ immediate }} out:commuteFade d={mapPath(route.line)}
       onintrostart={() => { routeDrawn = false; }} onintroend={() => { routeDrawn = true; }} />
-    {#if routeDrawn}
+    {#if detailsVisible}
       {#each route.sections as section}
-        <path class="commute-traffic" in:commuteFade out:commuteFade class:is-severe={section.severe} d={mapPath(section.points)} />
+        <path class="commute-traffic" in:commuteFade={{ immediate }} out:commuteFade class:is-severe={section.severe} d={mapPath(section.points)} />
       {/each}
       {#each route.reports.slice().reverse() as report}
-        {#if report.point}<g class="commute-incident" class:is-camera={report.group === 'camera'} class:is-weather={report.group === 'weather'} in:commuteFade out:commuteFade transform={`translate(${report.point[0]},${report.point[1]})`}>
+        {#if report.point}<g class="commute-incident" class:is-camera={report.group === 'camera'} class:is-weather={report.group === 'weather'} in:commuteFade={{ immediate }} out:commuteFade transform={`translate(${report.point[0]},${report.point[1]})`}>
           {#if report.group === 'camera'}
             <rect x="-9" y="-7" width="18" height="14" rx="3" /><circle r="3" />
           {:else if report.category === 'ice'}
@@ -120,11 +126,11 @@
         </g>{/if}
       {/each}
     {/if}
-    <g class="commute-pin" in:commuteFade={{ delay: commuteTiming('map') }} out:commuteFade transform={`translate(${home[0]},${home[1]})`}>
+    <g class="commute-pin" in:commuteFade={{ delay: commuteTiming('map'), immediate }} out:commuteFade transform={`translate(${home[0]},${home[1]})`}>
       <circle r="4" /><path d="M0,-3 L-7,-17 L7,-17 Z" /><circle cy="-24" r="14" />
       <path class="commute-pin-symbol" d="M-7,-24 L0,-30 L7,-24 M-5,-25 V-18 H5 V-25 M-1,-18 V-23 H2 V-18" />
     </g>
-    <g class="commute-pin" in:commuteFade={{ delay: commuteTiming('map') + commuteTiming('route') }} out:commuteFade transform={`translate(${work[0]},${work[1]})`}>
+    <g class="commute-pin" in:commuteFade={{ delay: commuteTiming('map') + commuteTiming('route'), immediate }} out:commuteFade transform={`translate(${work[0]},${work[1]})`}>
       <circle r="4" /><path d="M0,-3 L-7,-17 L7,-17 Z" /><circle cy="-24" r="14" />
       <path class="commute-pin-symbol" d="M-7,-28 H7 V-19 H-7 Z M-3,-28 V-31 H3 V-28 M-7,-24 H7" />
     </g>
@@ -133,15 +139,15 @@
   {#if route.mapSource === 'openfreemap'}
     <small class="commute-map-credit">© OpenMapTiles · © OpenStreetMap</small>
   {/if}
-  <section class="commute-card" in:commuteFade={{ delay: commuteTiming('map') }} out:commuteFade bind:this={cardEl} style:left={`${composition.cardX}px`} style:top={`${composition.cardY}px`} style:width={`${composition.panelWidth}px`} aria-label={m.commute_title()}>
+  <section class="commute-card" in:commuteFade={{ delay: commuteTiming('map'), immediate }} out:commuteFade bind:this={cardEl} style:left={`${composition.cardX}px`} style:top={`${composition.cardY}px`} style:width={`${composition.panelWidth}px`} aria-label={m.commute_title()}>
     <div class="commute-card-icon"><Icon name="i-car-outline" cls="icon icon-xl" /></div>
     <div class="commute-copy">
       <h2>{m.commute_title()}</h2>
       <p class="commute-duration num">{m.commute_minutes({ count: route.durationMinutes })}
-        {#if route.delayMinutes !== null && route.delayMinutes > 0}<strong class="commute-traffic-detail" class:is-drawn={routeDrawn} aria-hidden={!routeDrawn}> · {m.commute_delay({ count: route.delayMinutes })}</strong>{/if}
+        {#if route.delayMinutes !== null && route.delayMinutes > 0}<strong class="commute-traffic-detail" class:is-drawn={detailsVisible} aria-hidden={!detailsVisible}> · {m.commute_delay({ count: route.delayMinutes })}</strong>{/if}
       </p>
-      {#if traffic}<p class="commute-report commute-traffic-detail" class:is-drawn={routeDrawn} aria-hidden={!routeDrawn}>{traffic.title}</p>{/if}
-      {#if weather}<p class="commute-report commute-traffic-detail" class:is-drawn={routeDrawn} aria-hidden={!routeDrawn}>{weather.title}</p>{/if}
+      {#if traffic}<p class="commute-report commute-traffic-detail" class:is-drawn={detailsVisible} aria-hidden={!detailsVisible}>{traffic.title}</p>{/if}
+      {#if weather}<p class="commute-report commute-traffic-detail" class:is-drawn={detailsVisible} aria-hidden={!detailsVisible}>{weather.title}</p>{/if}
       <p class="commute-departure">
         {immediate ? m.commute_arrival_now({ time: time(new Date(now.getTime() + route.durationMinutes * 60_000)) })
           : departure.minutes > 0 ? m.commute_leave_in({ duration: formatCommuteDuration(departure.minutes, intlLocale()), arrival: departure.arrival })
@@ -151,11 +157,11 @@
       {#if route.rainAt || route.snowAt || route.cameraCount}<div class="commute-extras">
         {#if route.rainAt}<span><Icon name="i-weather-rainy" cls="icon icon-md" />{Date.parse(route.rainAt) <= now.getTime() ? m.commute_rain_now() : m.commute_rain_at({ time: time(new Date(route.rainAt)) })}</span>{/if}
         {#if route.snowAt}<span><Icon name="i-weather-snowy" cls="icon icon-md" />{Date.parse(route.snowAt) <= now.getTime() ? m.commute_snow_now() : m.commute_snow_at({ time: time(new Date(route.snowAt)) })}</span>{/if}
-        {#if route.cameraCount}<span class="commute-traffic-detail" class:is-drawn={routeDrawn} aria-hidden={!routeDrawn}><Icon name="i-camera-outline" cls="icon icon-md" />{route.cameraCount === 1 ? m.commute_camera_one() : m.commute_camera_count({ count: route.cameraCount })}</span>{/if}
+        {#if route.cameraCount}<span class="commute-traffic-detail" class:is-drawn={detailsVisible} aria-hidden={!detailsVisible}><Icon name="i-camera-outline" cls="icon icon-md" />{route.cameraCount === 1 ? m.commute_camera_one() : m.commute_camera_count({ count: route.cameraCount })}</span>{/if}
       </div>{/if}
       <small class="commute-source">{route.simulated ? 'Demo' : 'TomTom'} · {m.commute_updated({ time: time(new Date(route.updatedAt)) })}{#if route.rainAt || route.snowAt} · Open-Meteo{/if}</small>
-      {#if route.mapStatus === 'loading' || route.mapStatus === 'unavailable' || route.mapStatus === 'too-large'}
-        <small class="commute-source" role="status">{route.mapStatus === 'loading' ? m.commute_map_loading() : route.mapStatus === 'too-large' ? m.commute_map_too_large() : m.commute_map_unavailable()}</small>
+      {#if route.mapStatus === 'loading'}
+        <small class="commute-source" role="status">{m.commute_map_loading()}</small>
       {/if}
     </div>
   </section>

@@ -7,7 +7,8 @@ const MAX_TILES = 12;
 const ROAD_CLASSES = new Set(['motorway', 'trunk', 'primary', 'secondary']);
 
 export function commuteOverviewTiles([south, west, north, east]) {
-  for (let zoom = 10; zoom >= 0; zoom--) {
+  const local = north - south <= .3 && east - west <= .4;
+  for (let zoom = local ? 14 : 10; zoom >= 0; zoom--) {
     const count = 2 ** zoom;
     const index = (position) => Math.max(0, Math.min(count - 1, Math.floor(position * count)));
     const x = (lon) => index((lon + 180) / 360);
@@ -39,7 +40,8 @@ function tileGeometry(bytes, { zoom, column, row }, project, bounds) {
     for (let i = 0; i < layer.length; i++) {
       const feature = layer.feature(i);
       const kind = feature.properties.class;
-      if (name === 'transportation' && (feature.type !== 2 || !ROAD_CLASSES.has(kind))) continue;
+      if (name === 'transportation' && (feature.type !== 2 || (!ROAD_CLASSES.has(kind)
+        && !(zoom >= 12 && (kind === 'tertiary' || kind === 'minor'))))) continue;
       if (name !== 'transportation' && (feature.type !== 3 || (name === 'landcover' && kind !== 'wood'))) continue;
       const { geometry } = feature.toGeoJSON(column, row, zoom);
       const parts = geometry.type.startsWith('Multi') ? geometry.coordinates : [geometry.coordinates];

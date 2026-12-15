@@ -74,6 +74,7 @@ import {
   readHermesKey,
   readKeychainSecret,
   requestOriginAllowed,
+  RoomImageRequestError,
   serveStatic,
   withReadCache,
 } from './server/shared.mjs';
@@ -84,6 +85,7 @@ import { createRuntimeConfig } from './server/runtime-config.mjs';
 import { precomputeEnergyWeek } from './server/energy-week.mjs';
 import { assetsWithoutRegions, detectRegionsForAsset } from './server/room-image-region-service.mjs';
 import { createRoomImageFinisher } from './server/room-image-finishing.mjs';
+import { renderLightMap } from './server/room-scenes.mjs';
 import { assetsWithoutOvercast, deriveOvercastVariant } from './server/room-image-overcast-service.mjs';
 import {
   backfillRoomImagePhoneVariants,
@@ -131,10 +133,11 @@ import { createWeatherService, serveWeather } from './server/weather.mjs';
 import { createCommuteService } from './server/commute.mjs';
 import { createFeedbackService, serveFeedback } from './server/feedback.mjs';
 import { createErrorBook, serveErrors, startErrorReports } from './server/error-book.mjs';
-import { applyAppCors, authenticateRequest, CLAIM_LIMIT_PER_MINUTE, createDeviceStore, createRateLimiter, PAIRING_ROUTE_PREFIX, remoteGateAllows, remoteGateReject, servePairing, TOKEN_FAILURE_LIMIT_PER_MINUTE } from './server/pairing.mjs';
+import { applyAppCors, authenticateRequest, bearerToken, CLAIM_LIMIT_PER_MINUTE, createDeviceStore, createRateLimiter, isRemoteRequest, PAIRING_ROUTE_PREFIX, remoteGateAllows, remoteGateReject, servePairing, TOKEN_FAILURE_LIMIT_PER_MINUTE } from './server/pairing.mjs';
 import { APP_ROUTE_PREFIX, createFileIndex, readTextIfExists, serveAppBundle } from './server/app-bundle.mjs';
 import { createTunnelSupervisor, REMOTE_ROUTE_PREFIX, serveRemote } from './server/remote.mjs';
 import { createAppCommandService, serveAppCommands } from './server/app-commands.mjs';
+import { createLimitedAccess } from './server/limited-session.mjs';
 import { APP_HERO_ROUTE_PREFIX, createAppHeroService, serveAppHero } from './server/app-hero.mjs';
 import {
   haCameraProxyRoute,
@@ -333,6 +336,7 @@ export function createHmiServer(
     errorBookPath = ERROR_BOOK_PATH,
     pairingDevicesPath = PAIRING_DEVICES_PATH,
     deviceStore = null,
+    appCommandService = null,
     remoteUrl = REMOTE_URL,
     tunnelBinary = TUNNEL_BIN,
     tunnelStateDir = TUNNEL_STATE_DIR,
@@ -789,15 +793,29 @@ export function createHmiServer(
     assetStore: roomImageAssets, householdConfigPath, configMutations,
     publishStep: roomImagePublishStep, latchSetupRecoveryFailure, assertSetupRecoveryHealthy,
   };
+  // The AVIF backfill and a scene render together exhaust a 512 MiB host.
+  // Keep the configuration lock free while either CPU job is running.
+  let computingImage = false;
+  const computeLightMap = async (assetId, data, signal) => {
+    if (computingImage) throw new RoomImageRequestError(409, 'RENDER_BUSY', 'Eine Bildberechnung läuft bereits.');
+    computingImage = true;
+    try {
+      return await renderLightMap(roomImageAssets, assetId, data, signal);
+    } finally {
+      computingImage = false;
+    }
+  };
   const refreshManualDarken = async () => {
     if (!setupRecoveryResult.ok || !roomImageAssets) return { status: 'skipped', reason: 'no-assets' };
+    if (computingImage) return { status: 'skipped', reason: 'image-busy' };
+    computingImage = true;
     const startedAt = Date.now();
     const result = await refreshBrightManualRoomImages(manualDarkenContext, {
       onStart: ({ count, rooms }) => {
         roomImageMaintenance = { id: `darken-${startedAt}`, kind: 'darken', status: 'running', count, rooms, startedAt };
         console.log(`[hauser] Ergaenze Bildfassungen fuer ${count} alte(s) eigene(s) Raumbild(er) nach${rooms.length ? ` (${rooms.join(', ')})` : ''} ...`);
       },
-    });
+    }).finally(() => { computingImage = false; });
     if (result.refreshed?.length) {
       const finishedAt = Date.now();
       roomImageMaintenance = { ...roomImageMaintenance, status: 'done', count: result.refreshed.length, finishedAt };
@@ -880,7 +898,16 @@ export function createHmiServer(
   const devices = deviceStore ?? createDeviceStore(pairingDevicesPath);
   revokeGuestDevices = () => devices.revokeGuests();
   const appFileIndex = createFileIndex();
-  const appCommands = createAppCommandService({ resolveAccess: () => resolveServerHaAccess(configStore, haConnectionMode) });
+  const appCommands = appCommandService ?? createAppCommandService({ resolveAccess: () => resolveServerHaAccess(configStore, haConnectionMode) });
+  const limitedAccess = haConnectionMode === 'supervisor'
+    ? createLimitedAccess({ household: householdConfigReader, devices, service: appCommands }) : null;
+  const activeRequests = new Map();
+  const needsDevice = () => !!limitedAccess && devices.requirePairing;
+  function sessionAllowed(req) {
+    if (!req.hauserDevice) return !needsDevice();
+    if (req.hauserDevice.guest && needsDevice()) return false;
+    return devices.authenticate(bearerToken(req))?.id === req.hauserDevice.id;
+  }
   /* Raumbild als JPEG für Geräte ohne AVIF (Uhr): eigenes Set aus dem
      Assetstore, sonst der mitgelieferte Satz aus dist/ oder public/. */
   const appHero = createAppHeroService({
@@ -906,6 +933,8 @@ export function createHmiServer(
   const haGateway = haGatewayFactory({
     connectionMode: haConnectionMode,
     originAllowed: (req) => requestOriginAllowed(req, allowedOrigins),
+    sessionAllowed,
+    limitedAccess: (req) => req.hauserDevice?.limited ? limitedAccess.session(req.hauserDevice.id) : null,
   });
   /* AMBIENT-MAP S3: Standort und Asset gehören dem Server. Fehlen die
      Laufzeitverzeichnisse (`/data`, `/assets`), bleibt die Fähigkeit
@@ -953,9 +982,48 @@ export function createHmiServer(
     if (applyAppCors(req, res)) return;
     noteInternalErrors(req, res, errorBook);
     authenticateRequest(req, devices, { failures: tokenFailureLimiter });
-    if (!remoteGateAllows(req)) {
+    const localGate = needsDevice() && !isRemoteRequest(req);
+    if (!remoteGateAllows(req) && !(localGate && req.hauserInvalidSession)) {
       remoteGateReject(res, req);
       return;
+    }
+    // Vor Cache, Kamera, Bildern, Proxy- und Einrichtungsrouten. Ein
+    // begrenzter Zugriff fällt nie in die allgemeine Routenauflösung.
+    const path = (req.url || '/').split('?')[0];
+    const restricted = req.hauserDevice?.limited;
+    const locked = needsDevice() && (!req.hauserDevice || req.hauserDevice.guest);
+    if (path === '/api/pairing/session' && req.method === 'GET') {
+      if (restricted && !limitedAccess) return jsonResponse(res, 403, { code: 'LIMITED_ACCESS' });
+      // Auch alte, bislang unveränderlich ausgelieferte Benutzerbilder dürfen
+      // nicht aus dem HTTP-Cache einer vorherigen privaten Nutzung kommen.
+      if (locked || restricted) res.setHeader('clear-site-data', '"cache"');
+      return jsonResponse(res, 200, restricted
+        ? { mode: 'limited', lights: limitedAccess.session(req.hauserDevice.id).lights() }
+        : { mode: locked ? 'pair' : 'private' });
+    }
+    if (limitedAccess && !locked) {
+      activeRequests.set(res, req.hauserDevice?.guest ? null : req.hauserDevice?.id ?? null);
+      res.once('close', () => activeRequests.delete(res));
+    }
+    if (restricted || locked) {
+      if (['GET', 'HEAD'].includes(req.method)) {
+        if (path === '/api/health') return jsonResponse(res, 200, { ok: true, status: 'ready' });
+        if (path === '/api/build-info') return serveBuildInfo(req, res, buildInfo);
+        if (['/', '/index.html', '/manifest.webmanifest', '/brand/hauser-icon.svg', '/icons/icon-192.png', '/icons/apple-touch-icon.png'].includes(path)
+            || /^\/assets\/[\w.-]+\.(js|css|woff2)$/.test(path) || /^\/fonts\/[\w.-]+\.woff2$/.test(path)) {
+          return serveStatic(req, res, staticRoot);
+        }
+      }
+      if (req.method === 'POST' && ((locked && localGate && path === '/api/pairing/claim')
+          || (restricted && path === '/api/pairing/web-session'))) {
+        return servePairing(req, res, { store: devices, allowedOrigins, claims: claimLimiter });
+      }
+      if (restricted && limitedAccess && (path === '/api/app/states' || path === '/api/app/command')) {
+        return void serveAppCommands(req, res, {
+          service: appCommands, allowedOrigins, limited: limitedAccess.session(req.hauserDevice.id),
+        });
+      }
+      return jsonResponse(res, locked ? 401 : 403, { ok: false, code: locked ? 'DEVICE_TOKEN_REQUIRED' : 'LIMITED_ACCESS' });
     }
     /* Paket 11: Jede Leseroute des Vertrags bekommt ETag und Cache-Control,
        ohne dass die einzelne Route etwas davon weiß. Streams und alles, was
@@ -1119,6 +1187,7 @@ export function createHmiServer(
       now: roomImageNow,
       assetStore: roomImageAssets,
       householdConfigPath,
+      configStore,
       configMutations,
       publishFlights: roomImagePublishFlights,
       publishStep: roomImagePublishStep,
@@ -1126,6 +1195,7 @@ export function createHmiServer(
       assertSetupRecoveryHealthy,
       detectRegions: detectRegionsForRoomImage,
       deriveOvercast: deriveOvercastForRoomImage,
+      computeLightMap,
       finishAsset: roomImageFinisher.finish,
     })) {
       // Room-image capability and private auth are independent of setup/readiness routes.
@@ -1207,6 +1277,17 @@ export function createHmiServer(
     } else if ((req.url || '').startsWith(PAIRING_ROUTE_PREFIX)) {
       servePairing(req, res, {
         store: devices, allowedOrigins, remoteUrl: resolveRemoteUrl, claims: claimLimiter,
+        limited: limitedAccess && {
+          validate: limitedAccess.validate,
+          closeUnpaired() {
+            haGateway.closeUnauthorized();
+            for (const [other, id] of activeRequests) if (!id && other !== res) other.destroy();
+          },
+          closeRevoked(deviceId) {
+            haGateway.closeUnauthorized();
+            for (const [other, id] of activeRequests) if (id === deviceId && other !== res) other.destroy();
+          },
+        },
         /* Gäste (Stufe 7): Ablauf = Checkout des laufenden Aufenthalts. */
         guestExpiry: async () => {
           const state = await hotelStays.resolve();
@@ -1418,7 +1499,7 @@ export function createHmiServer(
     }
     /* Der WebSocket der App trägt den Gerätetoken als Query-Parameter. */
     authenticateRequest(req, devices, { failures: tokenFailureLimiter });
-    if (!remoteGateAllows(req)) {
+    if (!remoteGateAllows(req) || !sessionAllowed(req)) {
       socket.destroy();
       return;
     }

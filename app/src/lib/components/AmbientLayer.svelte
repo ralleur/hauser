@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { m } from '../../paraglide/messages.js';
   import { appState } from '../state/app.svelte.ts';
-  import { ambientRequest, setAmbientActive } from '../state/ambient.svelte.ts';
+  import { ambientRequest, setAmbientActive, standbyDisplay } from '../state/ambient.svelte.ts';
+  import SharedStandby from './SharedStandby.svelte';
   import { IS_DEMO } from '../demo/recording-mode.ts';
   import { clock } from '../state/clock.svelte.ts';
   import { closeDeviceDetail } from '../state/overlay.svelte.ts';
@@ -38,7 +39,7 @@
   import Icon from './Icon.svelte';
   import CommuteLayer from './CommuteLayer.svelte';
   import { commute, commuteView, setCommuteView, prepareCommutePreview, refreshCommute } from '../state/commute.svelte.ts';
-  import { freshCommute, inCommuteWindow } from '../state/commute.ts';
+  import { freshCommute, hasCommuteMap, inCommuteWindow } from '../state/commute.ts';
   import { commuteMapTransition } from '../state/commute-motion.ts';
   import { commuteClockMotion } from '../actions/commute-clock-motion.ts';
   import { whenEditable } from '../state/edit-mode.svelte.ts';
@@ -73,7 +74,9 @@
   );
   const forceDeepNight = new URLSearchParams(location.search).get('deepnight') === '1';
 
-  let active = $state(false);
+  let { privatePreview = false }: { privatePreview?: boolean } = $props();
+  const shared = $derived(!privatePreview && standbyDisplay.shared);
+  let active = $state(untrack(() => privatePreview || shared));
   let deviceStandby = false;
   let deepNightPreview = $state(false);
   /* Vorschau aus den Einstellungen: zeigt den Stadtplan auch bei ausgeschaltetem
@@ -86,12 +89,16 @@
     if (commuteLoading) return;
     commuteError = '';
     if (commuteVisible) { setCommuteView(false); return; }
-    if (freshCommute(commute.route, new Date()) && commute.route.mapStatus === 'ready') {
+    if (freshCommute(commute.route, new Date()) && hasCommuteMap(commute.route)) {
       setCommuteView(true); void refreshCommute(); return;
     }
     commuteLoading = true;
     try {
-      await prepareCommutePreview(!inCommuteWindow(commute.config, new Date()));
+      const { route } = await prepareCommutePreview(!inCommuteWindow(commute.config, new Date()));
+      if (!route || !hasCommuteMap(route)) {
+        commuteError = m.commute_map_unavailable();
+        return;
+      }
       if (active) setCommuteView(true);
     } catch { commuteError = m.commute_preview_error(); }
     finally { commuteLoading = false; }
@@ -110,16 +117,22 @@
   let draft = $state<StandbyLayout | null>(null);
   let selected = $state<StandbyElement | null>(null);
   let dragging = $state(false);
-  let ambientEl: HTMLElement;
+  let ambientEl = $state<HTMLElement>();
   let menuEl = $state<HTMLElement | null>(null);
   let menuBox = $state({ left: 0, top: 0, flipped: false });
 
   function showAmbient(previewDeepNight = false, fromSettings = false, origin: { x: number; y: number } | null = null, fromDevice = false) {
-    if (weatherView.open) return;
+    if (privatePreview || (weatherView.open && !shared)) return;
     if (active) return;
     // Laufende Wiedergabe hemmt den Idle-Timeout — Film schauen ist kein
     // Leerlauf (Phase 4 übernimmt das die Player-Aktivität)
     if (!fromDevice && !previewDeepNight && !fromSettings && appState.playback?.playing) { armIdleTimer(); return; }
+    if (shared) {
+      active = true;
+      setAmbientActive(true);
+      void refreshWeather();
+      return;
+    }
     deepNightPreview = previewDeepNight;
     settingsPreview = fromSettings;
     commuteError = '';
@@ -180,7 +193,7 @@
   }
 
   function wakeAmbient() {
-    if (weatherView.open) return;
+    if (privatePreview || (weatherView.open && !shared)) return;
     if (!active) return;
     active = false;
     deviceStandby = false;
@@ -189,12 +202,19 @@
     settingsPreview = false;
     commuteError = '';
     clearInterval(shiftTimer);
-    contentEl.style.transform = '';
+    if (contentEl) contentEl.style.transform = '';
     /* Wer mitten im Anordnen geweckt wird (Bewegungsmelder), verliert nur den
        Entwurf — das gespeicherte Ruhebild bleibt, wie es war. */
     editing = false;
     draft = null;
     selected = null;
+  }
+
+  function wakeShared() {
+    weatherView.open = false;
+    if (nav.screen !== 'home') showScreen('home');
+    wakeAmbient();
+    armIdleTimer();
   }
 
   /* ── Touch-Zonen beim Entsperren: der Standby ist eine Wandtafel — wer auf
@@ -263,11 +283,11 @@
 
   function armIdleTimer() {
     clearTimeout(idleTimer);
-    if (weatherView.open || idleTimeoutMs === null) return;
+    if (privatePreview || (weatherView.open && !shared) || idleTimeoutMs === null) return;
     idleTimer = setTimeout(showAmbient, idleTimeoutMs);
   }
 
-  $effect(() => { if (weatherView.open) clearTimeout(idleTimer); else armIdleTimer(); });
+  $effect(() => { if (weatherView.open && !shared) clearTimeout(idleTimer); else armIdleTimer(); });
 
   /* Demo (Owner-Wunsch 2026-09-14): der erste Aufruf im Browser-Tab beginnt
      im Standby — Uhr und Stadtplan sind die Begrüßung, nicht der Raum. Ein
@@ -275,8 +295,8 @@
      Haus entscheidet der Timer. Die Aufnahme setzt die Marke selbst, damit
      ihre Läufe weiter auf dem Home beginnen. */
   const DEMO_GREETED_KEY = 'hmi:demo-greeted';
-  let greetWithStandby = (() => {
-    if (!IS_DEMO) return false;
+  const greetWithStandby = (() => {
+    if (privatePreview || !IS_DEMO) return false;
     try {
       if (sessionStorage.getItem(DEMO_GREETED_KEY) !== null) return false;
       sessionStorage.setItem(DEMO_GREETED_KEY, '1');
@@ -284,13 +304,10 @@
     } catch { return false; }
   })();
 
-  $effect(() => {
-    if (greetWithStandby) {
-      greetWithStandby = false;
-      showAmbient();
-    } else {
-      armIdleTimer();
-    }
+  onMount(() => {
+    if (privatePreview) return;
+    if (shared) setAmbientActive(true);
+    else if (greetWithStandby) showAmbient();
     return () => { clearTimeout(idleTimer); clearInterval(shiftTimer); setAmbientActive(false); };
   });
 
@@ -303,7 +320,7 @@
     settingsValues.presenceAwayDark || settingsValues.presenceGreeting,
   );
   $effect(() => {
-    if (!presenceWatched) return;
+    if (shared || !presenceWatched) return;
     return watchPresence();
   });
 
@@ -314,10 +331,11 @@
     const known = motionSeen;
     motionSeen = motion;
     // Erst die Flanke weckt — der erste Messwert nach dem Abo tut es nicht.
-    if (motion && !known && active && !editing && !deviceStandby && settingsValues.presenceWake) wakeAmbient();
+    if (!shared && motion && !known && active && !editing && !deviceStandby && settingsValues.presenceWake) wakeAmbient();
   });
 
   onMount(() => {
+    if (privatePreview) return;
     const standby = (event: Event) => {
       if (document.documentElement.dataset.tabletShell !== 'hauser') return;
       weatherView.open = false;
@@ -348,14 +366,14 @@
      gleicher Pfad wie der Timeout (inkl. Playback-Hemmung und Pixel-Shift). */
   let seenStandbySeq = 0;
   $effect(() => {
-    if (ambientRequest.seq <= seenStandbySeq) return;
+    if (privatePreview || ambientRequest.seq <= seenStandbySeq) return;
     seenStandbySeq = ambientRequest.seq;
     showAmbient(
       ambientRequest.mode === 'deep-night-preview',
       ambientRequest.mode === 'preview' || ambientRequest.mode === 'edit',
       ambientRequest.origin,
     );
-    if (ambientRequest.mode === 'edit') void startEdit();
+    if (!shared && ambientRequest.mode === 'edit') void startEdit();
   });
 
   /* Minutenwechsel ist der einzige Motion-Moment (Fade --duration-normal) —
@@ -425,7 +443,7 @@
      Idle-Phase, beim Standby-Eintritt sofort. Gewartet wird nie — fehlt oder
      lädt das Asset, bleibt der Ambient-Screen exakt der bisherige (docs/18 §7.1). */
   $effect(() => {
-    if (!settingsValues.ambientCityMap) return;
+    if (shared || !settingsValues.ambientCityMap) return;
     ensureAmbientMapStatus({ immediate: active });
   });
 
@@ -433,7 +451,8 @@
      Dokument-Hintergrund. Während Deep Night muss deshalb auch diese Unterlage
      schwarz sein, nicht nur der fixed Ambient-Layer. */
   $effect(() => {
-    document.documentElement.dataset.ambientDeepNight = String(active && deepNight);
+    if (privatePreview) return;
+    document.documentElement.dataset.ambientDeepNight = String(active && !shared && deepNight);
     return () => { delete document.documentElement.dataset.ambientDeepNight; };
   });
 
@@ -543,7 +562,7 @@
     return moment ? [moment] : heroCopy;
   });
   $effect(() => {
-    if (!settingsValues.ambientHeroText) return;
+    if (shared || !settingsValues.ambientHeroText) return;
     void clock.time;
     void familyCalendar.events;
     void outdoor.temp;
@@ -632,8 +651,8 @@
      Element beim Ziehen und beim Wachsen ganz im Bild bleibt. */
   function extents(el: StandbyElement): { left: number; right: number; top: number; bottom: number } {
     const box = elementBox(el);
-    const surface = ambientEl.getBoundingClientRect();
-    if (!box || !surface.width || !surface.height) return { left: 0, right: 0, top: 0, bottom: 0 };
+    const surface = ambientEl?.getBoundingClientRect();
+    if (!box || !surface?.width || !surface.height) return { left: 0, right: 0, top: 0, bottom: 0 };
     /* Ein Rand von 8 px: die enge Laufweite der Uhr schiebt die letzte Ziffer
        über ihren Kasten hinaus, sonst schnitte der Bildrand sie an. */
     const pad = 8;
@@ -647,7 +666,7 @@
     return { x: clampStandbyAxis(x, e.left, e.right), y: clampStandbyAxis(y, e.top, e.bottom) };
   }
   function grab(e: PointerEvent, el: StandbyElement): void {
-    if (!editing || !draft?.[el] || e.button !== 0) return;
+    if (!editing || !ambientEl || !draft?.[el] || e.button !== 0) return;
     e.stopPropagation();
     e.preventDefault();
     selected = el;
@@ -704,7 +723,7 @@
     const el = selected;
     const entry = el ? draft?.[el] : null;
     void entry?.x; void entry?.y; void entry?.size; void viewportTick;
-    if (!el || !entry || !menuEl) return;
+    if (!el || !entry || !menuEl || !ambientEl) return;
     const box = elementBox(el);
     const surface = ambientEl.getBoundingClientRect();
     if (!box) return;
@@ -789,6 +808,9 @@
 <svelte:document onpointerdowncapture={armIdleTimer} />
 <svelte:window onresize={() => (viewportTick += 1)} />
 
+{#if shared}
+  {#if active}<SharedStandby display={standbyDisplay} close={wakeShared} />{/if}
+{:else}
 <!-- ── Ambient / Idle (docs/07 Screen 9): im Ruhezustand ist das Panel kein
      UI, sondern eine Uhr an der Wand. Statisch bis auf den Minutenwechsel.
      Der weckende Tap wählt nach Zone: Wochenband → Kalender, Zettel →
@@ -822,7 +844,7 @@
        Dieselben Geometrien in Light/Dark, die Farben kommen aus den Tokens. -->
   {#if mapVisible}
     {#if !commuteVisible}
-    <div class="ambient-home-map" transition:commuteMapTransition>
+    <div class="ambient-home-map" transition:commuteMapTransition={{ immediate: commuteView.mode === true }}>
     {#if ambientMap.layers && settingsValues.ambientMapColors}
       <div class="ambient-map-area ambient-map-green" aria-hidden="true"
            style="--ambient-map-area-src: url('{ambientMap.assetUrl}?layer=green')"></div>
@@ -974,6 +996,8 @@
        zu fuehren, wo Credits ueblicherweise stehen. Sie steht deshalb sichtbar
        in den Einstellungen unter Ambient & Standby und im NOTICE. -->
 </div>
+
+{/if}
 
 <style>
   .ambient-weather-access { font: inherit; color: inherit; border: 0; padding: 0; background: transparent; cursor: pointer; min-height: var(--touch-min); }

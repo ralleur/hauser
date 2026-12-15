@@ -61,6 +61,12 @@ const {
 export const {
   deriveRoomImagePhoneVariants,
 } = await import(`${roomImageContractBase}/room-image-phone-derivation-policy-v1.${roomImageContractExtension}`);
+export const { validScene } = await import(
+  `${roomImageContractBase}/scene/model.${roomImageContractExtension}`
+);
+export const { place: placeSceneLight, aim: aimSceneLight, localScene, lightProfile } = await import(
+  `${roomImageContractBase}/scene/mounting.${roomImageContractExtension}`
+);
 export const { sharp, sharpAvailable, sharpUnavailableReason } = await import(
   `${roomImageContractBase}/sharp-runtime.${roomImageContractExtension}`
 );

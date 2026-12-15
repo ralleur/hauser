@@ -73,7 +73,7 @@ describe('Endgeräte-Adresse', () => {
 
   it('erscheint im Wizard-Abschluss und dauerhaft unter System → Dienste', () => {
     expect(wizard).toContain("import DeviceAddress from './DeviceAddress.svelte';");
-    expect(wizard).toContain("{#if status === 'done'}");
+    expect(wizard).toMatch(/\{#if status !== 'done'\}[\s\S]*\{:else\}\s*<div class="done">[\s\S]*<DeviceAddress \/>/);
     expect(services).toContain("import DeviceAddress from '../DeviceAddress.svelte';");
     expect(services).toContain('data-setting-id="device-address"');
   });

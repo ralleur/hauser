@@ -10,6 +10,7 @@
      Bewusst deutschsprachig und ohne Übersetzung: das ist Werkstatt-Werkzeug
      hinter einer versteckten Geste, kein Teil der Oberfläche (siehe die
      Ausnahmeliste in `i18n-hardcoded-strings.test.ts`). */
+
   import { appState } from '../state/app.svelte.ts';
   import { simulator } from '../state/hud.svelte.ts';
   import {
@@ -141,6 +142,7 @@
     <button class="sim-close pressable" type="button" onclick={close} aria-label="Simulator schließen">✕</button>
   </header>
 
+
   <div class="sim-row">
     <label class="sim-label" for="sim-dusk">
       Dämmerung
@@ -201,6 +203,13 @@
     <p class="sim-hint num">{regionSummary || 'Für diesen Raum ist nichts erkannt'}</p>
   </div>
 
+  {#if import.meta.env.DEV && import.meta.env.ROOM_SCENE && !onEnergy && appState.currentRoom}
+    {#await import('../room-images/scene/SceneSimulation.svelte') then loaded}
+      {#key appState.currentRoom}
+        <loaded.default roomId={appState.currentRoom} />
+      {/key}
+    {/await}
+  {/if}
   {#if onEnergy}
     <div class="sim-row">
       <span class="sim-label">Energie <span class="sim-value">{energy ? 'von Hand' : 'echte Sensoren'}</span></span>

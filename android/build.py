@@ -9,18 +9,26 @@ REPO=ROOT.parent
 parser=argparse.ArgumentParser()
 parser.add_argument('--unsigned',action='store_true',help='Build only; not distributable')
 parser.add_argument('--prototype-server',help='Private Xiaomi prototype; same local tablet package/key, never distributable')
+parser.add_argument('--prototype-jellyfin',help='Explicit private LAN Jellyfin origin for that tablet')
 args=parser.parse_args()
 prototype=bool(args.prototype_server)
-if prototype:
+if args.prototype_jellyfin and not prototype:
+    parser.error('--prototype-jellyfin requires --prototype-server')
+
+def private_lan_origin(raw, label):
     from urllib.parse import urlsplit
-    u=urlsplit(args.prototype_server)
+    u=urlsplit(raw)
     try:
         address=ipaddress.ip_address(u.hostname or '')
         private_host=address.is_private and not address.is_loopback and not address.is_link_local and not address.is_unspecified
     except ValueError:
         private_host=bool(u.hostname and u.hostname.endswith('.local'))
     if u.scheme!='http' or not private_host or u.username or u.password or u.path not in ('','/') or u.query or u.fragment:
-        raise SystemExit('Prototype server must be an explicit private LAN origin.')
+        raise SystemExit(label+' must be an explicit private LAN origin.')
+    return raw.rstrip('/')
+
+prototype_server=private_lan_origin(args.prototype_server,'Prototype server') if prototype else ''
+prototype_jellyfin=private_lan_origin(args.prototype_jellyfin,'Prototype Jellyfin') if args.prototype_jellyfin else ''
 SDK=Path(os.environ.get('ANDROID_HOME','/opt/homebrew/share/android-commandlinetools'))
 JAVA=Path(os.environ.get('JAVA_HOME','/opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home'))
 TOOLS=SDK/'build-tools/35.0.0'
@@ -69,7 +77,7 @@ metrics=''.join('<dimen name="'+name.replace('-','_')+'">'+re.search(r'--'+name+
 (BUILD/'res/values/tablet.xml').write_text('<resources><string name="keyboard_name">Hauser QWERTZ</string>'+metrics+'</resources>')
 night_rgba=re.search(r'--tablet-night-shade:\s*rgba\(([^)]+)\)',(REPO/'design-tokens/tokens.css').read_text()).group(1).split(',')
 night_color=(round(float(night_rgba[3])*255)<<24)|(int(night_rgba[0])<<16)|(int(night_rgba[1])<<8)|int(night_rgba[2])
-(BUILD/'BuildConfig.java').write_text('package de.ralleur.hauser; final class BuildConfig { static final int NIGHT_SHADE=0x'+format(night_color,'08x')+'; static final boolean PROTOTYPE='+str(prototype).lower()+'; static final String PROTOTYPE_SERVER='+json.dumps(args.prototype_server.rstrip('/') if prototype else '')+'; }')
+(BUILD/'BuildConfig.java').write_text('package de.ralleur.hauser; final class BuildConfig { static final int NIGHT_SHADE=0x'+format(night_color,'08x')+'; static final boolean PROTOTYPE='+str(prototype).lower()+'; static final String PROTOTYPE_SERVER='+json.dumps(prototype_server)+'; static final String PROTOTYPE_JELLYFIN='+json.dumps(prototype_jellyfin)+'; }')
 background=re.search(r'--color-surface-0:\s*(#[a-fA-F0-9]+)',(REPO/'design-tokens/tokens.css').read_text()).group(1)
 (BUILD/'res/values/styles.xml').write_text('<resources><style name="HauserTheme" parent="android:style/Theme.Material.NoActionBar"><item name="android:windowBackground">'+background+'</item><item name="android:navigationBarColor">'+background+'</item><item name="android:statusBarColor">'+background+'</item><item name="android:windowLightStatusBar">false</item><item name="android:windowLightNavigationBar">false</item></style></resources>')
 manifest=(ROOT/'AndroidManifest.xml').read_text().replace('android:authorities="de.ralleur.hauser.capture"',f'android:authorities="{version["package"]}.capture"').replace('package="de.ralleur.hauser"',f'package="{version["package"]}" android:versionCode="{version["code"]}" android:versionName="{version["name"]}"')

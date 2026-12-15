@@ -34,12 +34,13 @@
   import { mediaAreaLabel, navTargetForScreen, phoneNavOrder, type PhoneNavTarget } from '../state/phone-nav-order.svelte.ts';
   import {
     centralClimateEdit, closeCentralClimateEdit, closePhoneActionEdit, closeRoomEdit,
-    phoneActionEdit, roomEdit,
+    phoneActionEdit, roomEdit, setupRoomSheet,
   } from '../state/overlay.svelte.ts';
   import {
     createPhoneModalLifecycle,
     createPhoneLayerController,
     initialMediaTarget,
+    observePhoneBackgroundReturn,
     rememberMediaTarget,
     restorePhoneFocus,
     type LayerChangeReason,
@@ -402,6 +403,13 @@
     layer?.open();
   }
 
+  $effect(() => {
+    if (layer && setupRoomSheet.open) {
+      setupRoomSheet.open = false;
+      openLayer('room');
+    }
+  });
+
   function openRoom(summary: PhoneRoomSummary, trigger: HTMLButtonElement) {
     const room = validPhoneRoom(appState.rooms, summary.id);
     if (!room) return;
@@ -464,7 +472,27 @@
     showScreen(screen);
   }
 
+  function returnHome(): void {
+    closeLayer('navigation');
+    appState.currentRoom = null;
+    closeRoomEdit(true);
+    closeCentralClimateEdit(true);
+    closePhoneActionEdit(true);
+    if (sceneEditorRequested) closeRequestedSceneEditor();
+    endTransition();
+    navigatePhoneScreen('home');
+  }
+
   onMount(() => {
+    if (import.meta.env.DEV && import.meta.env.ROOM_SCENE && import.meta.env.VITE_DEMO==='1'
+        && import.meta.env.VITE_BACKEND==='fake' && new URLSearchParams(location.search).has('werkstatt')) {
+      void tick().then(()=>{
+        if(validPhoneRoom(appState.rooms,'wohnzimmer')) {
+          appState.currentRoom='wohnzimmer';
+          openLayer('room');
+        }
+      });
+    }
     const handleSceneEditOpen = (event: Event) => {
       sceneEditorRequested = true;
       sceneEditorLabel = (event as CustomEvent<{ label: string }>).detail.label;
@@ -490,6 +518,7 @@
       removeEventListener: (_type: 'popstate', listener: (event: PopStateEvent) => void) => window.removeEventListener('popstate', listener),
     };
     layer = createPhoneLayerController(browser, handleLayerChange);
+    const stopBackgroundReturn = observePhoneBackgroundReturn(document, window, returnHome);
     const unregister = shellLifecycle.register(() => layer?.destroy());
     /* Paket 5 (docs/20): Bibliothek und Notizen kommen nach dem Home-Screen am
        häufigsten dran. Im Leerlauf — also nach dem ersten Bild — liegen ihre
@@ -501,6 +530,7 @@
     return () => {
       window.removeEventListener('hauser:scene-edit-open', handleSceneEditOpen);
       window.removeEventListener(NAVIGATE_EVENT, handleNavigate);
+      stopBackgroundReturn();
       stopSnapshots?.();
       cancelPrewarm();
       unregister();

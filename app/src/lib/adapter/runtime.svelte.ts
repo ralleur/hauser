@@ -9,7 +9,6 @@ import { nativeBridge } from '../native/bridge.ts';
 import { m } from '../../paraglide/messages.js';
 import { SvelteMap } from 'svelte/reactivity';
 import { EntityStore } from './entity-store.svelte.ts';
-import { FakeBackend } from './fake-backend.ts';
 import { LazyPlatformBackend } from './platform-backend-lazy.ts';
 import '../native/bridge.ts';
 import { demoSeeds } from '../demo/recording-mode.ts';
@@ -18,7 +17,7 @@ import { reconcile, subsetMatch, mergePatch, COMMAND_TIMEOUT_MS, CONFIDENCE_TIME
 import { enqueue } from './command-queue.ts';
 import { LIGHT_TRANSITION_SECONDS } from '../config/light-transition.ts';
 import type {
-  Backend, Command, Intent, IntentStatus, ReconcileEvent, ConnectionStatus, SunValue, SystemUpdate, LightValue,
+  Backend, Command, Intent, IntentStatus, ReconcileEvent, ConnectionStatus, SunValue, SystemUpdate, LightValue, CoverValue,
   HaScene, NotificationHistoryEntry, PersistentNotification, PersonSource,
   StatisticsRequest,
   StatisticsResult,
@@ -47,6 +46,15 @@ export function mergeGroupValues(values: readonly unknown[]): unknown {
   for (const key of ['brightness', 'percentage', 'position', 'tilt']) {
     const nums = (active.length ? active : known).map((v) => v[key]).filter((n): n is number => typeof n === 'number');
     if (nums.length) merged[key] = Math.max(...nums);
+  }
+  if (known.some(v => v.unknown)) merged.unknown = true;
+  if (known.some(v => v.available === false)) merged.available = false;
+  if ('supportsPosition' in merged && 'measuredPosition' in merged) {
+    for (const cap of ['supportsOpen','supportsClose','supportsPosition','supportsStop','supportsTilt','supportsTiltButtons','available']) {
+      merged[cap] = known.length === values.length && known.every(v => v[cap] === true);
+    }
+    const first = known[0].measuredPosition;
+    merged.measuredPosition = known.length === values.length && known.every(v=>v.measuredPosition===first) ? first : null;
   }
   return merged;
 }
@@ -284,7 +292,18 @@ export class AdapterRuntime {
     return this.#backend.getNotificationHistory(sinceMs);
   }
 
-  /* ── Gemergte Sicht (Schicht 4): das Einzige, was die UI liest ──
+  /** Für Statusangaben zählt nur die Meldung. Ein Zielwert bleibt im Bedienelement. */
+  reported(entityId: string): unknown {
+    const members = this.#membersOf(entityId);
+    if (members) {
+      const values = members.map(id => this.reported(id));
+      return values.includes(undefined) ? undefined : mergeGroupValues(values);
+    }
+    const state = this.store.get(entityId);
+    return state?.stale ? undefined : state?.value;
+  }
+
+  /* ── Gemergte Sicht (Schicht 4) ──
      Der pending Intent überlagert NUR seine Felder (Patch-Merge); Server-
      Metadaten (media track/artist/…) fließen unverändert durch. */
   merged(entityId: string): unknown {
@@ -354,6 +373,7 @@ export class AdapterRuntime {
        Zustand direkt nach dem App-Start, und dort greift der Nutzer zuerst zu
        (B-27 E1). Der Befehl wartet, bis der Kanal steht. */
     if (this.#connection === 'disconnected') return;
+    this.#reconciled.delete(cmd.entityId);
     const commandId = ++this.#commandSeq;
     const queued: QueuedCommand = { ...cmd, commandId };
     this.#intents.set(cmd.entityId, {
@@ -419,6 +439,14 @@ export class AdapterRuntime {
   #onUpdate(entityId: string, value: unknown, stale = false): void {
     if (value === undefined) this.store.delete(entityId);
     else this.store.set(entityId, value, stale);
+    // Ein Zwischenstand in Fahrtrichtung ist kein Widerspruch zur Zielöffnung.
+    const expected = this.#intents.get(entityId)?.value as { position?: number } | undefined;
+    if (entityId.startsWith('cover.') && expected?.position != null && value) {
+      const cover = value as CoverValue;
+      if (cover.moving && cover.measuredPosition != null && cover.position !== expected.position &&
+          (cover.moving === 'opening' ? cover.measuredPosition < expected.position : cover.measuredPosition > expected.position)) return;
+    }
+    this.#reconciled.delete(entityId);
     const { outcome } = reconcile([...this.#intents.values()], { entityId, value }, this.#equals);
     if (outcome === 'external') return; // fremde Änderung: nur übernehmen
     // confirmed | contradicted → Intent auflösen; bei Widerspruch springt die
@@ -502,16 +530,17 @@ export const seed = new Map<string, unknown>([
   ...(demoSeeds.energy?.() ?? []),
 ]);
 
-// The website starts with every lamp off in the backend's initial truth,
-// before any shell or presentation component mounts.
-if (import.meta.env?.VITE_DEMO === '1' && typeof location !== 'undefined'
-  && new URLSearchParams(location.search).get('presentation') === '1') {
+// Seed the simulated lamps themselves so their first echo keeps the displayed
+// brightness. Renaming a room or changing locale must not switch lights back on.
+if (demoSeeds.lights) {
+  const presentation = typeof location !== 'undefined' && new URLSearchParams(location.search).get('presentation') === '1';
   for (const [entityId, value] of seed) {
     if (!entityId.startsWith('light.')) continue;
     const light = value as LightValue;
-    seed.set(entityId, { ...light, on: false, brightness: light.brightness || 75 });
+    const level = presentation ? undefined : demoSeeds.lights[entityId];
+    seed.set(entityId, { ...light, on: level !== undefined, brightness: level ?? (light.brightness || 75) });
   }
-  if (SUN_ENTITY) seed.set(SUN_ENTITY, { day: false } satisfies SunValue);
+  if (presentation && SUN_ENTITY) seed.set(SUN_ENTITY, { day: false } satisfies SunValue);
 }
 
 /* Basis-URL: Geräte-Override (Einstellungen → Verbindungen, localStorage) vor
@@ -585,7 +614,7 @@ export function usePlatform(): boolean {
 export let backend: Backend = usePlatform()
   ? new LazyPlatformBackend(window.HauserNative!.home!)
   : useFake()
-  ? new FakeBackend(seed, undefined, undefined, demoSeeds.todo?.())
+  ? new (await import('./fake-backend.ts')).FakeBackend(seed, undefined, undefined, demoSeeds.todo?.())
   : new HaBackend({
       // Erst in start() nach dem Shared-Config-Sync auflösen; der Modulimport
       // darf noch mit dem lokalen letzten Stand die Shell erzeugen.

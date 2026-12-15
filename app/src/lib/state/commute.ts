@@ -78,6 +78,10 @@ export function freshCommute(route: CommuteRoute | null, now: Date): route is Co
   return Number.isFinite(age) && age >= -60_000 && age < 30 * 60_000;
 }
 
+export function hasCommuteMap(route: CommuteRoute): boolean {
+  return (route.roads?.length ?? 0) > 0 || (route.areas?.length ?? 0) > 0;
+}
+
 export function commutePanelWidth(width: number, gap: number): number {
   return Math.min(360, width >= 480 ? (width - gap) / 2 : width);
 }

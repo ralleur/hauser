@@ -39,10 +39,18 @@ export function longpress(node: HTMLElement, params: LongPressParams) {
 
   const onUp = () => clear();
 
+  // Der Browser kann den Touch-Klick bereits an das geöffnete Detail senden.
+  // Am ursprünglichen Touch-Ziel seine Erzeugung beim Loslassen verhindern.
+  const onTouchEnd = (e: TouchEvent) => {
+    if (!fired) return;
+    fired = false;
+    e.preventDefault();
+  };
+
   // Nach einem ausgelösten Long-Press den unmittelbar folgenden Klick schlucken
   // (Capture-Phase, vor dem onclick der Kachel), damit der Tap nicht togglet.
   const onClick = (e: MouseEvent) => {
-    if (!fired) return;
+    if (!fired || e.detail === 0) return;
     fired = false;
     // Svelte hängt `onclick` am selben Node ein. stopPropagation() reicht dafür
     // nicht; nur stopImmediatePropagation() blockt nachfolgende Same-Target-Handler.
@@ -57,6 +65,7 @@ export function longpress(node: HTMLElement, params: LongPressParams) {
   node.addEventListener('pointerup', onUp);
   node.addEventListener('pointercancel', onUp);
   node.addEventListener('pointerleave', onUp);
+  node.addEventListener('touchend', onTouchEnd, { passive: false });
   node.addEventListener('click', onClick, { capture: true });
   node.addEventListener('contextmenu', onContextMenu);
 
@@ -73,6 +82,7 @@ export function longpress(node: HTMLElement, params: LongPressParams) {
       node.removeEventListener('pointerup', onUp);
       node.removeEventListener('pointercancel', onUp);
       node.removeEventListener('pointerleave', onUp);
+      node.removeEventListener('touchend', onTouchEnd);
       node.removeEventListener('click', onClick, { capture: true });
       node.removeEventListener('contextmenu', onContextMenu);
     },

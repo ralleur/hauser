@@ -258,13 +258,13 @@ describe('R28: weitere steuerbare Domänen', () => {
   it('cover: Position, Neigung und Fähigkeiten aus der Bitmaske', () => {
     expect(haToCover({ state: 'opening', attributes: { supported_features: 143, current_position: 40.4, current_tilt_position: 10 } }))
       .toEqual({
-        on: true, position: 40, tilt: 10, moving: 'opening',
+        on: true, available: true, measuredPosition: 40.4, position: 40, tilt: 10, moving: 'opening',
         supportsOpen: true, supportsClose: true, supportsStop: true, supportsPosition: true, supportsTilt: true, supportsTiltButtons: false,
       });
-    // Ohne Maske: Auf/Zu gelten als gegeben, Position nur mit Attribut.
+    // Ohne deklarierte Fähigkeit keine Fahraktion.
     expect(haToCover({ state: 'closing', attributes: { supported_features: 63 } }))
       .toMatchObject({ moving: 'closing', supportsStop: true, supportsTilt: false, supportsTiltButtons: true });
-    expect(haToCover({ state: 'closed', attributes: {} })).toMatchObject({ on: false, position: 0, supportsOpen: true, supportsPosition: false, supportsTilt: false });
+    expect(haToCover({ state: 'closed', attributes: {} })).toMatchObject({ on: false, position: 0, measuredPosition: null, supportsOpen: false, supportsPosition: false, supportsTilt: false });
   });
   it('vacuum: Zustand, Akku, Saugstufen', () => {
     expect(haToVacuum({ state: 'cleaning', attributes: { supported_features: 8252, battery_level: 87, fan_speed: 'turbo', fan_speed_list: ['quiet', 'turbo'] } }))

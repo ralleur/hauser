@@ -16,6 +16,7 @@
    startet der Dienst neu, weil Raumbildkatalog, Familiendaten und Regeln beim
    Start geladen werden — Exit 75 heißt für Container-Einstieg und launchd
    „bitte wieder hochfahren“. */
+import { collectScenes, verifyRestoredScenes } from './room-scenes.mjs';
 import { randomBytes } from 'node:crypto';
 import {
   chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync,
@@ -71,6 +72,9 @@ function collectRoomImageSets(assetRoot) {
     if (!ROOM_IMAGE_ASSET_ID_PATTERN.test(setId)) continue;
     const setPath = join(root, setId);
     if (!statSync(setPath).isDirectory()) continue;
+    for (const [name, bytes] of Object.entries(collectScenes(setPath,setId))) {
+      sets[setId+'/scenes/'+name] = bytes.toString('base64');
+    }
     for (const file of readdirSync(setPath)) {
       if (!ROOM_IMAGE_FILE_PATTERN.test(file)) continue;
       const filePath = join(setPath, file);
@@ -160,14 +164,17 @@ export function decodeBackup(bytes) {
   if (!imageFiles || typeof imageFiles !== 'object' || Array.isArray(imageFiles)) throw invalid('Die Raumbilder sind beschädigt.');
   const images = [];
   for (const [path, data] of Object.entries(imageFiles)) {
-    const [setId, file, rest] = path.split('/');
-    if (rest !== undefined || !ROOM_IMAGE_ASSET_ID_PATTERN.test(setId ?? '') || !ROOM_IMAGE_FILE_PATTERN.test(file ?? '')
+    const [setId, ...parts] = path.split('/');
+    const file = parts.join('/');
+    const sceneFile = /^scenes\/(?:[a-z0-9_-]+\.json|[a-f0-9]{64}\.png)$/.test(file);
+    if (!ROOM_IMAGE_ASSET_ID_PATTERN.test(setId ?? '') || (!sceneFile && !ROOM_IMAGE_FILE_PATTERN.test(file))
         || typeof data !== 'string') {
       throw invalid('Die Raumbilder sind beschädigt.');
     }
     images.push({ setId, file, bytes: Buffer.from(data, 'base64') });
   }
 
+  try { verifyRestoredScenes(images, JSON.parse(catalog)); } catch { throw invalid('Eine Bildszene ist beschädigt.'); }
   return { createdAt: typeof document.createdAt === 'string' ? document.createdAt : null, household, config, files, catalog, images };
 }
 
@@ -212,7 +219,7 @@ export function restoreBackup(paths, restored, { version = '', now = () => new D
     const staging = join(paths.roomImageAssetRoot, `.restore-${randomBytes(8).toString('hex')}`);
     mkdirSync(staging, { recursive: true, mode: 0o700 });
     for (const { setId, file, bytes } of restored.images) {
-      mkdirSync(join(staging, setId), { recursive: true, mode: 0o700 });
+      mkdirSync(dirname(join(staging, setId, file)), { recursive: true, mode: 0o700 });
       writeFileSync(join(staging, setId, file), bytes, { mode: 0o600 });
     }
     const previous = existsSync(setsRoot) ? `${setsRoot}.alt-${randomBytes(8).toString('hex')}` : null;

@@ -74,6 +74,23 @@ libvips — LGPL-2.1-or-later
   libraries are Alpine packages under their respective licenses; sources
   and build recipes: https://gitlab.alpinelinux.org/alpine/aports.
 
+Local scene tools
+-----------------
+
+Sculta 0.4.6 — GPL-3.0-or-later
+  https://github.com/wrong-nebula/sculta/tree/74e1f9df481427fda887ac9b4e99c19b8cc16665
+  Unmodified source and Cargo.lock for the geometry CLI
+  https://codeload.github.com/wrong-nebula/sculta/tar.gz/74e1f9df481427fda887ac9b4e99c19b8cc16665
+
+Jolteon 0.1.0 — MIT
+  Copyright (c) 2026 Jolteon contributors
+  https://github.com/wrong-nebula/jolteon/tree/211fdc43be42782a6597f5432a77b14f6e5b5b29
+
+  The server invokes these separate command-line programs for local CPU
+  rendering. The Dockerfile pins both source archives by SHA-256. See
+  container/build-scene-tools.sh for the build commands. The image contains
+  both license texts and the Rust dependency notices under /opt/hauser/licenses/.
+
 Build tooling (Svelte, Vite, TypeScript, Vitest) is MIT licensed; see the
 respective packages in app/package.json.
 
@@ -153,3 +170,27 @@ ZXing Core 3.5.3 — Apache License 2.0
   License: android/assets/LICENSE-ZXing.txt
   Android bundles the same room illustrations, reserved Hauser icon and OFL fonts
   already classified above; build.py copies their source assets without changes.
+
+js-sha256 — https://github.com/emn178/js-sha256
+Copyright (c) 2014-2025 Chen, Yi-Cyuan
+
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

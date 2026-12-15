@@ -16,6 +16,7 @@ import {
   createPhoneLayerController,
   mainAreaForScreen,
   initialMediaTarget,
+  observePhoneBackgroundReturn,
   rememberMediaTarget,
   restorePhoneFocus,
   wrappedFocusIndex,
@@ -68,6 +69,34 @@ class FakeBrowser {
   }
 }
 
+describe('phone navigation on return', () => {
+  it('returns home once after five minutes, counting from the first hidden event', ({ onTestFinished }) => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(0);
+    const doc = Object.assign(new EventTarget(), { hidden: false });
+    const page = new EventTarget();
+    const returnHome = vi.fn();
+    const stop = observePhoneBackgroundReturn(doc, page, returnHome);
+    onTestFinished(() => { stop(); now.mockRestore(); });
+
+    doc.hidden = true;
+    doc.dispatchEvent(new Event('visibilitychange'));
+    now.mockReturnValue(299_999);
+    doc.hidden = false;
+    doc.dispatchEvent(new Event('visibilitychange'));
+    expect(returnHome).not.toHaveBeenCalled();
+
+    now.mockReturnValue(300_000);
+    doc.hidden = true;
+    doc.dispatchEvent(new Event('visibilitychange'));
+    now.mockReturnValue(301_000);
+    page.dispatchEvent(new Event('pagehide'));
+    now.mockReturnValue(600_000);
+    doc.hidden = false;
+    page.dispatchEvent(new Event('pageshow'));
+    doc.dispatchEvent(new Event('visibilitychange'));
+    expect(returnHome).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('phone navigation mapping', () => {
   it('keeps the exact main-target order and canonical mapping', () => {

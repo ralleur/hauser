@@ -15,9 +15,9 @@
   import { setRoomImageRegions, type RoomImageRegion, type RoomImageRegionKind } from '../../state/room-image-library-client.ts';
   import { OBJECT_KINDS, rectangle, freehand, validShape, moveCorner, type Point } from '../../room-images/object-shapes.ts';
 
-  let { roomId, title, imageAlt, savingText, initialKind = 'window', embedded = false, windowOnly, imageUrl, fallbackUrl, weather = 'off', controls, helpText = '', initialRegions, onsave, onclose }: {
+  let { roomId, title, imageAlt, savingText, initialKind = 'window', embedded = false, windowOnly, imageUrl, fallbackUrl, weather = 'off', controls, helpText = '', imageRatio, initialRegions, onsave, onclose }: {
     initialKind?: RoomImageRegionKind; roomId: string; title: string; imageAlt: string; savingText: string;
-    embedded?: boolean; windowOnly?: boolean; imageUrl?: string; fallbackUrl?: string;
+    imageRatio?: number; embedded?: boolean; windowOnly?: boolean; imageUrl?: string; fallbackUrl?: string;
     weather?: 'off' | 'rain' | 'snow'; controls?: Snippet; helpText?: string; initialRegions?: RoomImageRegion[]; onsave?: (regions: RoomImageRegion[]) => void; onclose: () => void;
   } = $props();
   let dialog = $state<HTMLDialogElement>();
@@ -52,7 +52,7 @@
   const clone = (list: RoomImageRegion[]) => list.map(r => ({...r, points: r.points.map(p => ({...p}))}));
   onMount(() => {
     if (!embedded) dialog?.showModal();
-    void loadRoomRegionsOnce().then(() => {
+    void (initialRegions ? Promise.resolve() : loadRoomRegionsOnce()).then(() => {
       regions = clone(initialRegions ?? roomRegions(editingRoom)); baseline = JSON.stringify(regions); selected = visibleRegions[0]?.index ?? null; loading = false;
     });
   });
@@ -144,7 +144,7 @@
       </footer>
       {#if error}<p role="alert">{error}</p>{:else if dirty}<p class="editor-hint" role="status">{m.img_setup_unsaved()}</p>{:else if saved}<p class="editor-hint" role="status">{m.img_setup_saved()}</p>{/if}
     </aside>
-    <div bind:this={stage} class="re-immersion-stage object-stage" style:aspect-ratio={exterior ? EXTERIOR_HERO_RATIO : undefined} role="application" aria-label={title}
+    <div bind:this={stage} class="re-immersion-stage object-stage" style:aspect-ratio={exterior ? EXTERIOR_HERO_RATIO : imageRatio} role="application" aria-label={title}
          onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={()=>{moving=null;stroke=[];}}>
       <img src={imageUrl ?? defaultImageUrl} alt={imageAlt} draggable="false" onerror={(event) => { const image = event.currentTarget as HTMLImageElement; const fallback = new URL(fallbackUrl ?? defaultImageUrl, location.href).href; if (image.src !== fallback) image.src = fallback; }} />
       {#if weather !== 'off'}{#each clips as clip}<HeroWeatherLayer layer={{ kind: weather, intensity: 0.75, still: prefersReducedMotion() }} {clip} />{/each}{/if}

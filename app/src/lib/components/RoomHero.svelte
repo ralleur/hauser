@@ -41,6 +41,8 @@
   import type { RoomImageRegion } from '../state/room-image-library-client.ts';
   import type { Component } from 'svelte';
 
+  import { selection, type Selection } from '../room-images/scene/state.svelte.ts';
+  let { visibleScene = $bindable(null) }: { visibleScene?: Selection | null } = $props();
   const base = import.meta.env.BASE_URL;
   /* Spiegelt `--duration-dusk` mit etwas Luft: nur zum Abräumen der Klasse. */
   const SOFT_SWAP_RESET_MS = 1300;
@@ -256,6 +258,12 @@
 
 <div class="room-hero" class:has-hero={front === 'a' ? layerA !== null : layerB !== null} class:is-soft-swap={softSwap} aria-hidden="true"
      style:--hero-parallax={`${heroParallax.offsetPx}px`}>
+  {#if room && (heroConfig?.assetId || selection(room.id))}
+    {#await import('../room-images/scene/LiveScene.svelte') then loaded}
+      <loaded.default roomId={room.id} {focus} bind:visible={visibleScene} />
+    {/await}
+  {/if}
+  {#if !visibleScene}
   <div class="hero-layer" data-image-room={layerARoom} class:is-front={front === 'a'}
        style:background-image={layerA ? `url("${layerA.url}")` : undefined}
        style:background-position={layerA?.position}>
@@ -335,4 +343,5 @@
     {/each}
     </div>
   </div>
+  {/if}
 </div>

@@ -113,7 +113,7 @@ export async function serveAppHero(req, res, { service, allowedOrigins }) {
     return jsonResponse(res, error?.status ?? 500, { ok: false, code: error?.code ?? 'APP_HERO_FAILED', message: error?.message ?? 'Das Raumbild konnte nicht erzeugt werden.' });
   }
   if (!entry) return jsonResponse(res, 404, { ok: false, code: 'APP_HERO_NOT_FOUND', message: 'Für diesen Raum gibt es kein Bild.' });
-  const headers = { etag: entry.etag, 'cache-control': 'private, max-age=3600', vary: 'authorization' };
+  const headers = { etag: entry.etag, 'cache-control': 'private, no-store', vary: 'authorization' };
   if (req.headers['if-none-match'] === entry.etag) {
     res.writeHead(304, headers);
     res.end();

@@ -221,11 +221,11 @@ final class TabletShell {
         });
     }
     private void message(String text){if(ready)surface.evaluateJavascript("window.notice("+JSONObject.quote(text)+")",null);}
-    private boolean requireAdmin(){if(SystemClock.elapsedRealtime()<adminUntil)return true;surface.evaluateJavascript("window.askAdmin()",null);return false;}
     private void launch(Intent intent){try{activity.startActivity(intent);}catch(Exception e){message(t("Diese Funktion ist auf dem Tablet nicht verfügbar.","This feature is not available on this tablet."));}}
+    private void rejectPin(String reason){message(reason);surface.evaluateJavascript("window.pinRejected()",null);}
     private void pin(String raw,boolean create){
-        if(SystemClock.elapsedRealtime()<blockedUntil){message(t("Bitte warte kurz vor dem nächsten Versuch.","Please wait before trying again."));return;}
-        if(!raw.matches("[0-9]{6,12}")){message(t("Die Admin-PIN braucht 6 bis 12 Ziffern.","Use 6 to 12 digits for the admin PIN."));return;}
+        if(SystemClock.elapsedRealtime()<blockedUntil){rejectPin(t("Bitte warte kurz vor dem nächsten Versuch.","Please wait before trying again."));return;}
+        if(!raw.matches("[0-9]{6,12}")){rejectPin(t("Die Admin-PIN braucht 6 bis 12 Ziffern.","Use 6 to 12 digits for the admin PIN."));return;}
         if(create&&prefs.contains("pinHash"))return;
         new Thread(()->{try{
             byte[] salt;if(create){salt=new byte[24];new SecureRandom().nextBytes(salt);}else salt=Base64.decode(prefs.getString("pinSalt",""),Base64.NO_WRAP);
@@ -234,9 +234,9 @@ final class TabletShell {
             activity.runOnUiThread(()->{
                 if(closed)return;
                 if(ok){if(create)prefs.edit().putString("pinHash",Base64.encodeToString(hash,Base64.NO_WRAP)).putString("pinSalt",Base64.encodeToString(salt,Base64.NO_WRAP)).apply();prefs.edit().putInt("pinLength",raw.length()).apply();adminUntil=SystemClock.elapsedRealtime()+120000;attempts=0;surface.evaluateJavascript("window.adminAccepted()",null);refresh();}
-                else{attempts++;if(attempts>=5){blockedUntil=SystemClock.elapsedRealtime()+30000;attempts=0;}message(t("PIN stimmt nicht.","Incorrect PIN."));surface.evaluateJavascript("window.pinRejected()",null);}
+                else{attempts++;if(attempts>=5){blockedUntil=SystemClock.elapsedRealtime()+30000;attempts=0;}rejectPin(t("PIN stimmt nicht.","Incorrect PIN."));}
             });
-        }catch(Exception e){activity.runOnUiThread(()->message(t("Adminzugang konnte nicht geöffnet werden.","Could not open admin access.")));}},"hauser-admin").start();
+        }catch(Exception e){activity.runOnUiThread(()->{if(!closed)rejectPin(t("Adminzugang konnte nicht geöffnet werden.","Could not open admin access."));});}},"hauser-admin").start();
     }
     public final class Bridge {
         @JavascriptInterface public void ready(){activity.runOnUiThread(()->{if(closed)return;ready=true;lastState="";sentAppsVersion=-1;keyboard(keyboardVisible);if(offlineError!=null)open(panel);else surface.evaluateJavascript("window.openPanel("+JSONObject.quote(panel)+",true)",null);refresh();});}
@@ -270,9 +270,12 @@ final class TabletShell {
             case "app":String p=data.optString("package");boolean known=false;for(int i=0;i<apps.length();i++)if(p.equals(apps.getJSONObject(i).getString("package")))known=true;
                 if(known){Intent app=activity.getPackageManager().getLaunchIntentForPackage(p);if(app!=null){hide();launch(app);}}break;
             case "pin":pin(data.optString("pin"),data.optBoolean("create"));break;
-            case "lockAdmin":adminUntil=0;break;
             case "timeout":int timeout=data.optInt("milliseconds");if(Arrays.asList(30000,60000,120000,300000,600000,2147483647).contains(timeout)&&Settings.System.canWrite(activity))Settings.System.putInt(activity.getContentResolver(),Settings.System.SCREEN_OFF_TIMEOUT,timeout);else message(t("Bildschirmruhe benötigt die Gerätefreigabe im Adminbereich.","Screen timeout needs permission in admin settings."));break;
-            case "adminAction":if(!requireAdmin())return;adminAction(data.optString("name"),data.optString("package"));break;
+            case "adminAction":
+                String nameToOpen=data.optString("name"),adminPackage=data.optString("package");
+                if(SystemClock.elapsedRealtime()<adminUntil)adminAction(nameToOpen,adminPackage);
+                else surface.evaluateJavascript("window.askAdmin("+JSONObject.quote(nameToOpen)+","+JSONObject.quote(adminPackage)+")",null);
+                break;
         }
     }
     private void adminAction(String name,String pkg)throws Exception{
@@ -287,6 +290,7 @@ final class TabletShell {
             case "wifi":launch(new Intent(Settings.ACTION_WIFI_SETTINGS));break;
             case "bluetooth":launch(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));break;
             case "android":launch(new Intent(Settings.ACTION_SETTINGS));break;
+            case "wirelessDebugging":launch(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));break;
             case "store":if(!Arrays.asList("de.WDR.DerElefant","com.openai.chatgpt","com.google.android.youtube","com.spotify.music","org.jellyfin.mobile","com.google.android.apps.photos","com.google.android.calendar").contains(pkg))return;
                 launch(new Intent(Intent.ACTION_VIEW,Uri.parse("https://play.google.com/store/apps/details?id="+pkg)).setPackage("com.android.vending"));break;
             case "update":if(BuildConfig.PROTOTYPE)message(t("Dieser Tablet-Prototyp wird lokal aktualisiert.","This tablet prototype is updated locally."));else launch(new Intent(Intent.ACTION_VIEW,Uri.parse("https://hauserhome.app/de/android/")));break;

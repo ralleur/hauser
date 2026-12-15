@@ -789,6 +789,7 @@ export class HaBackend implements Backend {
       conn.addEventListener('disconnected', () => {
         if (this.#conn !== conn) return;
         this.#raw.clear();
+        if (gateway && typeof window !== 'undefined') window.dispatchEvent(new Event('hauser:gateway-disconnected'));
         this.#setStatus('reconnecting');
       });
       conn.addEventListener('reconnect-error', () => {

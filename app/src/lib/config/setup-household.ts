@@ -50,6 +50,15 @@ export interface SetupHouseholdSuggestion {
   inferredRooms: boolean;
 }
 
+/** Nach den Raumkorrekturen nur einzelne Lampen zur Probe anbieten. */
+export function setupLightRooms(config: HouseholdConfigV4, groups: ReadonlySet<string>) {
+  return config.rooms.flatMap(({ id, name, visibleEntities }) => {
+    const lights = visibleEntities.filter(entity => entity.role === 'light'
+      && entity.entityId.startsWith('light.') && !groups.has(entity.entityId));
+    return lights.length ? [{ id, name, lights }] : [];
+  });
+}
+
 export type SetupRoomRemoval =
   | { type: 'move'; targetRoomId: string }
   | { type: 'omit' };

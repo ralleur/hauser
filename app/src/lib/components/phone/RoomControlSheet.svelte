@@ -4,10 +4,14 @@
   import { onDestroy, onMount } from 'svelte';
   import RoomControls from '../RoomControls.svelte';
   import HeroDeviceTargets from '../HeroDeviceTargets.svelte';
+  import { simulator } from '../../state/hud.svelte.ts';
+  import { selection, type Selection } from '../../room-images/scene/state.svelte.ts';
+  let visibleScene = $state.raw<Selection | null>(null);
   import RoomWindowWeather from './RoomWindowWeather.svelte';
   import Icon from '../Icon.svelte';
   import { cubicOut } from 'svelte/easing';
-  import { openRoomEdit } from '../../state/overlay.svelte.ts';
+  import { editMode } from '../../state/edit-mode.svelte.ts';
+  import { openRoomEdit, setupRoomSheet } from '../../state/overlay.svelte.ts';
   import { SHEET_SWIPE_IGNORE, sheetReleaseOffset, swipedown } from '../../actions/swipedown.ts';
   import { swipeleft } from '../../actions/swipeleft.ts';
   import { appState, type Room } from '../../state/app.svelte.ts';
@@ -46,12 +50,19 @@
   let layerA = $state<HeroImageCandidate | null>(null);
   let layerB = $state<HeroImageCandidate | null>(null);
   let controlsHidden = $state(false);
+  $effect(() => {
+    if (setupRoomSheet.showImage) {
+      setupRoomSheet.showImage = false;
+      controlsHidden = true;
+    }
+  });
+  let eye = $state<HTMLButtonElement>();
   let revealDevices = $state(false);
   let revealTimer: ReturnType<typeof setTimeout> | undefined;
   let lastFreeTap: { at: number; x: number; y: number } | null = null;
   function onFreeTap(event: MouseEvent): void {
-    if (lastFreeTap && event.timeStamp - lastFreeTap.at < 450
-      && Math.hypot(event.clientX - lastFreeTap.x, event.clientY - lastFreeTap.y) < 40) {
+    if (!event.detail || (lastFreeTap && event.timeStamp - lastFreeTap.at < 450
+      && Math.hypot(event.clientX - lastFreeTap.x, event.clientY - lastFreeTap.y) < 40)) {
       lastFreeTap = null;
       revealDevices = true;
       clearTimeout(revealTimer);
@@ -282,6 +293,7 @@
   function focusable(): HTMLElement[] {
     return dialog
       ? [...dialog.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')]
+          .filter(node => !node.closest('[inert]'))
       : [];
   }
 
@@ -371,16 +383,23 @@
             aria-hidden="true"
             style:transform={heroStyle(layer)}
             style:--phone-room-hero={candidate ? `url("${candidate.url}")` : undefined}
-            style:--phone-room-focus={candidate?.position}></span>
+            style:--phone-room-focus={candidate?.position}>
+        {#if front === layer && candidate && (roomHeroConfig(room.id)?.assetId || selection(room.id))}
+          {@const focus=candidate.position.split(' ').map(value=>parseFloat(value)/100)}
+          {#await import('../../room-images/scene/LiveScene.svelte') then loaded}
+            <loaded.default roomId={room.id} phone focus={{x:focus[0],y:focus[1]}} bind:visible={visibleScene}/>
+          {/await}
+        {/if}
+      </span>
     {/each}
 
-    {#if shownHero && !dragging && !leaving}
+    {#if !visibleScene && shownHero && !dragging && !leaving}
       <RoomWindowWeather roomId={room.id} position={shownHero.position} />
     {/if}
 
     {#if controlsHidden && shownHero && !dragging && !leaving}
-      <button class="room-sheet-image-area" type="button" aria-label={m.home_free_hero_area()} onclick={onFreeTap}></button>
-      <HeroDeviceTargets phone position={shownHero.position} reveal={revealDevices} />
+      <button class="room-sheet-image-area" type="button" aria-label={m.img_device_help()} onclick={onFreeTap}></button>
+      <HeroDeviceTargets phone {eye} position={shownHero.position} reveal={revealDevices} scene={visibleScene} />
     {/if}
 
     <div class="room-sheet-scroll" class:is-following={dragging} bind:this={scrollEl}
@@ -390,10 +409,10 @@
           <div class="room-sheet-head" class:is-controls-hidden={controlsHidden}>
             {#if !controlsHidden}<h2 class="room-sheet-title" bind:this={title} id="room-sheet-title" tabindex="-1">{room.name}</h2>{/if}
             <div class="room-sheet-head-actions">
-              <button class="room-sheet-more pressable" type="button" aria-label={controlsHidden ? m.room_controls_show() : m.room_controls_hide()} onclick={() => { controlsHidden = !controlsHidden; if (controlsHidden && scrollEl) scrollEl.scrollTop = 0; }}>
+              <button bind:this={eye} class="room-sheet-more pressable" type="button" aria-label={controlsHidden ? m.room_controls_show() : m.room_controls_hide()} onclick={() => { controlsHidden = !controlsHidden; if (controlsHidden && scrollEl) scrollEl.scrollTop = 0; }}>
                 <Icon name={controlsHidden ? 'i-eye' : 'i-eye-off'} cls="icon icon-md" />
               </button>
-              {#if !controlsHidden}
+              {#if !controlsHidden && editMode.active}
                 <!-- Drei Punkte öffnen die Raumkonfig; geschlossen wird per Wisch oder Tipp daneben. -->
                 <button class="room-sheet-more pressable" type="button" aria-label={m.room_edit_devices_label({ room: room.name })} onclick={() => openRoomEdit(room.id, 'devices', 'sheet')}>
                   <Icon name="i-dots-horizontal" cls="icon icon-md" />
@@ -408,6 +427,11 @@
         </div>
       {/key}
     </div>
+    {#if import.meta.env.DEV && import.meta.env.ROOM_SCENE && simulator.active}
+      {#await import('../SimulationPanel.svelte') then loaded}
+        <loaded.default />
+      {/await}
+    {/if}
   </div>
 </div>
 

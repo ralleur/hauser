@@ -2,27 +2,47 @@
 <script lang="ts">
   import { m } from '../../../paraglide/messages.js';
   import { appState } from '../../state/app.svelte.ts';
+  import { IS_DEMO } from '../../demo/recording-mode.ts';
   import { EXTERIOR_HERO_ID } from '../../config/household-config.ts';
   import { roomHeroConfig } from '../../state/room-hero-config.svelte.ts';
   import { normalizeHeroRoom, roomImageAssetUrl } from '../room-hero-assets.ts';
   import { energyAssetUrl } from '../energy-hero-assets.ts';
   import RoomImageEditorDialog from './RoomImageEditorDialog.svelte';
   import RoomImageLibrary from './RoomImageLibrary.svelte';
+  import RoomImageWizard from './RoomImageWizard.svelte';
+  import { selection, studioEnabled } from '../../room-images/scene/state.svelte.ts';
+  import { assetURL } from '../../room-images/scene/render.ts';
+  let batchOpen=$state(false);
+  let previewOpen=$state(false);
   let selected = $state<string | null>(null);
   let libraryOpen = $state(false);
   const targets = $derived([...appState.rooms.map(room => ({ id: room.id, name: room.name })), { id: EXTERIOR_HERO_ID, name: m.img_exterior() }]);
   const target = $derived(targets.find(room => room.id === selected));
   function preview(id: string): string {
+    const scene=studioEnabled && selection(id)?.scene;
+    if(scene)return assetURL(scene.master);
     const hero = roomHeroConfig(id);
     return hero ? roomImageAssetUrl(hero.assetId, 'light.avif') : fallback(id);
   }
   function fallback(id: string): string { return id === EXTERIOR_HERO_ID ? energyAssetUrl({ baseUrl: import.meta.env.BASE_URL, sun: { day: true }, fallbackTheme: 'light' }) : `${import.meta.env.BASE_URL}hero/${normalizeHeroRoom(id)}-light.avif`; }
 </script>
+{#if !IS_DEMO && appState.rooms.some(room=>roomHeroConfig(room.id))}
+  <div class="image-library-entry">
+    <button class="secondary-btn pressable" type="button" onclick={()=>previewOpen=true}>{m.scene_try_local()} · {m.status_all_rooms()}</button>
+  </div>
+  {#if previewOpen}<RoomImageWizard open batch initialWay="manual" onclose={()=>previewOpen=false}/>{/if}
+{/if}
+{#if import.meta.env.DEV && import.meta.env.ROOM_SCENE && appState.rooms.length}
+  <div class="image-library-entry">
+    <button class="primary-btn pressable" type="button" onclick={()=>batchOpen=true}>{m.batch_create()} · {m.status_all_rooms()}</button>
+  </div>
+  {#if batchOpen}<RoomImageWizard open batch initialWay="auto" onclose={()=>batchOpen=false}/>{/if}
+{/if}
 <div class="image-overview" data-setting-id="room-image-wizard">
   {#each targets as room}
-    <button class="image-target pressable" type="button" aria-label={`${room.name} · ${m.img_edit()}`} onclick={() => selected = room.id}>
+    <button class="image-target pressable" type="button" aria-label={`${room.name} · ${room.id === EXTERIOR_HERO_ID ? m.img_edit() : m.img_and_style()}`} onclick={() => selected = room.id}>
       <img src={preview(room.id)} alt="" loading="lazy" onerror={(event) => { const image = event.currentTarget as HTMLImageElement; const url = new URL(fallback(room.id), location.href).href; if (image.src !== url) image.src = url; }} />
-      <span><strong>{room.name}</strong><small>{roomHeroConfig(room.id) ? m.room_background_custom() : m.room_background_default()}</small></span><span aria-hidden="true">›</span>
+      <span><strong>{room.name}</strong><small>{studioEnabled && selection(room.id) ? m.batch_active() : roomHeroConfig(room.id) ? m.room_background_custom() : m.room_background_default()}</small></span><span aria-hidden="true">›</span>
     </button>
   {/each}
 </div>

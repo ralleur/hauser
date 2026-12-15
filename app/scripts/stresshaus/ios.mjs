@@ -168,8 +168,22 @@ function appBundleId() {
   } catch { return null; }
 }
 
-function runDevice({ udid, label, xctestrun, env, record, setStep, coverage, bundleId }) {
-  return new Promise((resolve) => {
+async function runDevice(options) {
+  const { udid } = options;
+  // XCTest lässt in InternalDaemon/tmp/Attachments Bildschirmaufnahmen zurück
+  // (448 GB auf dem Stresshaus-iPad). Befunde stehen separat im Laufbericht.
+  try { simctl(['shutdown', udid]); } catch { /* schon aus */ }
+  simctl(['erase', udid]);
+  try {
+    await runDeviceTest(options);
+  } finally {
+    try { simctl(['shutdown', udid]); } catch { /* schon aus */ }
+    simctl(['erase', udid]);
+  }
+}
+
+function runDeviceTest({ udid, label, xctestrun, env, record, setStep, coverage, bundleId }) {
+  return new Promise((resolve, reject) => {
     try { simctl(['boot', udid]); } catch { /* läuft schon */ }
     /* Jeder Lauf mit frisch installierter App: der Simulator bleibt stehen, und mit ihm Fehlerbuch,
        Ansicht und umgelegte Schalter des letzten Laufs — alte Serverfehler kamen so als neue Befunde
@@ -207,6 +221,7 @@ function runDevice({ udid, label, xctestrun, env, record, setStep, coverage, bun
     };
     test.stdout.on('data', feed);
     test.stderr.on('data', feed);
+    test.on('error', (error) => { logStream.kill('SIGTERM'); reject(error); });
     test.on('close', () => {
       if (buffer) onLine(buffer);
       logStream.kill('SIGTERM');

@@ -67,3 +67,17 @@ describe('exterior preset (the house from outside)', () => {
     expect(buildRoomImagePrompt('dark', exterior)).toContain('moon');
   });
 });
+
+it('adjusts perspective before drawing the comic-style scene and freezing the illustration', () => {
+  const dynamic={...validSpec,stylePreset:'hauser-scene-v1'};
+  const composition=buildRoomImagePrompt('composition',dynamic);
+  expect(composition).toContain('parallax between EXISTING objects');
+  expect(composition).toContain('Preserve every visible light');
+  expect(composition).not.toMatch(/comic|keep viewpoint|fully raised/i);
+  const illustration=buildRoomImagePrompt('style-light',dynamic);
+  expect(illustration).toContain('graphic novel');
+  expect(illustration).toContain('Preserve camera, framing');
+  expect(illustration).toContain('all blinds and screens fully raised');
+  expect(illustration).toContain('all lamps, bulbs and displays off');
+  expect(illustration).not.toContain('comic-book styling,');
+});

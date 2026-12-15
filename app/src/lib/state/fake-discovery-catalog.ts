@@ -53,6 +53,7 @@ export const FAKE_FAN_SEED: FanValue = {
 /* Startwerte der übrigen steuerbaren Domänen (R28), nach demselben Muster:
    ohne Seed wüsste das Fake-Backend nicht, was das Demo-Gerät kann. */
 export const FAKE_COVER_SEED: CoverValue = {
+  measuredPosition: 100, available: true,
   on: true, position: 100, tilt: 50, moving: null,
   supportsOpen: true, supportsClose: true, supportsStop: true, supportsPosition: true, supportsTilt: true,
 };

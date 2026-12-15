@@ -10,6 +10,7 @@
      vorfinden. Ein Tipp auf das Demo-Badge startet sie mittendrin neu. */
   import { onMount } from 'svelte';
   import { DEMO_HINTS, hashSeed, roughArrow, roughLoop, somethingCovers, type DemoHint, type HintSide } from './demo-hints.ts';
+  import { localeState } from '../state/locale.svelte.ts';
   import { uiMode } from '../state/ui-mode.svelte.ts';
   import { m } from '../../paraglide/messages.js';
 
@@ -96,7 +97,8 @@
     viewportHeight = window.innerHeight;
     /* Nur im Panel: auf dem Telefon liegen die Ziele in Sheets und Rastern,
        wo Schlaufe und Pfeil mehr verdecken als erklären. */
-    if (!touched || dismissed || uiMode.effective !== 'panel') { current = null; return; }
+    if (!touched || dismissed || uiMode.effective !== 'panel'
+        || document.querySelector('.home-stage[data-home-view="image"]')) { current = null; return; }
     for (const hint of DEMO_HINTS) {
       if (finished.includes(hint.id)) continue;
       if (hint.when && !hint.when()) continue;
@@ -115,6 +117,10 @@
     current = null;
   }
 
+  $effect(() => {
+    document.querySelector('.demo-badge')?.setAttribute('title', m.demo_hint_replay({}, { locale: localeState.current }));
+  });
+
   onMount(() => {
     const timer = setInterval(tick, 250);
     tick();
@@ -122,7 +128,6 @@
        mit Tipps wird es zum Knopf, der die Tour neu startet. */
     const badge = document.querySelector<HTMLElement>('.demo-badge');
     badge?.classList.add('has-hints');
-    badge?.setAttribute('title', m.demo_hint_replay());
     badge?.addEventListener('click', replay);
     const wake = () => { touched = true; };
     document.addEventListener('pointerdown', wake, { once: true, capture: true });
@@ -205,7 +210,7 @@
 </script>
 
 {#if current}
-  {#key current.hint.id}
+  {#key current.hint.id + localeState.current}
     <div class="demo-hints" aria-live="polite">
       {#if !floating}
         <svg class="demo-hints-ink" width={viewportWidth} height={viewportHeight} viewBox={`0 0 ${viewportWidth} ${viewportHeight}`} aria-hidden="true">

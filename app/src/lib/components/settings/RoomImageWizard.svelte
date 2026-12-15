@@ -1,4 +1,8 @@
 <script lang="ts">
+  const sceneWizard = import.meta.env.DEV && import.meta.env.ROOM_SCENE;
+  let studioRoom=$state('');
+  let studioOriginal=$state<File|null>(null);
+  let studioStyle=$state<'hauser-room-v1'|'hauser-scene-v1'|'folk-scene-v1'>(sceneWizard?'hauser-scene-v1':'hauser-room-v1');
   import { bodyPortal } from '../../actions/body-portal.ts';
   import ImageWorkspaceBackground from './ImageWorkspaceBackground.svelte';
   import { nativeBridge } from '../../native/bridge.ts';
@@ -12,6 +16,7 @@
   import { createRoomImageWizardController, type RoomImageWizardState } from '../../state/room-image-wizard-state.ts';
   import { getRoomImageAccess, type RoomImageAccessStatus } from '../../state/room-image-access.ts';
   import { appState } from '../../state/app.svelte.ts';
+  import { roomHeroConfig } from '../../state/room-hero-config.svelte.ts';
   import { EXTERIOR_HERO_ID } from '../../config/household-config.ts';
   import { IS_DEMO } from '../../demo/recording-mode.ts';
   import { assignRoomImage, loadRoomImageLibrary } from '../../state/room-image-library-client.ts';
@@ -26,8 +31,8 @@
 
   /* `roomId` kommt aus dem Raum-Overlay: Wer den Assistenten dort öffnet, hat
      den Raum längst gewählt — dann steht er hier schon in der Auswahl. */
-  let { open, roomId = null, chooseOnOpen = false, initialWay = null, onclose }:
-    { open: boolean; roomId?: string | null; chooseOnOpen?: boolean; initialWay?: 'auto' | 'manual' | null; onclose: () => void } = $props();
+  let { open, roomId = null, batch = false, chooseOnOpen = false, initialWay = null, onclose, onassigned }:
+    { open: boolean; batch?: boolean; roomId?: string | null; chooseOnOpen?: boolean; initialWay?: 'auto' | 'manual' | null; onclose: () => void; onassigned?: () => void } = $props();
 
   const controller = createRoomImageWizardController({ api: createRoomImageClient() });
   let wizardState = $state<RoomImageWizardState>(controller.state());
@@ -55,6 +60,7 @@
   let consentConfirmed = $state(false);
   let selectedCandidateId = $state<string | null>(null);
   let finalCostConfirmed = $state(false);
+  let finishingConfirmed = $state(false);
   let retryConfirmed = $state(false);
   let fullscreenUrl = $state<string | null>(null);
   /* Das Ziel überlebt Schließen und Neuladen (R14b-Nachtrag): Die Erzeugung
@@ -126,6 +132,13 @@
     } catch { /* best-effort */ }
   }
   const manualWay = $derived(way === 'manual');
+  let batchBusy=$state(false);
+  let sceneChanging=$state(false);
+  let guided=$state(false);
+  let localPreview=$state(false);
+  const canPreview=$derived(!IS_DEMO && assignRoomId!==EXTERIOR_HERO_ID && !!roomHeroConfig(assignRoomId));
+  const batchMode=$derived(localPreview || (sceneWizard && batch && !guided && !manualWay && roomId!==EXTERIOR_HERO_ID));
+  const provider=$derived(accessStatus?.mode==='cloudflare'?'Cloudflare':'OpenAI');
   /* „Konfiguriert" heißt nicht „gültig" (R15, docs/23): Eine abgelaufene
      Anmeldung liegt als Datei vor wie eine frische. Zählte sie hier weiter,
      verschwände der Zugang hinter dem Chip und der nächste Lauf liefe in
@@ -150,10 +163,15 @@
       previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       resetLocalDraft();
       if (initialWay) way = initialWay;
+      if (onassigned) studioStyle = 'hauser-room-v1';
       if (chooseOnOpen && !IS_DEMO && initialWay !== 'manual') { way = 'auto'; accessOpen = true; }
-      void Promise.all([controller.loadCapability(), controller.loadCapabilityDetails()]);
-      if (!IS_DEMO) void loadAccess();
-      void controller.resume();
+      localPreview=batch && manualWay && !IS_DEMO;
+      if(!manualWay) {
+        void Promise.all([controller.loadCapability(), controller.loadCapabilityDetails()]);
+        if (!IS_DEMO) void loadAccess();
+      }
+      guided=false;
+      if (!batchMode && !manualWay && !onassigned) void controller.resume();
       void tick().then(() => dialog?.focus());
     } else if (!open && wasOpen) {
       controller.close();
@@ -192,6 +210,7 @@
     accessLoaded = false;
     selectedCandidateId = null;
     finalCostConfirmed = false;
+    finishingConfirmed = false;
     retryConfirmed = false;
     assignRoomId = roomId ?? restoreTarget();
     assignBusy = false;
@@ -203,6 +222,8 @@
   }
 
   function requestClose() {
+    if(batchBusy || sceneChanging)return;
+    studioRoom='';studioOriginal=null;
     onclose();
   }
 
@@ -258,6 +279,7 @@
 
   async function useSelectedFile(selected: File | null) {
     if (!selected || uploadBusy || !capabilityEnabled) return;
+    consentConfirmed=false;
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(selected.type)) {
       localError = m.rimg_err_format();
       return;
@@ -316,6 +338,7 @@
       return;
     }
     localError = null;
+    consentConfirmed = false;
     try {
       await controller.createMainJob({
         kind: 'main_candidates',
@@ -325,7 +348,7 @@
         focus,
         /* Das Haus von außen bekommt sein eigenes Rezept (R14b): ein Hausfoto
            durch das Raumrezept ergab ein Zimmer. */
-        stylePreset: assignRoomId === EXTERIOR_HERO_ID ? 'hauser-exterior-v1' : 'hauser-room-v1',
+        stylePreset: assignRoomId === EXTERIOR_HERO_ID ? 'hauser-exterior-v1' : studioStyle,
         adjustments: roomImageFixedAdjustments(),
         candidateCount,
         noticeVersion: 'room-image-v1',
@@ -340,9 +363,20 @@
     }
   }
 
+  // The composition preview stays visible for comparison. For a dynamic set
+  // only the styled result may supply the master, contours and light maps.
+  const sceneWizardActive=$derived(sceneWizard && !manualWay && studioStyle.endsWith('-scene-v1') && assignRoomId!==EXTERIOR_HERO_ID);
+  $effect(()=>{
+    const job=wizardState.job;
+    if(sceneWizardActive && job?.kind==='main_candidates' && job.status==='succeeded') {
+      // The demo job returns just the prepared illustration.
+      selectedCandidateId=(job.candidates[1] ?? (IS_DEMO ? job.candidates[0] : null))?.candidateId ?? null;
+    }
+  });
   async function startFinalJob() {
     const job = wizardState.job;
     if (!job || job.kind !== 'main_candidates' || job.status !== 'succeeded' || !selectedCandidateId || !finalCostConfirmed || busy || !capabilityEnabled) return;
+    finalCostConfirmed = false;
     await controller.createFinalJob({
       kind: 'variant_set',
       parentJobId: job.jobId,
@@ -373,7 +407,8 @@
      Raumwahl entfällt — der Raum steht seit dem ersten Schritt fest. Nur wenn
      die Zuweisung scheitert, bleibt der Assistent offen und zeigt es. */
   async function acceptSet() {
-    if (busy || !capabilityEnabled) return;
+    if (busy || !capabilityEnabled || (!IS_DEMO && !finishingConfirmed)) return;
+    finishingConfirmed = false;
     const asset = await controller.publish(true);
     if (!asset) return;
     await finishWizard(asset);
@@ -395,41 +430,51 @@
       }
       assignBusy = false;
     }
+    if (sceneWizardActive && asset && assignRoomId) {
+      studioOriginal=file;
+      studioRoom=assignRoomId;
+      studioStyle='hauser-scene-v1';
+    }
     controller.forget();
     forgetTarget();
     resetLocalDraft();
     view = 'upload';
-    requestClose();
+    if (asset && onassigned) onassigned();
+    else if (!studioRoom) requestClose();
   }
 
 </script>
 
 <svelte:window onkeydown={onKeydown} />
-
 {#if open}
   <div use:bodyPortal class="room-image-wizard-layer image-workspace-layer on-image" role="presentation" onclick={closeOnScrim}>
     <ImageWorkspaceBackground roomId={roomId ?? assignRoomId} />
     <div class="room-image-wizard" role="dialog" aria-modal="true" aria-labelledby="room-image-wizard-title" tabindex="-1" bind:this={dialog}>
       <header class="room-image-wizard-head" class:is-manual={manualWay}>
         <div>
-          <span class="caps-label">{manualWay ? m.img_use_photo() : m.rimg_eyebrow()}</span>
-          <h2 id="room-image-wizard-title">{manualWay ? (roomOptions.find(option => option.id === assignRoomId)?.name ?? m.img_manual_title()) : m.rimg_title()}</h2>
-          {#if !manualWay}<p>{m.rimg_subtitle()}</p>{/if}
+          <span class="caps-label">{batchMode ? m.img_manual_title() : manualWay ? m.img_use_photo() : m.rimg_eyebrow()}</span>
+          <h2 id="room-image-wizard-title">{localPreview?m.scene_try_local():batchMode ? (roomId?roomOptions.find(option=>option.id===roomId)?.name:m.batch_create()) : manualWay ? (roomOptions.find(option => option.id === assignRoomId)?.name ?? m.img_manual_title()) : m.rimg_title()}</h2>
+          {#if !manualWay && !batchMode}<p>{m.rimg_subtitle()}</p>{/if}
         </div>
         <div class="room-image-head-actions">
-          {#if !manualWay && !IS_DEMO && accessConfigured}
-            <button class="room-image-access-chip pressable" type="button" aria-expanded={accessOpen} onclick={() => accessOpen = !accessOpen}>
+          {#if !localPreview && !manualWay && !IS_DEMO && accessConfigured}
+            <button class="room-image-access-chip pressable" type="button" disabled={batchBusy} aria-expanded={accessOpen} onclick={() => accessOpen = !accessOpen}>
               <span aria-hidden="true"></span>
               {accessStatus?.mode === 'api_key' ? m.rimg_access_api_key() : accessStatus?.mode === 'cloudflare' ? m.rimg_access_cloudflare() : m.rimg_access_chatgpt_plan()} · {m.img_provider_change()}
             </button>
           {/if}
-          <button class="dialog-close pressable" type="button" aria-label={m.rimg_close_dialog()} onclick={requestClose}>×</button>
+          <button class="dialog-close pressable" type="button" aria-label={m.rimg_close_dialog()} disabled={batchBusy||sceneChanging} onclick={requestClose}>×</button>
         </div>
       </header>
 
-      {#if IS_DEMO && !manualWay}
+      {#if import.meta.env.DEV && import.meta.env.ROOM_SCENE && studioRoom}
+        {#await import('../../room-images/scene/SceneSetup.svelte') then loaded}
+          <loaded.default roomId={studioRoom} original={studioOriginal} analyzeCurrent />
+        {/await}
+      {:else}
+      {#if IS_DEMO && !manualWay && !batchMode}
         <p class="room-image-alert" role="status">{m.demo_rimg_notice()}</p>
-      {:else if !manualWay && showAccess}
+      {:else if !localPreview && !manualWay && showAccess && (!batchMode || accessOpen)}
         <RoomImageAccess chooseOnOpen={chooseOnOpen} onmanual={() => chooseWay('manual')} onclose={() => accessOpen = false} onchange={(status) => {
           /* Schließen nur, wenn sich etwas getan hat: neu verbunden oder der
              Weg gewechselt. Beim bloßen Aufklappen lädt die Karte den Stand
@@ -437,6 +482,7 @@
              wieder zuklappen. */
           const wasReady = accessStatus?.configured === true && accessStatus.valid !== false;
           const wasMode = accessStatus?.mode ?? null;
+          if(accessStatus?.mode!==status.mode)consentConfirmed=finalCostConfirmed=finishingConfirmed=retryConfirmed=false;
           accessStatus = status;
           if (accessLoaded && status.configured && status.valid !== false && (!wasReady || wasMode !== status.mode)) accessOpen = false;
           accessLoaded = true;
@@ -444,9 +490,9 @@
         }} />
       {/if}
 
-      {#if !manualWay && wizardState.capability.error}
+      {#if !manualWay && !batchMode && wizardState.capability.error}
         <p class="room-image-alert is-error" role="alert">{wizardState.capability.error.message}</p>
-      {:else if !manualWay && wizardState.capability.public?.imageCapability === 'disabled'}
+      {:else if !manualWay && !batchMode && wizardState.capability.public?.imageCapability === 'disabled'}
         <p class="room-image-alert" role="status">{m.rimg_cap_disabled()}</p>
       {/if}
 
@@ -454,9 +500,18 @@
         <p class="room-image-alert is-error" role="alert">{wizardState.error.message}</p>
       {/if}
 
-      {#if manualWay}
+      {#if !localPreview && canPreview && (manualWay || view==='upload' && !upload)}
+        <button class="secondary-btn pressable" type="button" disabled={batchBusy||busy} onclick={()=>{accessOpen=false;localPreview=true;}}>{m.scene_try_local()}</button>
+      {/if}
+      {#if localPreview}
+        {#await import('../../room-images/scene/RoomBatch.svelte') then loaded}
+          <loaded.default roomId={roomId || (batch?null:assignRoomId)} bind:busy={batchBusy} bind:changing={sceneChanging} localOnly onclose={requestClose}
+            back={roomId || !batch ? ()=>localPreview=false : undefined}
+            connected={false} provider="" connect={()=>{}}/>
+        {/await}
+      {:else if manualWay}
         {#if assignRoomId}
-          <RoomImageManual roomId={assignRoomId} onapplied={requestClose} />
+          <RoomImageManual roomId={assignRoomId} onapplied={onassigned ?? requestClose} />
         {:else}
           <div class="room-image-final-confirm">
             <label>{m.rimg_room()}
@@ -469,6 +524,23 @@
             </label>
           </div>
         {/if}
+      {:else if import.meta.env.DEV && import.meta.env.ROOM_SCENE && batchMode}
+        {#if accessOpen}
+          <button class="secondary-btn" onclick={()=>accessOpen=false}>{m.rimg_access_back()}</button>
+        {/if}
+        <div hidden={accessOpen}>
+          {#await import('../../room-images/scene/RoomBatch.svelte')}
+            <p role="status">{m.shell_loading()}</p>
+          {:then loaded}
+            <loaded.default {roomId} bind:busy={batchBusy} onclose={requestClose}
+              connected={accessConfigured && capabilityEnabled} astra={accessStatus?.mode==='chatgpt'}
+              {provider}
+              connect={()=>{accessOpen=true;dialog?.scrollTo({top:0});}}
+              guided={roomId?()=>{guided=true;void controller.resume();}:undefined}/>
+          {:catch}
+            <p role="alert">{m.studio_fail()}</p>
+          {/await}
+        </div>
       {:else if !accessConfigured}
         <p class="room-image-alert" role="status">{m.rimg_need_access()}</p>
       {:else if accessOpen}
@@ -480,6 +552,15 @@
           <section class="room-image-wizard-main room-image-hero" class:is-split={!IS_DEMO}>
             <div class="room-image-hero-copy">
               <h3><span class="room-image-step" aria-hidden="true">1</span>{m.rimg_step_photo()}</h3>
+              {#if sceneWizard && !onassigned && assignRoomId !== EXTERIOR_HERO_ID}
+                <label>{m.img_style()}
+                  <select bind:value={studioStyle}>
+                    <option value="hauser-scene-v1">Hauser · {m.studio_pins()}</option>
+                    <option value="folk-scene-v1">Folk · {m.studio_pins()}</option>
+                    <option value="hauser-room-v1">Hauser · {m.studio_disable()}</option>
+                  </select>
+                </label>
+              {/if}
               {#if IS_DEMO}
                 <p>{m.demo_rimg_pick_hint()}</p>
                 <div class="room-image-demo-sources" role="group" aria-label={m.demo_rimg_pick()}>
@@ -554,16 +635,9 @@
             </label>
             {:else}<p class="room-image-target"><strong>{roomOptions.find(room => room.id === roomId)?.name}</strong></p>{/if}
             <div class="room-image-consent">
-              <label class="room-image-check"><input type="checkbox" bind:checked={consentConfirmed} />
-                <span>{m.rimg_consent_confirm()}</span>
+              <label class="room-image-check"><input type="checkbox" disabled={!upload || uploadBusy} bind:checked={consentConfirmed} />
+                <span>{m.scene_send_main({provider})}</span>
               </label>
-              <span class="room-image-info">
-                <button class="room-image-info-btn" type="button" aria-label={m.rimg_consent_info_label()} aria-describedby="rimg-consent-info">i</button>
-                <span class="room-image-info-bubble" role="tooltip" id="rimg-consent-info">
-                  <span>{m.rimg_consent_detail()}</span>
-                  <a href="https://developers.openai.com/api/docs/pricing#image-generation" target="_blank" rel="noreferrer">{m.rimg_prices_link()}</a>
-                </span>
-              </span>
             </div>
           </aside>
         </div>
@@ -615,17 +689,18 @@
                 <figure><button type="button" onclick={() => fullscreenUrl = currentPreview}><img src={currentPreview} alt={m.rimg_before_alt()} /></button><figcaption>{m.rimg_before()}</figcaption></figure>
               {/if}
               {#each job.candidates as candidate, index (candidate.candidateId)}
+                {@const composition = index === 0 && !(sceneWizardActive && IS_DEMO && job.candidates.length === 1)}
                 <figure class:is-selected={selectedCandidateId === candidate.candidateId}>
-                  <button type="button" onclick={() => selectedCandidateId = candidate.candidateId}><img src={candidate.previewUrl} alt={index === 0 ? m.rimg_variant_realistic_alt() : m.rimg_variant_illustration_alt()} /></button>
-                  <figcaption><label><input type="radio" name="room-image-candidate" checked={selectedCandidateId === candidate.candidateId} onchange={() => selectedCandidateId = candidate.candidateId} /> {index === 0 ? m.rimg_variant_realistic() : m.rimg_variant_illustration()}</label></figcaption>
+                  <button type="button" onclick={() => {if(sceneWizardActive && composition) fullscreenUrl=candidate.previewUrl; else {finalCostConfirmed=false;selectedCandidateId=candidate.candidateId;}}}><img src={candidate.previewUrl} alt={composition ? m.rimg_variant_realistic_alt() : m.rimg_variant_illustration_alt()} /></button>
+                  <figcaption><label><input type="radio" disabled={sceneWizardActive && composition} name="room-image-candidate" checked={selectedCandidateId === candidate.candidateId} onchange={() => {finalCostConfirmed=false;selectedCandidateId = candidate.candidateId;}} /> {composition ? m.rimg_variant_realistic() : m.rimg_variant_illustration()}</label></figcaption>
                 </figure>
               {/each}
             </div>
             <div class="room-image-final-confirm">
               <h3>{m.rimg_night_title()}</h3>
               <p>{m.rimg_night_hint()}</p>
-              <label class="room-image-check"><input type="checkbox" bind:checked={finalCostConfirmed} />
-                <span>{m.rimg_cost_confirm_2_more()}</span>
+              <label class="room-image-check"><input type="checkbox" disabled={!selectedCandidateId} bind:checked={finalCostConfirmed} />
+                <span>{m.scene_send_night({provider})}</span>
               </label>
             </div>
             <footer class="room-image-wizard-actions">
@@ -643,9 +718,14 @@
                 <figure><button type="button" onclick={() => fullscreenUrl = variant[1]}><img src={variant[1]} alt={variant[0]} /></button><figcaption>{variant[0]}</figcaption></figure>
               {/each}
             </div>
+            {#if !IS_DEMO}
+              <label class="room-image-check"><input type="checkbox" bind:checked={finishingConfirmed} />
+                <span>{m.scene_finish({provider})}</span>
+              </label>
+            {/if}
             <footer class="room-image-wizard-actions">
               <button class="secondary-btn danger-btn pressable" type="button" onclick={() => controller.cancel()}>{m.rimg_reject_set()}</button>
-              <button class="primary-btn pressable" type="button" disabled={busy || !capabilityEnabled} onclick={acceptSet}>{m.rimg_accept_set()}</button>
+              <button class="primary-btn pressable" type="button" disabled={busy || !capabilityEnabled || (!IS_DEMO && !finishingConfirmed)} onclick={acceptSet}>{m.rimg_accept_set()}</button>
             </footer>
           </section>
 
@@ -663,7 +743,7 @@
             {#if assignError}<p class="room-image-alert is-error" role="alert">{assignError}</p>{/if}
             <div class="room-image-final-confirm">
               <label>{m.rimg_room()}
-                <select bind:value={assignRoomId} disabled={assignBusy}>
+                <select bind:value={assignRoomId} disabled={assignBusy || !!roomId}>
                   <option value="">{m.rimg_assign_none()}</option>
                   {#each roomOptions as room (room.id)}
                     <option value={room.id}>{room.name}</option>
@@ -696,6 +776,7 @@
         {/if}
       {:else if wizardState.lifecycle === 'loading'}
         <p class="room-image-alert" role="status">{m.rimg_checking_previous()}</p>
+      {/if}
       {/if}
     </div>
   </div>

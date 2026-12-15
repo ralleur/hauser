@@ -1,6 +1,15 @@
+<script module lang="ts">
+  let scenes = $state.raw<typeof import('../../room-images/scene/state.svelte.ts')>();
+  // An import() on every return would paint an empty grid before the tiles.
+  let sceneTile: typeof import('../../room-images/scene/SceneTile.svelte') | undefined;
+  function loadTile() {
+    return sceneTile ?? import('../../room-images/scene/SceneTile.svelte').then(module => sceneTile = module);
+  }
+</script>
+
 <script lang="ts">
   import { longpress } from '../../actions/longpress.ts';
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import { fmtTemp } from '../../format.ts';
   import { iconAssetUrlFromId } from '../../state/icon-path.ts';
   import { whenEditable } from '../../state/edit-mode.svelte.ts';
@@ -18,6 +27,8 @@
   let {
     summary,
     active = false,
+    initiallyVisible = false,
+    suspended = false,
     heroVariant,
     onopen,
     transitionName,
@@ -25,6 +36,8 @@
   }: {
     summary: PhoneRoomSummary;
     active?: boolean;
+    initiallyVisible?: boolean;
+    suspended?: boolean;
     heroVariant: PhoneHeroVariant;
     onopen: (summary: PhoneRoomSummary, trigger: HTMLButtonElement) => void;
     transitionName?: string;
@@ -38,6 +51,49 @@
   let layerB = $state<HeroImageCandidate | null>(null);
   let front = $state<'a' | 'b'>('a');
   const shownHero = $derived(front === 'a' ? layerA : layerB);
+  let card:HTMLButtonElement;
+  // When the whole grid fits, attach warm tiles before the first paint.
+  // A scrolling grid still waits for actual intersections.
+  let visible=$state(untrack(()=>initiallyVisible&&!document.hidden)), resolved=$state(false), failed=$state('');
+  // A light update replaces the summaries of every card. Only a change of
+  // room, assignment or scene should replace the prepared image buffers.
+  const roomId=$derived(summary.id);
+  const hero=$derived(roomHeroConfig(roomId));
+  const assetId=$derived(hero?.assetId);
+  const activeScene=$derived(visible ? scenes?.selection(roomId) : null);
+  const tile=$derived(activeScene?.tiles && activeScene.revision!==failed ? activeScene : null);
+  $effect(()=>{
+    if(suspended)return;
+    const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting&&!document.hidden;});
+    const update=()=>{visible=false;observer.disconnect();if(!document.hidden)observer.observe(card);};
+    document.addEventListener('visibilitychange',update);
+    observer.observe(card);
+    return ()=>{observer.disconnect();document.removeEventListener('visibilitychange',update);};
+  });
+  $effect(()=>{
+    if(suspended||!visible)return;
+    resolved=false;
+    const room=roomId, asset=assetId;
+    if(!asset && import.meta.env.VITE_DEMO!=='1' && !import.meta.env.ROOM_SCENE) {
+      resolved=true;
+      return;
+    }
+    // Keep the renderer's state, weather and settings out of the phone shell.
+    const api=scenes;
+    if(!api) {
+      let disposed=false;
+      void import('../../room-images/scene/state.svelte.ts').then(module=>{scenes=module;})
+        .catch(()=>{if(!disposed)resolved=true;});
+      return ()=>{disposed=true;};
+    }
+    const follow=()=>api.followScene(room,asset,()=>{resolved=true;failed='';});
+    if(!untrack(()=>tile))return follow();
+    // Warm tiles already have their live state. Start revision checks after
+    // the first paint instead of opening all six requests during the switch.
+    let stop:(()=>void)|undefined, timer:ReturnType<typeof setTimeout>|undefined;
+    const raf=requestAnimationFrame(()=>{timer=setTimeout(()=>{stop=follow();},0);});
+    return ()=>{cancelAnimationFrame(raf);clearTimeout(timer);stop?.();};
+  });
   let request = 0;
   let requested = '';
 
@@ -52,6 +108,7 @@
   let lastVariant: PhoneHeroVariant | null = null;
 
   $effect(() => {
+    if(suspended || !visible || tile || !resolved)return;
     const key = JSON.stringify([
       summary.id,
       heroVariant,
@@ -94,10 +151,11 @@
 </script>
 
 <button
+  bind:this={card}
   class="phone-room-card pressable"
   data-room-id={summary.id}
   class:is-active={active}
-  class:has-hero={shownHero !== null}
+  class:has-hero={!!tile || shownHero !== null}
   class:is-dimming={dimming}
   type="button"
   aria-label={accessibleRoomSummary(summary)}
@@ -106,6 +164,12 @@
   onclick={(event) => onopen(summary, event.currentTarget)}
 >
   <span class="phone-room-morph-image" style:view-transition-name={transitionName} aria-hidden="true">
+  {#if tile}
+    {#await loadTile() then loaded}
+      <loaded.default room={roomId} active={tile} {suspended} focus={roomImageFocus(roomId,'phone')??hero?.focus.phone??{x:0.5,y:0.5}}
+        failed={()=>{failed=tile?.revision??'';}} />
+    {/await}
+  {:else}
   <span class="phone-room-hero-layer" class:is-front={front === 'a'} aria-hidden="true"
         style:--phone-room-hero={layerA ? `url("${layerA.url}")` : undefined}
         style:--phone-room-focus={layerA?.position}>
@@ -116,6 +180,7 @@
         style:--phone-room-focus={layerB?.position}>
     {@render weather?.(summary.id, layerB)}
   </span>
+  {/if}
   </span>
   {#if summary.camera}
     <span class="phone-room-camera" aria-hidden="true"><span class="icon tabler-icon-mask" style={`--icon-url:url("${iconAssetUrlFromId('i-video')}")`}></span></span>

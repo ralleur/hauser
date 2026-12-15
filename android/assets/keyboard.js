@@ -14,6 +14,12 @@ function press(key){if(key==='shift'){const now=Date.now();if(now-shiftTime<350)
 document.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();b.classList.add('pressed');b.setPointerCapture(e.pointerId);if(b.dataset.word){Keyboard.key('suggest',b.dataset.word);return;}press(b.dataset.key);if(b.dataset.key==='backspace')repeat=setTimeout(()=>{repeat=setInterval(()=>Keyboard.key('delete',''),65);},420);});
 function release(){clearTimeout(repeat);clearInterval(repeat);document.querySelectorAll('.pressed').forEach(b=>b.classList.remove('pressed'));}
 document.addEventListener('pointerup',release);document.addEventListener('pointercancel',release);window.addEventListener('blur',release);
-document.addEventListener('click',e=>{if(e.detail===0){const b=e.target.closest('button');if(b?.dataset.word)Keyboard.key('suggest',b.dataset.word);else if(b?.dataset.key)press(b.dataset.key);}});
+// Physical taps are handled on pointerdown, even if WebView gives their click a detail of zero.
+document.addEventListener('click',e=>{
+  if(e.detail!==0||e.pointerType)return;
+  const b=e.target.closest('button');
+  if(b?.dataset.word)Keyboard.key('suggest',b.dataset.word);
+  else if(b?.dataset.key)press(b.dataset.key);
+});
 new ResizeObserver(()=>requestAnimationFrame(reportBounds)).observe(document.querySelector('main'));
 paint();Keyboard.ready();

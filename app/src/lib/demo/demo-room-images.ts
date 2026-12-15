@@ -225,7 +225,7 @@ export async function demoMutateBackground(roomId: string, method: 'POST' | 'DEL
     asset.manual.own = asset.manual.own.filter(value => value !== key);
     if (file) asset.manual.own.push(key);
   }
-  if (!asset) throw new Error('No day picture');
+  if (!asset) throw new Error(m.rimg_manual_s_missing_light());
   registerDemoPicture(asset.assetId, asset.variants);
   demoAssignRoomImage(roomId, asset.assetId);
   const hero = { assetId: asset.assetId, focus: asset.focus };
@@ -334,13 +334,13 @@ export function createDemoRoomImageApi(): RoomImageApi {
 
     getJob: async (jobId) => {
       const entry = jobs.get(jobId);
-      if (!entry) throw new Error('Der Demo-Auftrag ist abgelaufen.');
+      if (!entry) throw new Error(m.rimg_term_expired());
       return { ...entry.job };
     },
 
     retryJob: async (jobId, request) => {
       const entry = jobs.get(jobId);
-      if (!entry) throw new Error('Der Demo-Auftrag ist abgelaufen.');
+      if (!entry) throw new Error(m.rimg_term_expired());
       clearTimers(entry);
       const job = baseJob(entry.job.kind, request.clientRequestId, 2);
       const retried: DemoJob = { job, room: entry.room, timers: [] };
@@ -364,7 +364,7 @@ export function createDemoRoomImageApi(): RoomImageApi {
 
     cancelJob: async (jobId) => {
       const entry = jobs.get(jobId);
-      if (!entry) throw new Error('Der Demo-Auftrag ist abgelaufen.');
+      if (!entry) throw new Error(m.rimg_term_expired());
       clearTimers(entry);
       entry.job.status = 'cancelled';
       entry.job.phase = 'complete';
@@ -384,7 +384,7 @@ export function createDemoRoomImageApi(): RoomImageApi {
 
     publishJob: async (jobId): Promise<RoomImageAsset> => {
       const entry = jobs.get(jobId);
-      if (!entry) throw new Error('Der Demo-Auftrag ist abgelaufen.');
+      if (!entry) throw new Error(m.rimg_term_expired());
       const focus = entry.job.focus ?? DEFAULT_FOCUS;
       const asset: RoomImageAsset = {
         assetId: `demo-${entry.room}`,

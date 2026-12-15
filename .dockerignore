@@ -8,6 +8,8 @@
 **/node_modules
 **/dist
 **/dist-demo
+**/dist-pages-*
+.pages
 **/.vite
 app/public/mdi-icons
 app/src/paraglide

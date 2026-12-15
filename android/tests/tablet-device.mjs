@@ -49,9 +49,12 @@ try {
   await shell.eval('document.querySelector("#search").select()');await keyboard.click('[data-key="ä"]');await shell.until('document.querySelector("#search").value==="ä"');await keyboard.click('[data-key=backspace]');await shell.until('document.querySelector("#search").value===""');
   for(const key of ['c','h','a','t'])await keyboard.click(`[data-key="${key}"]`);await shell.until('query==="chat"');assert.equal(await shell.eval('document.body.classList.contains("keyboard")'),true);capture('keyboard');passed('umlauts, selection replacement, delete and keyboard-aware tablet layout');
   await keyboard.click('[data-key=hide]');await shell.until('!document.body.classList.contains("keyboard")');
-  await shell.eval('native("adminAction",{name:"android"})');await shell.until('document.querySelector("#pinForm")!==null');await delay(300);assert.equal(await shell.eval('state.admin'),false);passed('Android administration is gated by native PIN authorization');
-  await shell.click('#pin');await delay(500);await keyboard.until('password===true');assert.equal(await keyboard.eval('document.querySelectorAll("#suggestions [data-word]").length'),0);passed('password input disables surrounding-text suggestions');
-  await keyboard.click('[data-key=hide]');await shell.click('[data-action=cancelDialog]');
+  await shell.eval('window.openPanel("settings")');await shell.until('document.querySelector("[data-action=admin]")!==null');
+  await shell.click('[data-action=admin]');await shell.until('document.querySelector("#pinForm")!==null');assert.equal(await shell.eval('state.admin'),false);passed('Android settings are gated by native PIN authorization');
+  await shell.click('[data-pin-key="1"]');await shell.click('[data-pin-key="2"]');await shell.click('[data-pin-key="delete"]');
+  assert.equal(await shell.eval('$("#pin").value==="1" && $(".pin-digits").textContent==="●"'),true);
+  assert.equal(await shell.eval('!document.body.classList.contains("keyboard")'),true);passed('the inline PIN keypad masks digits and keeps the background full height');
+  await shell.click('[data-action=cancelDialog]');await shell.until('!document.querySelector("#pinForm")');
   await shell.eval(`native('volume',{value:${original.volume}});native('brightness',{value:${original.brightness}});${original.auto?'native("auto");':''}window.openPanel('store')`);await delay(400);
   evidence.result='passed';capture('final');
 } catch(error) {evidence.result='failed';evidence.error=error.message;process.exitCode=1;}

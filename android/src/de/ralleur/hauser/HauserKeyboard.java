@@ -21,19 +21,32 @@ public final class HauserKeyboard extends InputMethodService {
     private final Rect keyboardBounds=new Rect();
     private final Handler handler=new Handler(Looper.getMainLooper());
     private boolean ready,password;
-    @Override public void onCreate(){setTheme(android.R.style.Theme_DeviceDefault_InputMethod);WebView.setDataDirectorySuffix("hauser-keyboard");WebView.setWebContentsDebuggingEnabled(BuildConfig.PROTOTYPE);super.onCreate();}
+    @Override public void onCreate(){
+        setTheme(android.R.style.Theme_DeviceDefault_InputMethod);
+        WebView.setDataDirectorySuffix("hauser-keyboard");
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.PROTOTYPE);
+        super.onCreate();
+
+        // Keep the IME window at the screen edge so its insets reach the app below.
+        // Apply the navigation padding to the keyboard contents inside that window.
+        getWindow().getWindow().setDecorFitsSystemWindows(false);
+    }
     @Override public View onCreateInputView(){
         web=LocalSurface.create(this,"Keyboard",new Bridge());
         int id=getResources().getIdentifier(getResources().getConfiguration().orientation==2?"tablet_keyboard_landscape_height":"tablet_keyboard_portrait_height","dimen",getPackageName());
         FrameLayout container=new FrameLayout(this);container.addView(web,new FrameLayout.LayoutParams(-1,getResources().getDimensionPixelSize(id)));
-        container.setOnApplyWindowInsetsListener((view,insets)->{android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.navigationBars());view.setPadding(bars.left,0,bars.right,bars.bottom);return new WindowInsets.Builder(insets).setInsets(WindowInsets.Type.navigationBars(),android.graphics.Insets.NONE).build();});
-        container.requestApplyInsets();
+        container.setOnApplyWindowInsetsListener((view,insets)->{
+            int navigation=WindowInsets.Type.navigationBars()|WindowInsets.Type.tappableElement();
+            android.graphics.Insets bars=insets.getInsets(navigation);
+            view.setPadding(bars.left,0,bars.right,bars.bottom);
+            return WindowInsets.CONSUMED;
+        });
         web.loadUrl(LocalSurface.ORIGIN+"/keyboard.html");return container;
     }
     @Override public boolean onEvaluateFullscreenMode(){return false;}
     @Override public void onStartInput(EditorInfo info,boolean restarting){super.onStartInput(info,restarting);int variation=info.inputType&InputType.TYPE_MASK_VARIATION;password=(info.inputType&InputType.TYPE_MASK_CLASS)==InputType.TYPE_CLASS_NUMBER?variation==InputType.TYPE_NUMBER_VARIATION_PASSWORD:variation==InputType.TYPE_TEXT_VARIATION_PASSWORD||variation==InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD||variation==InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD;}
-    @Override public void onStartInputView(EditorInfo info,boolean restarting){super.onStartInputView(info,restarting);floatingWindow();configure();}
-    private void floatingWindow(){
+    @Override public void onStartInputView(EditorInfo info,boolean restarting){super.onStartInputView(info,restarting);styleWindow();configure();}
+    private void styleWindow(){
         Window window=getWindow().getWindow();
         window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         window.setFormat(PixelFormat.TRANSLUCENT);
@@ -45,9 +58,8 @@ public final class HauserKeyboard extends InputMethodService {
         for(View view=web;view!=null;){view.setBackgroundColor(Color.TRANSPARENT);ViewParent parent=view.getParent();view=parent instanceof View?(View)parent:null;}
     }
     @Override public void onComputeInsets(Insets insets){
-        // A floating keyboard overlays the app; it does not reserve a bottom band.
-        int height=getWindow().getWindow().getDecorView().getHeight();
-        insets.contentTopInsets=height;insets.visibleTopInsets=height;
+        // Report the full input frame so Android can move the app's focused editor above it.
+        super.onComputeInsets(insets);
         insets.touchableInsets=Insets.TOUCHABLE_INSETS_REGION;
         insets.touchableRegion.setEmpty();
         if(web!=null&&!keyboardBounds.isEmpty()){

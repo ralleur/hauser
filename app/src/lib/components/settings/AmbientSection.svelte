@@ -7,7 +7,8 @@
   import Icon from '../Icon.svelte';
   import SettingsCardHead from './SettingsCardHead.svelte';
   import WeatherSourceSettings from './WeatherSourceSettings.svelte';
-  import { originOf, requestAmbient, requestAmbientEdit, requestAmbientPreview, requestDeepNightPreview } from '../../state/ambient.svelte.ts';
+  import StandbyDisplaySettings from './StandbyDisplaySettings.svelte';
+  import { standbyDisplay, originOf, requestAmbient, requestAmbientEdit, requestAmbientPreview, requestDeepNightPreview } from '../../state/ambient.svelte.ts';
   import { parseAmbientMapCoordinate, type AmbientMapPlace } from '../../state/ambient-map-client.ts';
   import {
     settingsValues,
@@ -48,7 +49,7 @@
      Die Einstellungen sind die einzige Stelle, die Quelle und Label kennt;
      deshalb der Adminstatus. Der Abruf startet sofort, blockiert aber nichts —
      die Sektion ist ohne ihn vollständig bedienbar. */
-  $effect(() => { ensureAmbientMapStatus({ immediate: true, admin: true }); });
+  $effect(() => { if (!standbyDisplay.shared) ensureAmbientMapStatus({ immediate: true, admin: true }); });
 
   let manualOpen = $state(false);
   /* Alles außer Schalter und Zustand ist Einrichtung, keine tägliche
@@ -153,6 +154,7 @@
   }
 </script>
 
+<StandbyDisplaySettings />
 <div class="settings-group">
   <WeatherSourceSettings />
   <SettingsCardHead icon="i-sleep" tint="cool"
@@ -167,6 +169,7 @@
     <button class="secondary-btn pressable" type="button" onclick={(e) => requestAmbient(originOf(e.currentTarget))}>{m.sys_start_now()}</button>
   </div>
 
+  {#if !standbyDisplay.shared}
   <!-- Ruhebild anpassen (R63): derselbe Editor wie der lange Druck auf den
        Sperrbildschirm — von hier aus auch im Bedienen-Modus erreichbar. -->
   <div class="settings-row" data-setting-id="standby-layout">
@@ -177,6 +180,8 @@
     </div>
     <button class="secondary-btn pressable" type="button" onclick={() => requestAmbientEdit()}>{m.sys_configure()}</button>
   </div>
+
+  {/if}
 
   <!-- Wer den Lockscreen nicht will, schaltet ihn hier ganz ab; wer ihn will,
        bestimmt die Wartezeit. Beides gerätelokal — dasselbe Muster wie die
@@ -211,6 +216,7 @@
     </button>
   </div>
 
+  {#if !standbyDisplay.shared}
   <div class="settings-row" data-setting-id="ambient-deep-night">
     <span class="settings-row-icon"><Icon name="i-weather-night" cls="icon icon-md" /></span>
     <div class="settings-row-text">
@@ -322,8 +328,10 @@
       <span class="settings-switch-knob"></span>
     </button>
   </div>
+  {/if}
 </div>
 
+{#if !standbyDisplay.shared}
 <!-- ── Stadtplan-Hintergrund ──
      Der Schalter ist gerätelokal, Standort und Asset sind zentral. Kein
      Schritt blockiert: der Server nimmt einen Auftrag an und antwortet sofort;
@@ -513,3 +521,4 @@
   {m.sys_map_license()}
   <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">openstreetmap.org/copyright</a>
 </p>
+{/if}

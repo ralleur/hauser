@@ -32,6 +32,16 @@ function dispatchCoverCommand(
   patch: Partial<CoverValue>,
 ): void {
   const { devices, groups } = deviceManager.config;
+  if (domain === 'cover') {
+    const current = runtime.reported(entityId) as CoverValue | undefined;
+    if (runtime.connectionStatus !== 'connected' || !current || current.available === false) return;
+    if ((service === 'set_cover_position' && (!current.supportsPosition || current.measuredPosition == null))
+        || (service === 'open_cover' && !current.supportsOpen)
+        || (service === 'close_cover' && !current.supportsClose)
+        || (service === 'stop_cover' && !current.supportsStop)
+        || (service === 'set_cover_tilt_position' && (!current.supportsTilt || current.tiltUnknown))
+        || (service.endsWith('_tilt') && !current.supportsTiltButtons)) return;
+  }
   if (domain === 'cover' && service !== 'stop_cover'
       && (devices[entityId]?.coverConfirm || groups[entityId]?.members.some((id) => devices[id]?.coverConfirm))
       && !confirmCoverMovement(entityId, service, data.position ?? data.tilt_position)) return;
@@ -47,6 +57,7 @@ export function coverCommand(entityId: string, domain: 'cover' | 'valve', action
   dispatchCoverCommand(entityId, domain, service, {}, patch);
 }
 export function setCoverPosition(entityId: string, domain: 'cover' | 'valve', pct: number): void {
+  if (!Number.isFinite(pct)) return;
   const position = Math.min(100, Math.max(0, Math.round(pct)));
   const service = domain === 'cover' ? 'set_cover_position' : 'set_valve_position';
   dispatchCoverCommand(entityId, domain, service, { position }, { position, on: position > 0 });
@@ -61,11 +72,10 @@ export function coverTiltCommand(entityId: string, action: 'open' | 'close'): vo
   dispatchCoverCommand(entityId, 'cover', `${action}_cover_tilt`, {}, { tilt: action === 'open' ? 100 : 0 });
 }
 
-export function setCoverConfirmation(entityId: string, enabled: boolean): void {
+export function setCoverFabric(entityId: string, fabric: 'roll' | 'screen'): void {
   const config = cloneDeviceConfig(deviceManager.config);
   const entry = config.devices[entityId] ?? {};
-  if (enabled) entry.coverConfirm = true;
-  else delete entry.coverConfirm;
+  entry.coverFabric = fabric;
   config.devices[entityId] = entry;
   updateConfig(config);
 }

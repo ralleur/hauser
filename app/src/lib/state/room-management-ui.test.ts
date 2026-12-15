@@ -43,9 +43,10 @@ describe('room management UI contracts', () => {
     expect(setupWizard).toMatch(/catch \(error\) \{\s+suggestion = previousSuggestion;/);
   });
 
-  it('does not block embedded room saves on an incomplete Jellyfin session', () => {
+  it('guards pending display changes but allows embedded saves without a Jellyfin session', () => {
+    expect(setupWizard).toContain('<StandbyDisplaySettings bind:pending={displayPending} />');
     expect(setupWizard).toContain('if (!embedded && jellyfinEnabled && !jellyfinSession)');
-    expect(setupWizard).toContain("disabled={status === 'activating' || (!embedded && jellyfinEnabled && !jellyfinSession)}");
+    expect(setupWizard).toContain("disabled={displayPending || status === 'activating' || (!embedded && jellyfinEnabled && !jellyfinSession)}");
   });
 
   it('refreshes the active household cache before leaving after a room save', () => {

@@ -737,6 +737,7 @@ describe('productive household bootstrap cutover', () => {
       .map((path) => relative(appRoot, path).replaceAll('\\', '/'))
       .sort();
     const expectedGraph = [
+      'src/lib/adapter/display-session.ts',
       'src/lib/config/household-config-compiler.ts',
       'src/lib/config/household-config-runtime.ts',
       'src/lib/config/household-config-schema.ts',
@@ -764,6 +765,15 @@ describe('productive household bootstrap cutover', () => {
     expect(source).not.toContain('initTheme()');
     expect(appSource.match(/\binitTheme\(\)/g)).toHaveLength(1);
     expect(source).not.toContain('bootstrapSharedConfig()');
+    const displayCheck = source.indexOf('await displaySession()');
+    const privateRecording = source.indexOf("if (session.mode === 'private') initRecordingMode()");
+    const limitedDisplay = source.indexOf("if (session.mode !== 'private')");
+    expect(displayCheck).toBeGreaterThanOrEqual(0);
+    expect(displayCheck).toBeLessThan(privateRecording);
+    expect(privateRecording).toBeLessThan(limitedDisplay);
+    expect(limitedDisplay).toBeLessThan(source.indexOf('mount(LimitedDisplay,'));
+    expect(source.indexOf('mount(LimitedDisplay,')).toBeLessThan(source.indexOf('await mountSetup('));
+    expect(source.indexOf('mount(LimitedDisplay,')).toBeLessThan(source.indexOf('mountMinimalShell(document.body)'));
     expect(source).toContain("import('./App.svelte')");
     expect(source).toContain('bootstrapHouseholdConfigFirstPaint');
     expect(source).toMatch(/scheduleValidation:\s*afterFirstPaint/);

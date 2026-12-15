@@ -72,7 +72,7 @@
       ? t.ep
         ? `${t.resume ? m.library_continue() : m.library_play()} · S${t.season} E${t.ep.n}`
         : m.library_loading_episodes()
-      : t.resume ? `Weiterschauen · ${fmtResume(t.pos, t.dur)}` : m.library_play());
+      : t.resume ? `${m.library_continue()} · ${fmtResume(t.pos, t.dur)}` : m.library_play());
 
   const season = $derived(item?.seasons?.find((s) => s.n === appState.library.season));
 
@@ -146,7 +146,7 @@
           {#each item.seasons! as s (s.n)}
             <button class="season-pill pressable" class:is-active={s.n === appState.library.season}
                     type="button" role="radio" aria-checked={s.n === appState.library.season}
-                    onclick={() => { appState.library.season = s.n; }}>Staffel {s.n}</button>
+                    onclick={() => { appState.library.season = s.n; }}>{m.library_season()} {s.n}</button>
           {/each}
         </div>
         <div class="episode-list">

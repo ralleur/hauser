@@ -41,6 +41,17 @@ after_healthy() {
 docker compose up -d --no-build
 after_healthy
 docker compose exec -T hauser node container/healthcheck.mjs
+docker compose exec -T hauser sh -ec '
+  for tool in sculta jolteon; do
+    test -x "./bin/$tool"
+    test -s "./licenses/$tool.txt"
+  done
+  for file in licenses/NOTICE server/room-scenes.mjs server/room-scene-render.mjs \
+      room-image-contract/scene/model.js room-image-contract/scene/mounting.js; do
+    test -s "$file"
+  done
+'
+printf 'scene_runtime_and_licenses=PASS\n'
 docker compose exec -T hauser node -e '
   fetch("http://127.0.0.1:4173/api/health")
     .then((response) => response.json())

@@ -38,53 +38,65 @@
   transition: opacity var(--duration-dusk) var(--ease-in-out);
   pointer-events: none;
 }
-.hero-device-label {
-  position: absolute;
-  translate: -50% calc(var(--touch-min) * 0.5 + var(--space-1));
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--color-surface-1) 82%, transparent);
-  color: var(--color-text-primary);
-  font-size: var(--text-xs);
-  font-weight: var(--font-weight-medium);
-  white-space: nowrap;
-  box-shadow: var(--elevation-card-shadow);
-  opacity: 0;
-  transition: opacity var(--duration-dusk) var(--ease-in-out);
-  pointer-events: none;
-}
-.hero-device-label.is-lamp { translate: -50% -50%; }
-.room-hero-targets.is-revealed .hero-device-target::after,
-.room-hero-targets.is-revealed .hero-device-label {
+.room-hero-targets.is-revealed .hero-device-target::after {
   opacity: 1;
   transition: opacity var(--duration-enter) var(--ease-out);
 }
-/* Bildsteuerung (ralleur/hauser#42): ein Tipp aufs Bild zeigt mit den
-   Namen auch den Weg zurück zur Leiste. */
-.image-control-hint {
+.hero-device-help {
   position: absolute;
-  z-index: 2;
-  left: 50%;
-  top: 50%;
-  translate: -50% -50%;
-  max-width: min(90%, 32rem);
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-xl);
-  background: color-mix(in srgb, var(--color-surface-1) 86%, transparent);
-  color: var(--color-text-primary);
-  text-align: center;
-  box-shadow: var(--elevation-card-shadow);
-  opacity: 0;
-  transition: opacity var(--duration-dusk) var(--ease-in-out);
+  inset: calc(var(--bar-top) + var(--space-3)) var(--space-3) calc(var(--bar-bottom) + var(--space-3));
+  gap: var(--space-2);
   pointer-events: none;
 }
-.image-control-hint.is-revealed { opacity: 1; transition: opacity var(--duration-enter) var(--ease-out); }
+.is-phone .hero-device-help { inset: var(--space-3); }
+.hero-device-help > * {
+  position: absolute;
+  visibility: hidden;
+  width: max-content;
+  max-width: 100%;
+  color: var(--color-text-primary);
+  text-align: center;
+  font-size: var(--text-sm);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-xl);
+  overflow-wrap: anywhere;
+}
+.hero-device-label, .hero-empty {
+  background: color-mix(in srgb, var(--color-surface-1) 92%, transparent);
+  box-shadow: var(--elevation-card-shadow);
+}
+.hero-device-label {
+  display: grid;
+  max-width: min(100%, calc(var(--touch-min) * 5));
+  font-size: var(--text-xs);
+}
+.hero-device-label strong { font-weight: var(--font-weight-semibold); }
+.hero-device-help .image-control-hint {
+  min-height: var(--touch-min);
+  padding-inline: var(--space-4);
+  border: 1px solid var(--pill-border);
+  border-radius: var(--radius-full);
+  box-shadow: var(--pill-edge);
+  background: var(--glass-face, var(--color-surface-1));
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  font-weight: var(--font-weight-medium);
+  pointer-events: auto;
+}
+.hero-config-hitarea {
+  background: transparent;
+  padding: 0;
+  border: 0;
+}
+.hero-config-hitarea:focus-visible, .room-sheet-image-area:focus-visible {
+  outline: 2px solid var(--color-accent-warm);
+  outline-offset: calc(-1 * var(--space-1));
+}
 /* Schmaler Streifen am linken Rand: von dort ins Bild gewischt, kommt die
    Leiste herein. Waagrechte Wische gehören ihm, senkrechte dem Bild. */
 .image-edge-pull {
   position: absolute;
-  z-index: 2;
+  z-index: 1;
   inset-block: 0;
   inset-inline-start: 0;
   width: var(--touch-min);

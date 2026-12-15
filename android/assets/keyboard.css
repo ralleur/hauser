@@ -6,5 +6,5 @@ html { --color-text-primary:var(--glass-text); --color-text-secondary:var(--glas
 
 body.numeric main { max-width:var(--tablet-device-width); }
 
-/* Only the keyboard card paints a surface; the app continues behind it. */
-main { height:calc(100% - var(--space-4)); margin:var(--space-2) auto; border-bottom:1px solid var(--overlay-border); border-radius:var(--tablet-panel-radius); backdrop-filter:blur(var(--glass-blur-radius)) saturate(var(--glass-saturation)); }
+/* The glass tint uses a dark backing for legibility over other apps. */
+main { height:calc(100% - var(--space-4)); margin:var(--space-2) auto; border-bottom:1px solid var(--overlay-border); border-radius:var(--tablet-panel-radius); background:linear-gradient(var(--tablet-panel),var(--tablet-panel)),var(--color-surface-0); }

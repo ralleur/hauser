@@ -2,9 +2,12 @@
   import { onMount } from 'svelte';
   import CameraFeed from './CameraFeed.svelte';
   import { cameraPopup, resetCameraPopupTriggers } from '../state/camera-popup.svelte.ts';
+  import { standbyDisplay } from '../state/ambient.svelte.ts';
   import { m } from '../../paraglide/messages.js';
   let dialog: HTMLDialogElement;
-  const active = $derived(cameraPopup.active);
+  const active = $derived(standbyDisplay.shared ? null : cameraPopup.active);
+  // Ein unterdrückter Auslöser darf beim späteren Wechsel zu Privat nicht nachholen.
+  $effect(() => { if (standbyDisplay.shared && cameraPopup.active) close(); });
   function close() { cameraPopup.active = null; }
   onMount(() => {
     const changed = () => { close(); resetCameraPopupTriggers(); };

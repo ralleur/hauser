@@ -7,6 +7,8 @@ export let IS_DEMO = import.meta.env?.VITE_DEMO === '1';
 export const RECORDING_HOME_COORDS = { latitude: 50.9367, longitude: 6.9470 };
 
 export const demoSeeds: {
+  clock?: () => Date;
+  lights?: Record<string, number>;
   energy?: typeof import('./demo-mode.ts').demoEnergySeed;
   todo?: typeof import('./demo-mode.ts').demoTodoSeed;
   people?: typeof import('./demo-mode.ts').DEMO_REMINDER_PERSONS;

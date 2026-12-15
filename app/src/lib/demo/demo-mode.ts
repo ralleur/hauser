@@ -14,7 +14,11 @@
    ============================================ */
 
 import { m } from '../../paraglide/messages.js';
-import { demoMessage } from './demo-locale.ts';
+import {
+  applyDemoDefaultLocale, demoLabel, demoListItems, demoListTitle, demoStores, type DemoMessage,
+} from './demo-locale.ts';
+import { DEMO_ROOM_NAMES, DEMO_ENTITY_NAMES, DEMO_LOAD_NAMES } from './demo-names.ts';
+import { DEMO_COVERS } from './demo-covers.ts';
 import demoHouseholdConfig from '../../../config/households/current-v1.json';
 import { HOUSEHOLD_SCHEMA_VERSION } from '../config/household-config-schema.ts';
 import { IS_DEMO, RECORDING_DEMO, demoSeeds } from './recording-mode.ts';
@@ -29,45 +33,25 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
 
 const nowIso = () => new Date().toISOString();
 
-const demoShoppingConfig = {
+const demoShoppingConfig = () => ({
   version: 1,
-  stores: [
-    { id: 'walmart', label: 'Walmart', categories: [], entityId: 'todo.walmart' },
-    { id: 'carrefour', label: 'Carrefour', categories: [], entityId: 'todo.carrefour' },
-    { id: 'tesco', label: 'Tesco', categories: [], entityId: 'todo.tesco' },
-  ],
-};
+  stores: demoStores.map(store => ({
+    id: store.id, label: store.label(), categories: [], entityId: 'todo.' + store.id,
+  })),
+});
+
+export function translateDemoStores(stores: { id: string; label: string }[]): void {
+  for (const store of stores) {
+    const sample = demoStores.find(item => item.id === store.id);
+    if (sample) store.label = demoLabel(store.label, sample.label, sample.previous);
+  }
+}
 
 export const DEMO_REMINDER_PERSONS = RECORDING_DEMO ? RECORDING_PEOPLE : [
   { id: 'mia', label: 'Mia', color: 'gruen' },
   { id: 'leo', label: 'Leo', color: 'gelb' },
   { id: 'beide', label: null, color: 'gelbgruen' },
 ];
-
-/* Die Haushaltskonfiguration ist Referenzdaten und deshalb deutsch benannt.
-   Der Einstellungs-Screen liest die Räume und Geräte direkt daraus — in der
-   Demo werden die Namen darum hier übersetzt, damit sie zur restlichen
-   Oberfläche passen. Räume und Lichter teilen ihre Katalogschlüssel mit
-   demo-names.ts, das dieselben Namen im Runtime-Raummodell setzt. */
-const DEMO_ROOM_NAMES: Readonly<Record<string, () => string>> = {
-  wohnzimmer: m.demo_room_wohnzimmer,
-  kinderzimmer: m.demo_room_kinderzimmer,
-  schlafzimmer: m.demo_room_schlafzimmer,
-  bad: m.demo_room_bad,
-  kueche: m.demo_room_kueche,
-  flur: m.demo_room_flur,
-};
-
-const DEMO_ENTITY_NAMES: Readonly<Record<string, () => string>> = {
-  'light.wohnzimmer_kugellampen': m.demo_device_kugellampen,
-  'light.wohnzimmer_esstisch': m.demo_device_esstisch,
-  'light.wohnzimmer_tv': m.demo_device_kugel_tv,
-  'light.wohnzimmer_fensterlampe': m.demo_device_kugel_fenster,
-  'light.schlafzimmer_bett': m.demo_device_bett,
-  'light.schlafzimmer_schreibtisch': m.demo_device_schreibtisch,
-  'light.bad_spiegel': m.demo_device_spiegel,
-  'light.kueche_ledleiste': m.demo_device_ledfridge,
-};
 
 /* Klima, Temperatur und Kamera heißen in jedem Raum gleich — über die Rolle
    statt über je eine Entity-ID. */
@@ -82,18 +66,20 @@ function publicDemoHouseholdConfig() {
     ...demoHouseholdConfig,
     rooms: demoHouseholdConfig.rooms.map((room) => ({
       ...room,
-      name: DEMO_ROOM_NAMES[room.id] ? demoMessage(DEMO_ROOM_NAMES[room.id]) : room.name,
+      name: DEMO_ROOM_NAMES[room.id]?.() ?? room.name,
       visibleEntities: [
         ...room.visibleEntities,
         ...(room.id === 'kinderzimmer' ? [
-          { id: 'nachtlicht', name: demoMessage(m.demo_device_nachtlicht), entityId: 'light.demo_nachtlicht_kinderzimmer', role: 'light' },
-          { id: 'deckenlampe', name: demoMessage(m.demo_device_deckenlampe), entityId: 'light.demo_deckenlampe_kinderzimmer', role: 'light' },
+          { id: 'nachtlicht', name: m.demo_device_nachtlicht(), entityId: 'light.demo_nachtlicht_kinderzimmer', role: 'light' },
+          { id: 'deckenlampe', name: m.demo_device_deckenlampe(), entityId: 'light.demo_deckenlampe_kinderzimmer', role: 'light' },
         ] : []),
       ].map((entity) => ({
         ...entity,
-        name: (DEMO_ENTITY_NAMES[entity.entityId] ?? DEMO_ROLE_NAMES[entity.role])
-          ? demoMessage(DEMO_ENTITY_NAMES[entity.entityId] ?? DEMO_ROLE_NAMES[entity.role]) : entity.name,
+        name: (DEMO_ENTITY_NAMES[entity.entityId] ?? DEMO_ROLE_NAMES[entity.role])?.() ?? entity.name,
       })),
+    })),
+    mediaTargets: demoHouseholdConfig.mediaTargets.map(target => ({
+      ...target, name: DEMO_ROOM_NAMES[target.roomId]?.() ?? target.name,
     })),
     navigation: demoHouseholdConfig.navigation.filter((item) => item.target.id !== 'songs'),
     enabledModules: demoHouseholdConfig.enabledModules.filter((id) => id !== 'songs'),
@@ -106,6 +92,11 @@ function publicDemoHouseholdConfig() {
       ...demoHouseholdConfig.energy,
       sensors: {
         ...demoHouseholdConfig.energy.sensors,
+        consumptionPower: demoHouseholdConfig.energy.sensors.consumptionPower.map(load => ({
+          ...load,
+          name: DEMO_LOAD_NAMES[load.id]?.() ?? load.name,
+          ...(load.group && { group: m.demo_load_switches() }),
+        })),
         productionPower: DEMO_PV_POWER_ENTITY,
         batteryLevel: DEMO_BATTERY_LEVEL_ENTITY,
         batteryPower: DEMO_BATTERY_POWER_ENTITY,
@@ -130,72 +121,101 @@ const DEMO_BATTERY_POWER_ENTITY = 'sensor.demo_akku_leistung';
 /* Das Personen-Präfix ist Zuordnung, kein Text: es steuert Sektion und
    Post-it-Farbe und wird vor der Anzeige entfernt (reminders.ts). Deshalb
    steht es hier und nicht im Katalog. */
-function demoReminder(id: string, title: string, completed: boolean) {
+function reminderTitle(person: string, title: DemoMessage): DemoMessage {
+  return (_, options) => `${person} - ${title({}, options)}`;
+}
+
+const reminderTitles: Record<string, DemoMessage> = {
+  'demo-1': reminderTitle('Mia', m.demo_todo_bike_light),
+  'demo-2': reminderTitle('Leo', m.demo_todo_filter),
+  'demo-3': reminderTitle('Beide', m.demo_todo_garage),
+  'demo-4': reminderTitle('Mia', m.demo_todo_plants),
+  'demo-5': reminderTitle('Leo', m.demo_todo_window),
+  'demo-6': reminderTitle('Beide', m.demo_todo_cellar),
+  ...(RECORDING_DEMO && {
+    'demo-7': reminderTitle('Emma', m.demo_todo_plants),
+    'demo-8': reminderTitle('Emma', m.demo_todo_bike_light),
+  }),
+};
+
+function demoReminder(id: string, title: string, due: string | null = null) {
   return {
-    id, title, completed,
-    due: null, description: null, priority: null,
+    id, title, completed: id === 'demo-6', due, description: null, priority: null,
     created: nowIso(), edited: nowIso(), source: 'hmi',
   };
 }
 
-function demoReminders() {
-  return {
-    version: 1,
-    updatedAt: nowIso(),
-    items: [
-      demoReminder('demo-1', `Mia - ${demoMessage(m.demo_todo_bike_light)}`, false),
-      demoReminder('demo-2', `Leo - ${demoMessage(m.demo_todo_filter)}`, false),
-      demoReminder('demo-3', `Beide - ${demoMessage(m.demo_todo_garage)}`, false),
-      demoReminder('demo-4', `Mia - ${demoMessage(m.demo_todo_plants)}`, false),
-      demoReminder('demo-5', `Leo - ${demoMessage(m.demo_todo_window)}`, false),
-      demoReminder('demo-6', `Beide - ${demoMessage(m.demo_todo_cellar)}`, true),
-      ...(RECORDING_DEMO ? [
-        demoReminder('demo-7', `Emma - ${demoMessage(m.demo_todo_plants)}`, false),
-        demoReminder('demo-8', `Emma - ${demoMessage(m.demo_todo_bike_light)}`, false),
-      ] : []),
-    ],
-  };
-}
+let sessionReminders: ReturnType<typeof demoReminder>[] | undefined;
+const editedTitles = new Set<string>();
+let nextReminder = 0;
 
-/** A language change updates sample titles without resetting completed tasks. */
+/** Only the sample text can change. IDs, people, due dates and history survive a switch. */
 export function translateDemoReminderTitles<T extends { id: string; title: string }>(items: readonly T[]): T[] {
-  const titles = new Map(demoReminders().items.map(item => [`hmi:family-reminders:${item.id}`, item.title]));
-  return items.map(item => ({ ...item, title: titles.get(item.id) ?? item.title }));
+  return items.map(item => {
+    const id = item.id.replace(/^hmi:family-reminders:/, '');
+    const [source, uid] = id.split(':');
+    if (uid) return { ...item, title: demoListTitle(source, { id: uid, title: item.title }) };
+    if (editedTitles.has(id)) return item;
+    return { ...item, title: demoLabel(item.title, reminderTitles[id]) };
+  });
 }
 
-/* Die Einkaufsliste liest `todo.*`-Listen über das Backend (shopping-lists.ts).
-   In der Demo füttern diese Startwerte das FakeBackend; die IDs müssen zur
-   Ladenzuordnung in demoShoppingConfig passen. */
+function demoReminders(path: string, method: string, body?: string): Response {
+  sessionReminders ??= Object.entries(reminderTitles).map(([id, message]) => demoReminder(id, message()));
+  if (method === 'GET') return json({ version: 1, updatedAt: nowIso(), items: translateDemoReminderTitles(sessionReminders) });
+  const [, id, action] = path.slice('/api/reminders'.length).split('/');
+  const item = sessionReminders.find(entry => entry.id === id);
+  const input = body ? JSON.parse(body) : {};
+  if (method === 'POST' && !id && typeof input.title === 'string') {
+    const label = input.label ?? input.who;
+    const title = input.title.startsWith(label + ' - ') ? input.title : `${label} - ${input.title}`;
+    sessionReminders.push(demoReminder(`own-${++nextReminder}`, title, input.due ?? null));
+  } else if (item && method === 'DELETE') {
+    sessionReminders = sessionReminders.filter(entry => entry !== item);
+  } else if (item && method === 'POST' && action === 'complete') {
+    item.completed = true;
+    item.edited = nowIso();
+  } else if (item && method === 'PATCH' && typeof input.title === 'string') {
+    item.title = input.title;
+    item.due = input.due ?? null;
+    item.edited = nowIso();
+    editedTitles.add(id);
+  }
+  return json({ ok: true });
+}
+
 export function demoTodoSeed(): [string, { id: string; title: string; due: null; completed: boolean; description: null }[]][] {
   if (!IS_DEMO) return [];
-  const item = (id: string, title: string, completed = false) =>
-    ({ id, title, due: null, completed, description: null });
-  return [
-    ['todo.walmart', [
-      item('demo-a1', demoMessage(m.demo_shop_oat_milk)),
-      item('demo-a2', demoMessage(m.demo_shop_tomatoes)),
-      item('demo-a3', demoMessage(m.demo_shop_bread), true),
-    ]],
-    ['todo.carrefour', [
-      item('demo-r1', demoMessage(m.demo_shop_coffee)),
-      item('demo-r2', demoMessage(m.demo_shop_parmesan)),
-      item('demo-r3', demoMessage(m.demo_shop_olive_oil)),
-    ]],
-    ['todo.tesco', [
-      item('demo-d1', demoMessage(m.demo_shop_toothpaste)),
-      item('demo-d2', demoMessage(m.demo_shop_detergent)),
-    ]],
-  ];
+  return demoStores.map(store => {
+    const entityId = 'todo.' + store.id;
+    return [entityId, Object.entries(demoListItems[entityId]).map(([id, message]) => ({
+      id, title: message(), due: null, completed: id === 'demo-a3', description: null,
+    }))];
+  });
 }
 
 /* Der Songs-Screen erzeugt Musik über einen lokalen Generator-Dienst. In der
    Demo bleibt die Bibliothek leer — der Screen zeigt dann seinen eigenen
    Leerzustand, was ehrlicher ist als vorgetäuschte Wiedergabe. */
 const demoSongs = () => ({ songs: [] });
-const deletedDemoReminders = new Set<string>();
 
-export function demoResponse(path: string, method: string): Response | null {
-  if (path === '/api/commute' || path === '/api/admin/commute/preview') return json(recordingCommute());
+export function demoResponse(path: string, method: string, body?: string): Response | null {
+  if (path === '/api/weather') {
+    const now = new Date();
+    const offset = -now.getTimezoneOffset() * 60;
+    const local = (hours: number) => new Date(now.getTime() + (hours * 3600 + offset) * 1000).toISOString();
+    const temperatures = [17, 18, 18, 19, 19, 18, 17, 16, 15, 15, 14, 14, 13];
+    return json({
+      source: 'Demo', utc_offset_seconds: offset,
+      current: { temperature_2m: 18, weather_code: 1, wind_speed_10m: 8, precipitation: 0, relative_humidity_2m: 62 },
+      hourly: { time: temperatures.map((_, i) => local(i - 1).slice(0, 13) + ':00'),
+        temperature_2m: temperatures, weather_code: temperatures.map(() => 1) },
+      daily: { time: Array.from({ length: 7 }, (_, i) => local(24 * i).slice(0, 10)),
+        weather_code: [1, 2, 61, 2, 0, 1, 2], temperature_2m_max: [19, 20, 17, 18, 21, 22, 20],
+        temperature_2m_min: [10, 12, 11, 9, 10, 13, 12] },
+    });
+  }
+  if (path === '/api/commute' || path === '/api/admin/commute/preview') return json(recordingCommute(demoSeeds.clock?.()));
   if (path === '/api/admin/commute') {
     const status = recordingCommute();
     return json({ config: status.config, routes: [{ id: status.config.entryId, name: status.route!.name }], home: RECORDING_HOME });
@@ -204,7 +224,7 @@ export function demoResponse(path: string, method: string): Response | null {
     const status = recordingCommute();
     return json({ ...status.config.places, name: status.route!.name });
   }
-  if (RECORDING_DEMO && path === '/api/hotel-mode/status') return json({ enabled: false });
+  if (path === '/api/hotel-mode/status') return json({ enabled: false });
   if (path === '/api/health') {
     return method === 'GET'
       ? json({ ok: true, status: 'ready', schemaVersion: HOUSEHOLD_SCHEMA_VERSION }, 200, { 'cache-control': 'no-store' })
@@ -239,9 +259,9 @@ export function demoResponse(path: string, method: string): Response | null {
   if (path === '/api/admin/ambient-map/search') {
     return json({
       results: [
-        { label: 'Dortmund, Nordrhein-Westfalen, Deutschland', latitude: 51.5142, longitude: 7.4653 },
-        { label: 'Marseille, Bouches-du-Rhône, France', latitude: 43.2965, longitude: 5.3698 },
-        { label: 'Köln, Nordrhein-Westfalen, Deutschland', latitude: 50.9375, longitude: 6.9603 },
+        { label: `Dortmund, ${m.demo_location_nrw()}`, latitude: 51.5142, longitude: 7.4653 },
+        { label: m.demo_location_marseille(), latitude: 43.2965, longitude: 5.3698 },
+        { label: `${m.demo_location_cologne()}, ${m.demo_location_nrw()}`, latitude: 50.9375, longitude: 6.9603 },
       ],
     }, 200, { 'cache-control': 'no-store' });
   }
@@ -278,25 +298,22 @@ export function demoResponse(path: string, method: string): Response | null {
      Fallback-Pfad ausgelöst statt eine LLM-Antwort vorzutäuschen. Ohne diese
      Abkürzung liefe der Aufruf in wiederholte 404er. */
   if (path.startsWith('/ambient-llm')) {
-    return json({ error: 'Kein LLM-Dienst in der Demo.' }, 503);
+    return json({ error: m.demo_no_llm() }, 503);
   }
   if (path.startsWith('/api/ablage')) {
-    return json({ error: 'Die Ablage ist in der Demo nicht verfügbar.' }, 403);
+    return json({ error: m.demo_no_files() }, 403);
   }
   if (path.startsWith('/api/config')) {
     return method === 'GET'
-      ? json({ values: { 'hmi:backend': 'fake', 'hmi:shopping-config:v1': JSON.stringify(demoShoppingConfig), 'hmi:reminder-persons:v1': JSON.stringify(DEMO_REMINDER_PERSONS) } })
+      ? json({ values: {
+          'hmi:backend': 'fake',
+          'hmi:shopping-config:v1': JSON.stringify(demoShoppingConfig()),
+          'hmi:reminder-persons:v1': JSON.stringify(DEMO_REMINDER_PERSONS),
+          ...(!RECORDING_DEMO && { 'hmi:calendar-selected': JSON.stringify(['calendar.familie']) }),
+        } })
       : json({ ok: true });
   }
-  if (path.startsWith('/api/reminders')) {
-    if (method === 'GET') {
-      const reminders = demoReminders();
-      return json({ ...reminders, items: reminders.items.filter((item) => !deletedDemoReminders.has(item.id)) });
-    }
-    const item = path.match(/^\/api\/reminders\/(demo-\d+)$/);
-    if (method === 'DELETE' && item) deletedDemoReminders.add(item[1]);
-    return json({ ok: true });
-  }
+  if (path.startsWith('/api/reminders')) return demoReminders(path, method, body);
   if (path.startsWith('/api/songs')) {
     return method === 'GET' ? json(demoSongs()) : json({ ok: true });
   }
@@ -465,9 +482,9 @@ function demoDiscoverySnapshot() {
    Wer in der Demo selbst Geräte umsortiert, behält seinen Stand: vorbelegt
    wird nur, solange noch nichts gespeichert ist. */
 const DEMO_FAN_ENTITY = 'fan.demo_ventilator_wohnzimmer';
-/* Das Rollo der Demo hängt im Wohnzimmer — damit die zweite Ebene für Rollos
-   (Position, Neigung, Auf/Stopp/Zu) in der Demo zu sehen ist. */
-const DEMO_COVER_ENTITY = 'cover.demo_rollo_wohnzimmer';
+/* Nur das klassische Bild hat eine manuelle Fensterzone. Die dynamische
+   Szene liefert die Konturen der drei Scheiben selbst. */
+const DEMO_COVER_ENTITY = DEMO_COVERS.left.entityId;
 /* Der Schlüssel aus state/device-config.ts, hier als Text: ein Import zöge den
    Gerätemanager samt Katalog in den Startpfad, den der Cutover-Test klein
    hält. Der Test in demo-mode.test.ts hält beide Fassungen zusammen. */
@@ -598,21 +615,32 @@ export function installDemoDevices(storage: Pick<Storage, 'getItem' | 'setItem'>
     }
   } catch { /* ohne Speicher keine Vorbelegung, die Demo läuft trotzdem */ }
   try {
-    if (storage.getItem(DEMO_DEVICE_CONFIG_KEY) !== null) return;
-    storage.setItem(DEMO_DEVICE_CONFIG_KEY, JSON.stringify({
+    const stored = storage.getItem(DEMO_DEVICE_CONFIG_KEY);
+    const config = stored === null ? {
       version: 1,
-      devices: {
-        [DEMO_FAN_ENTITY]: { visible: true, roomId: 'schlafzimmer', name: 'Ceiling fan' },
-        [DEMO_COVER_ENTITY]: { visible: true, roomId: 'wohnzimmer', name: 'Blinds' },
-      },
+      devices: { [DEMO_FAN_ENTITY]: { visible: true, roomId: 'schlafzimmer' } },
       order: {},
-    }));
+    } : JSON.parse(stored);
+    // Older visits have only the left motor. Preserve names, fabrics,
+    // visibility and order, including a deliberately empty configuration.
+    if (config?.version !== 1 || !(config.devices?.[DEMO_COVER_ENTITY] || config.devices?.[DEMO_FAN_ENTITY])) return;
+    let added = false;
+    for (const { entityId } of Object.values(DEMO_COVERS)) {
+      if (Object.hasOwn(config.devices, entityId)) continue;
+      config.devices[entityId] = { visible: true, roomId: 'wohnzimmer' };
+      added = true;
+    }
+    if (added) storage.setItem(DEMO_DEVICE_CONFIG_KEY, JSON.stringify(config));
   } catch { /* ohne Speicher keine Vorbelegung, die Demo läuft trotzdem */ }
 }
 
 export function installDemoApi(): void {
   if (!IS_DEMO || typeof globalThis.fetch !== 'function') return;
   Object.assign(demoSeeds, { energy: demoEnergySeed, todo: demoTodoSeed, people: DEMO_REMINDER_PERSONS });
+  demoSeeds.lights = {
+    'light.wohnzimmer_esstisch': 68, 'light.wohnzimmer_tv': 42,
+    'light.schlafzimmer_bett': 68, 'light.kueche_ledleiste': 68,
+  };
   installDemoDevices();
   try {
     applyDemoImageLink(location.hash, localStorage, sessionStorage);
@@ -631,9 +659,11 @@ export function installDemoApi(): void {
     }
 
     if (new URL(url, globalThis.location?.href ?? 'http://localhost').origin !== globalThis.location?.origin) return original(input as RequestInfo, init);
-    const response = demoResponse(path, method);
-    if (!response && RECORDING_DEMO && (path.startsWith('/api/') || path.startsWith('/ambient-llm'))) {
-      return json({ error: 'In der Aufnahme-Demo nicht verfügbar.' }, 403);
+    const response = demoResponse(path, method, typeof init?.body === 'string' ? init.body : undefined);
+    // Unknown routes must never reach a household hosted at the same origin.
+    // Only the local development workshop connects to its test server.
+    if (!response && (RECORDING_DEMO || import.meta.env.PROD) && (path.startsWith('/api/') || path.startsWith('/ambient-llm'))) {
+      return json({ error: m.sys_demo_no_function() }, 403);
     }
     return response ?? original(input as RequestInfo, init);
   };
@@ -655,23 +685,12 @@ function resetDemoState(): void {
   } catch { /* Storage nicht verfügbar — dann gibt es auch nichts zu räumen */ }
 }
 
-/* Die Demo richtet sich an ein internationales Publikum und startet deshalb
-   auf Englisch, nicht auf der Basissprache des Katalogs. Gesetzt wird nur, wenn
-   noch keine Wahl vorliegt — die Sprachumschaltung im Betrieb bleibt gültig.
-   Läuft vor dem Mount, damit der erste Aufbau schon englisch ist. */
-function applyDemoDefaultLocale(): void {
-  try {
-    if (localStorage.getItem('PARAGLIDE_LOCALE') === null) {
-      localStorage.setItem('PARAGLIDE_LOCALE', 'en');
-    }
-  } catch { /* Storage blockiert — dann greift die Browsersprache */ }
-}
-
 /* Dauerhafte Kennzeichnung: simulierte Daten, kein echtes Zuhause. */
 function addDemoBadge(): void {
   if (typeof document === 'undefined' || document.querySelector('.demo-badge')) return;
   const badge = document.createElement('div');
   badge.className = 'demo-badge';
   badge.textContent = m.demo_badge();
+  document.addEventListener('hmi:locale-changed', () => { badge.textContent = m.demo_badge(); });
   document.body.append(badge);
 }

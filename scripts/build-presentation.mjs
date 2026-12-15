@@ -11,7 +11,8 @@ const { build } = await import('../app/node_modules/vite/dist/node/index.js');
 await build({
   root: resolve(root, 'app'),
   base: '/demo/',
-  publicDir: false,
+  // Vite must resolve CSS URLs against public/ to apply the shared /demo/ base.
+  // copyPublicDir below still leaves the single asset copy to the demo build.
   plugins: [{
     name: 'presentation-loading-milestone',
     transformIndexHtml(html) {

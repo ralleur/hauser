@@ -6,6 +6,18 @@
    ============================================ */
 
 :root {
+  --scene-leaf: #78853a;
+  --scene-gold: #ffcb71;
+  --scene-rust: #ad5d24;
+  --scene-seam: #57402e;
+  --scene-linen: #f1d8b5;
+  --scene-flax: #c2a789;
+  --scene-dark: #140d03;
+  --scene-storm: #182843ad;
+  --scene-snow: #b7d5e36b;
+  --scene-rain: #24456777;
+  --scene-drop: #e0f2ff;
+
   --lamp-glow-day-strength: 0.45;
   --lamp-glow-min-strength: 0.25;
   --lamp-glow-center-opacity: 0.85;

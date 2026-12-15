@@ -55,6 +55,11 @@ export function createAppCommandService({ resolveAccess, fetchImpl = fetch, time
   }
 
   return {
+    // Eine begrenzte Sitzung fragt auch intern nur das konkrete Licht ab.
+    async lightState(entityId) {
+      const state = await haJson(`states/${encodeURIComponent(entityId)}`);
+      return state?.entity_id === entityId ? state : null;
+    },
     async command({ domain, service, entityId, data }) {
       if (domain === 'persistent_notification' && service === 'dismiss' && entityId === '') {
         if (typeof data?.notification_id !== 'string' || !data.notification_id.startsWith('hauser_') || data.notification_id.length > 200) {
@@ -133,10 +138,32 @@ function fail(res, error) {
   jsonResponse(res, error?.status ?? 500, { ok: false, code: typeof error?.code === 'string' ? error.code : 'APP_COMMAND_FAILED', message: error?.message ?? 'Fehler.' });
 }
 
-export async function serveAppCommands(req, res, { service, allowedOrigins }) {
+export async function serveAppCommands(req, res, { service, allowedOrigins, limited = null }) {
   const url = new URL(req.url || '/', 'http://hauser.local');
   if (!req.hauserDevice && !requestOriginAllowed(req, allowedOrigins)) {
     return jsonResponse(res, 403, { ok: false, code: 'APP_ORIGIN_FORBIDDEN', message: 'Nur gekoppelte Geräte oder eine freigegebene Origin.' });
+  }
+  if (limited) {
+    const deny = () => jsonResponse(res, 403, { ok: false, code: 'LIMITED_ACCESS' });
+    const unavailable = () => jsonResponse(res, 503, { ok: false, code: 'HA_UNAVAILABLE' });
+    if (url.pathname === '/api/app/command' && req.method === 'POST') {
+      return readSmallJson(req, res, async (payload) => {
+        try {
+          if (!await limited.command(payload)) return deny();
+          jsonResponse(res, 200, { ok: true });
+        } catch { unavailable(); }
+      });
+    }
+    if (url.pathname === '/api/app/states' && req.method === 'GET' && !url.searchParams.has('source')) {
+      try {
+        const ids = (url.searchParams.get('ids') ?? '').split(',');
+        const states = await limited.states(ids);
+        jsonResponse(res, 200, { ok: true, states: states.map(({ entity_id, state }) =>
+          ({ entityId: entity_id, state, attributes: {}, changedAt: null })) });
+      } catch { unavailable(); }
+      return;
+    }
+    return deny();
   }
   if (url.pathname === '/api/app/command' && req.method === 'POST') {
     return readSmallJson(req, res, async (payload) => {

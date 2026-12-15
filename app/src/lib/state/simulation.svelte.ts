@@ -8,6 +8,7 @@
    beziehungsweise der echte Lichtzustand des Raums. Nichts davon wird
    gespeichert — ein Neuladen beendet jede Simulation. */
 
+import type { Frame, Weather } from '../room-images/scene/model.ts';
 import type { WeatherCondition } from './weather.ts';
 
 /** Wetterlage von Hand, `'off'` schaltet die Schicht ganz ab — dieselben Werte
@@ -36,6 +37,9 @@ export const simulation = $state({
      Erkennung gefunden hat, und beantwortet damit die Frage, ob das Wetter im
      richtigen Fenster zieht. */
   regions: false,
+  scene: null as (Pick<Frame,'shades'|'lights'|'intensity'> & {
+    room:string; master:string; sky?:Weather;
+  }) | null,
   /** Energiewerte von Hand; `null` heißt „echte Sensoren". */
   energy: null as SimulatedEnergy | null,
 });
@@ -59,6 +63,7 @@ export function setSimulatedLightsOff(value: boolean | null): void {
 
 export function setSimulatedWeather(value: SimulatedWeatherChoice | null): void {
   simulation.weather = value;
+  if(simulation.scene)simulation.scene.sky=undefined;
 }
 
 export function setRegionOverlay(value: boolean): void {
@@ -70,11 +75,12 @@ export function clearSimulation(): void {
   simulation.dusk = null;
   simulation.lightsOff = null;
   simulation.weather = null;
+  simulation.scene = null;
   simulation.regions = false;
   simulation.energy = null;
 }
 
 export function simulationActive(): boolean {
-  return simulation.dusk !== null || simulation.lightsOff !== null
+  return simulation.scene !== null || simulation.dusk !== null || simulation.lightsOff !== null
     || simulation.weather !== null || simulation.regions || simulation.energy !== null;
 }

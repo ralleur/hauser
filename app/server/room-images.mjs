@@ -15,6 +15,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { isIP } from 'node:net';
+import { readSceneState, readSceneFile, saveScene, transitionScene, collectScenes } from './room-scenes.mjs';
 import { regionsRecord, validRegionsRecord } from './room-image-regions.mjs';
 import { CLOUDFLARE_ROOM_IMAGE_MODEL, createCloudflareRoomImageProvider, validCloudflareAccountId } from './room-image-cloudflare-provider.mjs';
 import { darkenRoomImage } from './room-image-darken.mjs';
@@ -847,7 +848,7 @@ function validStoredMainRoomImageRequest(value, { retry = false } = {}) {
   return true;
 }
 
-function validStoredFinalRoomImageRequest(value, jobId) {
+function validStoredFinalRoomImageRequest(value, jobId, retry) {
   return roomImageExactObject(value, [
     'kind', 'clientRequestId', 'parentJobId', 'candidateId', 'focus', 'noticeVersion',
     'costConfirmed', 'confirmedProviderCalls',
@@ -858,7 +859,7 @@ function validStoredFinalRoomImageRequest(value, jobId) {
     && ROOM_IMAGE_ID_PATTERN.test(value.candidateId || '')
     && validStoredRoomImageFocus(value.focus)
     && value.noticeVersion === 'room-image-v1' && value.costConfirmed === true
-    && value.confirmedProviderCalls === 2;
+    && (value.confirmedProviderCalls === 2 || (retry && value.confirmedProviderCalls === 1));
 }
 
 function validRoomImageTempReference(value, kind, suffix, stem = null) {
@@ -1104,7 +1105,7 @@ function validStoredRoomImageJob(record, jobId) {
 
   const requestValid = record.kind === 'main_candidates'
     ? validStoredMainRoomImageRequest(record.request, { retry: record.parentAttemptId !== null })
-    : validStoredFinalRoomImageRequest(record.request, record.jobId);
+    : validStoredFinalRoomImageRequest(record.request, record.jobId, record.parentAttemptId !== null);
   if (!requestValid || record.request.clientRequestId !== record.clientRequestId) return false;
   try { validateRoomImagePromptSpec(record.policy.spec); } catch { return false; }
   if (record.kind === 'main_candidates') {
@@ -1118,7 +1119,8 @@ function validStoredRoomImageJob(record, jobId) {
     ? ['composition', ...Array(record.request.candidateCount).fill('style-light')] : null;
   const retryMainPhases = record.kind === 'main_candidates'
     ? Array(record.request.candidateCount).fill('style-light') : null;
-  const expectedPhases = record.kind === 'variant_set' ? ['dark', 'dark-off']
+  const expectedPhases = record.kind === 'variant_set'
+    ? (record.parentAttemptId && record.request.confirmedProviderCalls === 1 ? ['dark-off'] : ['dark', 'dark-off'])
     : record.parentAttemptId !== null && record.policy.phases[0] !== 'composition'
       ? retryMainPhases : fullMainPhases;
   if (JSON.stringify(record.policy.phases) !== JSON.stringify(expectedPhases)
@@ -1126,7 +1128,8 @@ function validStoredRoomImageJob(record, jobId) {
       || record.attempts.length !== expectedPhases.length
       || record.attempts.some((attempt, index) => attempt.phase !== expectedPhases[index])
       || !record.attempts.every((attempt) => validStoredRoomImageAttempt(attempt, record))) return false;
-  if (record.kind === 'main_candidates' && expectedPhases === retryMainPhases && record.temp?.composition === null) return false;
+  if (record.kind === 'main_candidates' && expectedPhases === retryMainPhases && record.temp?.composition === null
+      && ['queued','running','cancelling'].includes(record.status)) return false;
 
   const providerAttemptIds = record.attempts.map((attempt) => attempt.providerAttemptId);
   if (new Set(providerAttemptIds).size !== providerAttemptIds.length
@@ -1528,12 +1531,12 @@ export function createRoomImageJobStore({
     /* Der Kompositionskandidat hängt am Kompositionsbild und überlebt einen
        Retry, der die Komposition behält — sonst fehlt er im fertigen Set. */
     const compositionCandidates = keepComposition && record.temp.composition
-      ? record.temp.candidates.filter((entry) => entry.providerInput === record.temp.composition)
+      ? record.temp.candidates.slice(0, 1)
       : [];
     const retained = new Set([
       ...(keepSource ? [record.temp.source] : []),
       ...(keepComposition ? [record.temp.composition] : []),
-      ...compositionCandidates.map((entry) => entry.preview),
+      ...compositionCandidates.flatMap((entry) => [entry.preview, entry.providerInput]),
       ...(keepSelected ? [record.temp.selectedProvider, record.temp.selectedPreview] : []),
     ].filter(Boolean));
     for (const name of allTempNames(record)) if (!retained.has(name)) deleteTemp(name);
@@ -2085,7 +2088,8 @@ export function createRoomImageJobStore({
       ? (old.temp.composition && tempExists(old.temp.composition)
         ? Array(old.request.candidateCount).fill('style-light')
         : ['composition', ...Array(old.request.candidateCount).fill('style-light')])
-      : ['dark', 'dark-off'];
+      : old.retry.requiredProviderCalls === 1 ? ['dark-off'] : ['dark', 'dark-off'];
+    if (phases[0] === 'dark-off' && (!old.temp.finals.dark || !tempExists(old.temp.finals.dark))) return { type: 'expired', old };
     if (request.confirmedProviderCalls !== phases.length) return { type: 'call_mismatch', old };
     const beforeOld = structuredClone(old);
     const record = baseRecord({
@@ -2100,8 +2104,10 @@ export function createRoomImageJobStore({
     record.request.clientRequestId = request.clientRequestId;
     record.request.confirmedProviderCalls = request.confirmedProviderCalls;
     record.policy.phases = phases;
-    record.temp.candidates = [];
-    record.temp.finals = {};
+    record.temp.candidates = phases[0] === 'style-light' ? old.temp.candidates.slice(0, 1) : [];
+    record.temp.finals = phases[0] === 'dark-off' ? {
+      dark: writeTemp('finals', `final-${record.jobId}-dark.avif`, readTemp(old.temp.finals.dark)),
+    } : {};
     planAttempts(record, phases);
     const changedOld = structuredClone(old);
     changedOld.status = 'superseded'; changedOld.phase = 'complete'; changedOld.cancellable = false;
@@ -2226,7 +2232,7 @@ export function createRoomImageJobStore({
     if (record.status === 'succeeded' && record.kind === 'main_candidates') {
       const transferredToFinal = record.temp.source === null && record.temp.composition === null
         && record.temp.candidates.length === 0 && [...jobs.values()].some((candidate) => (
-          candidate.kind === 'variant_set' && candidate.request.parentJobId === record.jobId
+          candidate.kind === 'variant_set' && candidate.status !== 'superseded' && candidate.request.parentJobId === record.jobId
         ));
       if (!transferredToFinal
           && (!record.temp.candidates.length || record.temp.candidates.some((candidate) => !tempExists(candidate.preview)))) {
@@ -2263,7 +2269,7 @@ export function createRoomImageJobStore({
         if (tempOwners.has(reference)) flag(record, 'shared_temp');
         tempOwners.set(reference, record.jobId);
       }
-      if (record.kind === 'variant_set') {
+      if (record.kind === 'variant_set' && record.status !== 'superseded') {
         const key = `${record.request.parentJobId}\u0000${record.request.candidateId}`;
         if (finalCandidateKeys.has(key)) flag(record, 'duplicate_final');
         finalCandidateKeys.add(key);
@@ -2294,7 +2300,7 @@ export function createRoomImageJobStore({
       }
       if (record.kind === 'main_candidates' && record.status === 'succeeded' && record.temp.source === null) {
         const finals = [...jobs.values()].filter((candidate) => (
-          candidate.kind === 'variant_set' && candidate.request.parentJobId === record.jobId
+          candidate.kind === 'variant_set' && candidate.status !== 'superseded' && candidate.request.parentJobId === record.jobId
         ));
         if (finals.length !== 1) flag(record, 'final_count');
       }
@@ -2630,6 +2636,7 @@ export function createRoomImageAssetStore({
       const optional = ROOM_IMAGE_OPTIONAL_VARIANT_KEYS
         .filter((key) => entry.files?.[key])
         .map((key) => ROOM_IMAGE_OPTIONAL_VARIANT_FILES[key]);
+      if (inspectRoomImageAssetPath(join(directory, 'scenes'), 'directory').exists) optional.push('scenes');
       const expected = [...mandatory, ...optional].sort();
       if (JSON.stringify(readdirSync(directory).sort()) !== JSON.stringify(expected)) return false;
       const checked = { ...ROOM_IMAGE_VARIANT_FILES };
@@ -2842,6 +2849,10 @@ export function createRoomImageAssetStore({
       };
     }
 
+    for (const [name, data] of Object.entries(collectScenes(directory,assetId))) {
+      mkdirSync(join(staging,'scenes'), {recursive:true, mode:0o700});
+      writeFileSync(join(staging,'scenes',name), data, {mode:0o600, flush:true});
+    }
     const manifestDocument = { version: ROOM_IMAGE_MANIFEST_VERSION, assetId, files };
     const manifest = Buffer.from(`${JSON.stringify(manifestDocument)}\n`);
     writeFileSync(join(staging, 'manifest.json'), manifest, { mode: 0o600, flush: true });
@@ -2973,7 +2984,7 @@ export function createRoomImageAssetStore({
     ensureRoomImageAssetDirectory(dirname(catalog));
   }
   return {
-    activeEntry, addOptionalVariant, catalogPath: catalog, cleanupOrphans, deleteTombstonedFiles,
+    activeEntry, assertMutable, addOptionalVariant, catalogPath: catalog, cleanupOrphans, deleteTombstonedFiles,
     list, publish, recoveryState, root, setManual, setRegions, status, tombstone, variantBytes,
   };
 }
@@ -3383,9 +3394,11 @@ function roomImageProviderUnknownError() {
 }
 
 function decodeCanonicalRoomImageBase64(value) {
+  // The byte round trip below checks padding and canonical encoding. Repeating
+  // a four-character group here can exhaust V8's stack on large valid PNGs.
   if (typeof value !== 'string' || value.length < 4 || value.length > ROOM_IMAGE_PROVIDER_MAX_BASE64_BYTES
       || value.length % 4 !== 0
-      || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)) {
+      || /[^A-Za-z0-9+/=]/.test(value)) {
     return null;
   }
   const bytes = Buffer.from(value, 'base64');
@@ -3775,14 +3788,15 @@ export function createRoomImageJobRunner({
     }
   }
 
+  function remainingCalls(record) {
+    if (record.kind === 'main_candidates') return record.request.candidateCount + Number(!record.temp.composition);
+    return record.policy.spec.stylePreset.endsWith('-scene-v1') && record.temp.finals.dark && !record.temp.finals.darkOff ? 1 : 2;
+  }
+
   function failedJobState(record, code, message) {
     const retryable = Boolean(record.temp.source)
       && (record.kind === 'main_candidates' || Boolean(record.temp.selectedProvider));
-    const requiredProviderCalls = retryable
-      ? record.kind === 'main_candidates'
-        ? (record.temp.composition ? record.request.candidateCount : record.request.candidateCount + 1)
-        : 2
-      : 0;
+    const requiredProviderCalls = retryable ? remainingCalls(record) : 0;
     return {
       status: 'failed', phase: 'complete', cancellable: false, retryable, discardable: true,
       retry: retryable
@@ -3797,29 +3811,32 @@ export function createRoomImageJobRunner({
     if (!current) return;
     cancelRemaining(current, cancelled ? 'JOB_CANCELLED' : 'DEPENDENCY_FAILED');
     store.update(jobId, (record) => {
-      for (const candidate of record.temp.candidates || []) {
+      // Preserve completed steps when the workshop stops an in-flight batch.
+      // Discarding an already complete set still removes its temporary files.
+      const resumableStop = cancelled && record.policy.spec.stylePreset.endsWith('-scene-v1')
+        && record.phase !== 'complete' && record.phase !== 'awaiting_confirmation'
+        && record.attempts.some(a => a.outcome !== 'result_valid');
+      const discard = cancelled && !resumableStop;
+      const keep = !discard && record.temp.composition ? 1 : 0;
+      for (const candidate of record.temp.candidates.splice(keep)) {
         store.deleteTemp(candidate.preview); store.deleteTemp(candidate.providerInput);
       }
-      record.temp.candidates = [];
-      for (const name of Object.values(record.temp.finals || {})) store.deleteTemp(name);
-      record.temp.finals = {};
-      record.status = cancelled ? 'cancelled' : 'failed';
+      record.status = discard ? 'cancelled' : 'failed';
       record.phase = 'complete'; record.cancellable = false;
-      record.retryable = !cancelled && Boolean(record.temp.source)
+      record.retryable = !discard && Boolean(record.temp.source)
         && (record.kind === 'main_candidates' || Boolean(record.temp.selectedProvider));
       record.discardable = true;
-      let requiredProviderCalls = 0;
-      if (record.retryable) {
-        requiredProviderCalls = record.kind === 'main_candidates'
-          ? (record.temp.composition ? record.request.candidateCount : record.request.candidateCount + 1)
-          : 2;
+      const requiredProviderCalls = record.retryable ? remainingCalls(record) : 0;
+      if (record.kind !== 'variant_set' || requiredProviderCalls !== 1) {
+        for (const name of Object.values(record.temp.finals)) store.deleteTemp(name);
+        record.temp.finals = {};
       }
       record.retry = record.retryable
         ? { kind: record.kind, requiredProviderCalls, noticeVersion: 'room-image-v1' }
         : null;
       record.error = { code, message: unknown
         ? 'Der Ausgang des Provideraufrufs ist unbekannt.' : message };
-      if (cancelled) {
+      if (discard) {
         for (const name of [record.temp.source, record.temp.composition, record.temp.selectedProvider, record.temp.selectedPreview]) {
           store.deleteTemp(name);
         }
@@ -5251,7 +5268,7 @@ async function serveManualRoomBackground(req, res, roomId, context, variant = nu
    Tagbild: die Abendschaltung wechselte zwischen gleich hellen Bildern
    (simon42, Cpt.Hardy). Solche Sets rechnet der Server einmal nach — dasselbe
    Rezept wie beim Hochladen, auch für Bilder, die nur in der Bibliothek
-   liegen. Bildsets sind unveränderlich und werden `immutable` ausgeliefert,
+   liegen. Bildsets sind unveränderlich,
    also entsteht ein neues Set, die Räume zeigen darauf, das alte wird
    Tombstone. Was der Nutzer selbst gezeichnet hat, bleibt unberührt.
    `onStart` erfährt vorab, welche Bilder es sind und an welchen Räumen sie
@@ -5380,7 +5397,7 @@ function serveRoomImagePublicAsset(req, res, assetId, file, assetStore) {
     if (!bytes) { jsonResponse(res, 404, { code: 'ASSET_NOT_FOUND', message: 'Asset nicht gefunden.' }); return; }
     res.writeHead(200, {
       'content-type': 'image/avif', 'content-length': bytes.byteLength,
-      'cache-control': 'public, max-age=31536000, immutable',
+      'cache-control': 'private, no-store',
     });
     if (req.method === 'HEAD') res.end(); else res.end(bytes);
   } catch { jsonResponse(res, 404, { code: 'ASSET_NOT_FOUND', message: 'Asset nicht gefunden.' }); }
@@ -5400,6 +5417,7 @@ export function serveRoomImages(req, res, {
   now,
   assetStore,
   householdConfigPath,
+  configStore,
   configMutations,
   publishFlights,
   publishStep,
@@ -5407,6 +5425,7 @@ export function serveRoomImages(req, res, {
   assertSetupRecoveryHealthy,
   detectRegions,
   deriveOvercast,
+  computeLightMap,
   finishAsset,
 }) {
   const parsed = new URL(req.url || '/', 'http://hmi.local');
@@ -5438,6 +5457,66 @@ export function serveRoomImages(req, res, {
     const match = !parsed.search && pathname.match(/^\/assets\/room-images\/([^/]+)\/([^/]+)$/);
     if (!match || !assetStore) jsonResponse(res, 404, { code: 'ASSET_NOT_FOUND', message: 'Asset nicht gefunden.' });
     else serveRoomImagePublicAsset(req, res, match[1], match[2], assetStore);
+    return true;
+  }
+  const currentScene = pathname.match(/^\/api\/room-images\/scenes\/([a-z0-9_-]+)$/);
+  const sceneFile = pathname.match(/^\/api\/room-image-assets\/([a-z0-9_-]+)\/maps\/([a-f0-9]{64})$/);
+  const lightMap = pathname.match(/^\/api\/room-image-assets\/([a-z0-9_-]+)\/light-map$/);
+  const sceneWrite = pathname.match(/^\/api\/room-image-assets\/([a-z0-9_-]+)\/scenes\/([a-z0-9_-]+)(\/transition)?$/);
+  const transition = sceneWrite?.[3];
+  if (currentScene || sceneFile || sceneWrite || lightMap) {
+    if (req.method !== (lightMap || transition ? 'POST' : sceneWrite ? 'PUT' : 'GET')) {
+      roomImageError(req,res,405,'METHOD_NOT_ALLOWED','Ungültige Methode.'); return true;
+    }
+    if (!authorizeRoomImage(req,res,authConfig,allowedOrigins,!!(sceneWrite || lightMap))) return true;
+    void (async () => {
+      if (!assetStore || !householdConfigPath) throw new RoomImageRequestError(503,'ROOM_IMAGE_STORE_INVALID','Die Bildbibliothek fehlt.');
+      if (lightMap) {
+        const data = await readRoomImageJsonBody(req,{maxBytes:4096});
+        if (res.destroyed) return;
+        const controller = new AbortController();
+        res.once('close',() => { if (!res.writableEnded) controller.abort(); });
+        const signal = AbortSignal.any([controller.signal,AbortSignal.timeout(90000)]);
+        const draft = await computeLightMap(lightMap[1],data,signal);
+        if (!res.destroyed) roomImageJsonResponse(req,res,200,draft);
+        return;
+      }
+      if (sceneFile) {
+        const [,assetId,id] = sceneFile;
+        if (!assetStore.activeEntry(assetId,{requireComplete:false})) throw new RoomImageRequestError(404,'ASSET_NOT_FOUND','Bild fehlt.');
+        const bytes = readSceneFile(assetStore,assetId,id);
+        res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'private, no-store',
+          'Cross-Origin-Resource-Policy':'same-origin','ETag':'"'+id+'"'});
+        res.end(bytes);
+        return;
+      }
+      const roomId = currentScene?.[1] ?? sceneWrite[2];
+      const room = heroTarget(readRoomImageHouseholdSnapshot(householdConfigPath).document,roomId);
+      if (!room) throw new RoomImageRequestError(404,'ROOM_NOT_FOUND','Raum fehlt.');
+      if (sceneWrite) {
+        const data = await readRoomImageJsonBody(req,{maxBytes:16*1024*1024});
+        const result = await configMutations.run(() => {
+          const current = heroTarget(readRoomImageHouseholdSnapshot(householdConfigPath).document,roomId);
+          if (!current?.id) throw new RoomImageRequestError(404,'ROOM_NOT_FOUND','Raum fehlt.');
+          const asset = sceneWrite[1];
+          if (transition) {
+            const devices = JSON.parse(configStore.read()['hmi:device-config:v1'] || '{}');
+            return transitionScene(assetStore,asset,current,devices,data,() => res.destroyed);
+          }
+          if (current.hero?.assetId === asset) {
+            throw new RoomImageRequestError(409,'CONFIRMATION_REQUIRED','Bitte die Vorschau für diesen Raum bestätigen.');
+          }
+          return saveScene(assetStore,asset,roomId,data,() => res.destroyed);
+        });
+        roomImageJsonResponse(req,res,200,result);
+        return;
+      }
+      const asset = room.hero?.assetId;
+      const {record,previous} = asset ? readSceneState(assetStore,asset,roomId) : {record:null};
+      const etag = '"'+(record?.revision ?? 'empty')+'"';
+      if (req.headers['if-none-match'] === etag) res.writeHead(304,{ETag:etag}).end();
+      else roomImageJsonResponse(req,res,200,{record,hero:room.hero??null,canRestore:previous!==undefined},{ETag:etag});
+    })().catch(error => roomImageHandleAsyncError(req,res,error));
     return true;
   }
   if (pathname === '/api/room-image-assets') {

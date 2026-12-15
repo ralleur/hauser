@@ -59,11 +59,11 @@ export async function prepareCommutePreview(forceRefresh = false): Promise<Commu
   applyStatus(status);
   return status;
 }
-export function refreshCommute(): Promise<void> {
+export function refreshCommute(waitForMap = false): Promise<void> {
   if (flight) return flight;
   flight = (async () => {
     try {
-      const response = await fetch(`/api/commute?${mapQuery()}`, { signal: AbortSignal.timeout(195_000) });
+      const response = await fetch(`/api/commute?${mapQuery(waitForMap)}`, { signal: AbortSignal.timeout(195_000) });
       if (!response.ok) return;
       const value = await response.json() as CommuteStatus;
       if (!value.config || !Array.isArray(value.config.days)) return;

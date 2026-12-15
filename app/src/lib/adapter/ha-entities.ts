@@ -112,12 +112,19 @@ export function rgbToHex(rgb: readonly number[]): string {
    Aus-Zustand ab — Helligkeit/Farbe/Temperatur springen dann nicht auf 0/schwarz.
    colorTemp/color bleiben undefined, wenn das Gerät sie nie meldet — die UI
    gated ohnehin über die statischen Fähigkeits-Flags (Light-Meta). */
+function powerStatus(state: string) {
+  if (state === 'unavailable') return { available: false };
+  if (state !== 'on' && state !== 'off') return { unknown: true };
+  return {};
+}
+
 export function haToLight(raw: RawEntity, prev?: Partial<LightValue>): LightValue {
   const bri = raw.attributes.brightness;
   const brightness = typeof bri === 'number'
     ? Math.round((bri / 255) * 100)
     : (prev?.brightness || (raw.state === 'on' ? 100 : 0));
-  const v: LightValue = { on: raw.state === 'on', brightness };
+  const v: LightValue = { on: raw.state === 'on', brightness, ...powerStatus(raw.state) };
+  if (v.on && typeof bri !== 'number') v.brightnessUnknown = true;
 
   // Farbtemperatur: bevorzugt das Kelvin-Attribut, sonst Mireds umrechnen.
   const k = raw.attributes.color_temp_kelvin;
@@ -183,7 +190,7 @@ export function haToClimate(raw: RawEntity): ClimateValue {
 }
 
 export function haToSwitch(raw: RawEntity): SwitchValue {
-  return { on: raw.state === 'on', ...(raw.changedAt !== undefined ? { changedAt: raw.changedAt } : {}) };
+  return { on: raw.state === 'on', ...powerStatus(raw.state), ...(raw.changedAt !== undefined ? { changedAt: raw.changedAt } : {}) };
 }
 
 /** Laundry adapters consume Home Assistant's state verbatim. The configured
@@ -199,25 +206,29 @@ export function haToLaundryState(raw: RawEntity): LaundryRawState {
 
 /* cover.* (R28): open/opening/closed/closing plus Position und Neigung.
    Bitmaske CoverEntityFeature: OPEN=1, CLOSE=2, SET_POSITION=4, STOP=8,
-   OPEN_TILT=16, CLOSE_TILT=32, STOP_TILT=64, SET_TILT_POSITION=128. Ohne
-   Maske verrät sich die Fähigkeit über das Attribut (Oder-Fallback wie fan). */
+   OPEN_TILT=16, CLOSE_TILT=32, STOP_TILT=64, SET_TILT_POSITION=128. Ein Messwert
+   allein ist keine Schreibberechtigung. */
 export function haToCover(raw: RawEntity): CoverValue {
   const a = raw.attributes;
   const f = features(raw);
   const position = num(a.current_position);
   const tilt = num(a.current_tilt_position);
-  const hasMask = f !== 0;
+  const available = ['open','closed','opening','closing'].includes(raw.state);
+  const measured = available && position !== null && position >= 0 && position <= 100 ? position : null;
   return {
+    available, measuredPosition: measured,
+    ...(!available && raw.state !== 'unavailable' ? { unknown: true } : {}),
+    ...(tilt === null || tilt < 0 || tilt > 100 ? { tiltUnknown: true } : {}),
     on: raw.state === 'open' || raw.state === 'opening',
     position: position !== null ? Math.min(100, Math.max(0, Math.round(position))) : (raw.state === 'closed' || raw.state === 'closing' ? 0 : 100),
     tilt: tilt !== null ? Math.min(100, Math.max(0, Math.round(tilt))) : 0,
     moving: raw.state === 'opening' || raw.state === 'closing' ? raw.state : null,
-    supportsOpen: !hasMask || (f & 1) !== 0,
-    supportsClose: !hasMask || (f & 2) !== 0,
-    supportsStop: (f & 8) !== 0,
-    supportsPosition: (f & 4) !== 0 || position !== null,
-    supportsTilt: (f & 128) !== 0 || tilt !== null,
-    supportsTiltButtons: (f & 128) === 0 && tilt === null && (f & 48) === 48,
+    supportsOpen: available && (f & 1) !== 0,
+    supportsClose: available && (f & 2) !== 0,
+    supportsStop: available && (f & 8) !== 0,
+    supportsPosition: available && (f & 4) !== 0,
+    supportsTilt: available && (f & 128) !== 0,
+    supportsTiltButtons: available && (f & 128) === 0 && (f & 48) === 48,
   };
 }
 

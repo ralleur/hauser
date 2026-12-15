@@ -20,15 +20,20 @@
 
   let qrMarkup = $state('');
   let now = $state(Date.now());
+  let sharing = $state(false);
+  let protectLan = $state(false);
+  let choices = $state<Record<string, string>>({});
+  const lamps = ROOM_SEED.flatMap(room => room.lights.filter(light => light.entityId.startsWith('light.'))
+    .map(light => ({ roomId: room.id, entityId: light.entityId, label: room.name + ' · ' + light.name })));
+  const selected = $derived(lamps.filter(light => choices[light.entityId])
+    .map(({ roomId, entityId }) => ({ roomId, entityId, control: choices[entityId] === 'control' })));
 
   const expired = $derived(!!pairingUi.active && pairingUi.active.expiresAt <= now);
 
   onMount(() => {
-    void loadDevices();
-    if (pairingUi.autoStart) {
-      pairingUi.autoStart = false;
-      void startPairing();
-    }
+    const autoStart = pairingUi.autoStart;
+    pairingUi.autoStart = false;
+    void loadDevices().then(() => { if (autoStart && !pairingUi.protected) void startPairing(); });
     const tick = setInterval(() => { now = Date.now(); }, 1000);
     return () => { clearInterval(tick); stopPairing(); };
   });
@@ -81,7 +86,7 @@
         </div>
       {/if}
       <div class="pairing-text">
-        <p class="pairing-scan">{m.sys_app_pairing_scan()}</p>
+        <p class="pairing-scan">{pairingUi.active.limited ? m.panel_access_title() : pairingUi.protected ? m.standby_private() : m.sys_app_pairing_scan()}</p>
         <code class="pairing-code">{pairingUi.active.code}</code>
         <p class="pairing-expires">{m.sys_app_pairing_expires({ time: expiresLabel(pairingUi.active.expiresAt) })}</p>
         <div class="pairing-actions">
@@ -90,7 +95,7 @@
                  Code nicht scannen — der Link übergibt ihn direkt an die App. -->
             <a class="pairing-button pairing-here pressable" href={pairingUi.active.link}>{m.sys_app_pairing_open_here()}</a>
           {/if}
-          <button type="button" class="pairing-button pressable" onclick={() => stopPairing()}>{m.sys_app_pairing_done()}</button>
+          <button type="button" class="pairing-button pressable" onclick={() => { stopPairing(); sharing = false; void loadDevices(); }}>{m.sys_app_pairing_done()}</button>
         </div>
       </div>
     </div>
@@ -99,19 +104,47 @@
       <p class="pairing-expires">{m.sys_app_pairing_expired()}</p>
     {/if}
     {#if pairingUi.error}
-      <p class="pairing-expires">{m.sys_app_pairing_error()}</p>
+      <p role="alert" class="pairing-expires">{sharing ? m.panel_access_error() : m.sys_app_pairing_error()}</p>
     {/if}
     {#if pairingUi.noStay}
       <p class="pairing-expires">{m.sys_app_pairing_no_stay()}</p>
     {/if}
+    {#if sharing}
+      <p class="pairing-expires">{m.panel_access_hint()}</p>
+      {#each lamps as lamp}
+        <label class="pairing-device">{lamp.label}
+          <select class="settings-input" bind:value={choices[lamp.entityId]}>
+            <option value="">{m.panel_access_none()}</option>
+            <option value="read">{m.panel_access_read()}</option>
+            <option value="control">{m.panel_access_control()}</option>
+          </select>
+        </label>
+      {/each}
+      {#if !pairingUi.protected}
+        <label class="pairing-device"><input type="checkbox" bind:checked={protectLan} />{m.panel_access_confirm()}</label>
+      {/if}
+      <div class="pairing-actions">
+        <button type="button" class="pairing-button pressable" disabled={pairingUi.loading || !selected.length || (!pairingUi.protected && !protectLan)}
+          onclick={() => void startPairing(false, selected, protectLan)}>{m.panel_access_title()}</button>
+        <button type="button" class="pairing-button pressable" disabled={pairingUi.loading} onclick={() => { sharing = false; pairingUi.error = false; }}>{m.setup_cancel()}</button>
+      </div>
+    {:else}
     <div class="pairing-actions">
       <button type="button" class="pairing-button pressable" disabled={pairingUi.loading} onclick={() => void startPairing()}>
-        {m.sys_app_pair_button()}
+        {pairingUi.protected ? m.standby_private() : m.sys_app_pair_button()}
       </button>
+      {#if pairingUi.supervisor}
+        <button type="button" class="pairing-button pressable" disabled={pairingUi.loading} onclick={() => { choices = {}; protectLan = false; sharing = true; pairingUi.error = false; }}>
+          {m.panel_access_title()}
+        </button>
+      {/if}
+      {#if !pairingUi.protected}
       <button type="button" class="pairing-button pressable" disabled={pairingUi.loading} onclick={() => void startPairing(true)}>
         {m.sys_app_pair_guest_button()}
       </button>
+      {/if}
     </div>
+    {/if}
   {/if}
 </div>
 
@@ -146,9 +179,11 @@
         <li class="pairing-device">
           <div class="pairing-device-text">
             <span class="pairing-device-name">{device.name}</span>
-            <span class="pairing-device-sub">{device.guest ? m.sys_app_pairing_guest_badge() : device.platform} · {seenLabel(device)}</span>
+            <span class="pairing-device-sub">{device.limited ? m.panel_access_title() : device.guest ? m.sys_app_pairing_guest_badge() : device.platform} · {seenLabel(device)}</span>
           </div>
-          <button type="button" class="pairing-button pressable" onclick={() => void revokeDevice(device.id)}>{m.sys_app_pairing_revoke()}</button>
+          {#if device.id !== pairingUi.self}
+            <button type="button" class="pairing-button pressable" onclick={() => void revokeDevice(device.id)}>{m.sys_app_pairing_revoke()}</button>
+          {/if}
         </li>
       {/each}
     </ul>

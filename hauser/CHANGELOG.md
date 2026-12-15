@@ -1,3 +1,9 @@
+## 0.56.0 - 2026-12-15
+
+- Set up a first light, see its reported state and return to the tiles from picture controls.
+- Try local lighting on an assigned daylight picture. Check the draft and enable each room separately. Existing rooms stay as they are. Restore the previous picture in the assistant.
+- Back up Hauser before updating. Keep the web port on a trusted LAN. Rendering uses server CPU and memory. Only the optional illustration sends pictures to a provider with consent and may incur costs or use quota. See the App documentation for platform limits and recovery.
+
 ## 0.55.3 - 2026-12-04
 
 - Rooms without smart lighting switch from the lit evening picture to the unlit night picture at the end of civil twilight.

@@ -4,6 +4,7 @@ import '../../design-tokens/tokens.css';
 import './styles/climate-controls.css';
 import './styles/on-image.css';
 import { initRecordingMode, IS_DEMO } from './lib/demo/recording-mode.ts';
+import { displaySession, watchDisplaySession } from './lib/adapter/display-session.ts';
 
 const STARTUP_LABELS: Record<string, string> = {
   'hmi:app-start': 'app start',
@@ -34,8 +35,10 @@ const shellLoaders = {
 };
 type ShellModule = Awaited<ReturnType<(typeof shellLoaders)[keyof typeof shellLoaders]>>;
 
-// Vor den Bootstrap-Fetches: die Demo stellt ihre isolierten API-Antworten bereit.
-initRecordingMode();
+// Vor jedem lokalen First Paint, auch vor der Aufnahme-Demo und der Einrichtung.
+const session = IS_DEMO ? { mode: 'private' as const } : await displaySession();
+if (!IS_DEMO) watchDisplaySession(session.mode);
+if (session.mode === 'private') initRecordingMode();
 const demo = IS_DEMO ? await import('./lib/demo/demo-mode.ts') : null;
 demo?.installDemoApi();
 
@@ -99,7 +102,10 @@ const reconfigureRequested = setupParam === 'reconfigure';
 const firstRunPreview = (import.meta.env.DEV || import.meta.env.VITE_DEMO === '1')
   && setupParam === 'first-run';
 
-if (reconfigureRequested) {
+if (session.mode !== 'private') {
+  const { default: LimitedDisplay } = await import('./lib/components/LimitedDisplay.svelte');
+  mountedApp = mount(LimitedDisplay, { target: document.body, props: { lights: session.mode === 'limited' ? session.lights : null } });
+} else if (reconfigureRequested) {
   mountedApp = await mountSetup('reconfigure') as Record<string, any>;
 } else if (firstRunPreview) {
   mountedApp = await mountSetup('first-run') as Record<string, any>;
@@ -152,13 +158,44 @@ if (reconfigureRequested) {
     if (demo) {
       const { applyDemoNames } = await import('./lib/demo/demo-names.ts');
       applyDemoNames(appState.rooms);
+      if (import.meta.env.DEV && import.meta.env.ROOM_SCENE && import.meta.env.VITE_BACKEND === 'fake'
+          && new URLSearchParams(location.search).has('werkstatt')) {
+        const { loadDemoScene } = await import('./lib/room-images/scene/state.svelte.ts');
+        await loadDemoScene('hauser');
+        const roomId=new URLSearchParams(location.search).get('korrektur');
+        if (roomId && appState.rooms.some(room=>room.id===roomId)) {
+          const {refreshScene,selection}=await import('./lib/room-images/scene/state.svelte.ts');
+          await refreshScene(roomId,new AbortController().signal).catch(()=>{});
+          const {openRoomEdit}=await import('./lib/state/overlay.svelte.ts');
+          openRoomEdit(roomId,selection(roomId)?'correct':'background');
+        }
+        sessionStorage.setItem('hmi:demo-greeted', '1');
+      } else if (import.meta.env.VITE_DEMO === '1' && import.meta.env.VITE_BACKEND === 'fake') {
+        const { loadDemoScene } = await import('./lib/room-images/scene/state.svelte.ts');
+        await loadDemoScene();
+      }
     }
 
     if (mountedApp) await unmount(mountedApp);
-    return mountedApp = mount(appModule.default, {
+    mountedApp = mount(appModule.default, {
       target: document.body,
       props: { shellLoaders, initialShell },
     });
+    if (import.meta.env.DEV && import.meta.env.ROOM_SCENE && demo && import.meta.env.VITE_BACKEND === 'fake'
+        && new URLSearchParams(location.search).has('raumbilder')) {
+      const {default:Wizard}=await import('./lib/components/settings/RoomImageWizard.svelte');
+      const requested=new URLSearchParams(location.search).get('raumbilder');
+      const roomId=appState.rooms.find(room=>room.id===requested)?.id??null;
+      const wizard=mount(Wizard,{target:document.body,props:{
+        open:true, roomId, batch:true, initialWay:'auto', onclose(){
+          void unmount(wizard);
+          const url=new URL(location.href);
+          url.searchParams.delete('raumbilder');
+          history.replaceState(history.state,'',url);
+        },
+      }});
+    }
+    return mountedApp;
   };
 
   const startAuthorizedApp = async () => {

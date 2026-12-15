@@ -1,39 +1,81 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 import { m } from '../../paraglide/messages.js';
 import demoHouseholdConfig from '../../../config/households/current-v1.json';
 import { IS_DEMO } from './recording-mode.ts';
-import { demoMessage } from './demo-locale.ts';
+import { demoDiscoveryNames, demoLabel, type DemoMessage } from './demo-locale.ts';
+import { DEMO_COVERS } from './demo-covers.ts';
 
-/* Demo-only presentation state. Kept outside demo-mode.ts so production startup
-   does not retain translated sample names and synthetic room values. */
-export function applyDemoNames(rooms: {
-  id: string;
-  name: string;
-  presence: boolean;
-  lights: Array<{ entityId: string; name: string }>;
-}[]): void {
+export const DEMO_ROOM_NAMES: Record<string, DemoMessage> = {
+  wohnzimmer: m.demo_room_wohnzimmer, kinderzimmer: m.demo_room_kinderzimmer,
+  schlafzimmer: m.demo_room_schlafzimmer, bad: m.demo_room_bad,
+  kueche: m.demo_room_kueche, flur: m.demo_room_flur,
+};
+
+export const DEMO_ENTITY_NAMES: Record<string, DemoMessage> = {
+  ...demoDiscoveryNames,
+  ...Object.fromEntries(Object.values(DEMO_COVERS).map(cover => [cover.entityId, cover.label])),
+  'light.wohnzimmer_kugellampen': m.demo_device_kugellampen,
+  'light.wohnzimmer_esstisch': m.demo_device_esstisch,
+  'light.wohnzimmer_tv': m.demo_device_kugel_tv,
+  'light.wohnzimmer_fensterlampe': m.demo_device_kugel_fenster,
+  'light.schlafzimmer_bett': m.demo_device_bett,
+  'light.schlafzimmer_schreibtisch': m.demo_device_schreibtisch,
+  'light.bad_spiegel': m.demo_device_spiegel,
+  'light.kueche_ledleiste': m.demo_device_ledfridge,
+  'light.demo_nachtlicht_kinderzimmer': m.demo_device_nachtlicht,
+  'light.demo_deckenlampe_kinderzimmer': m.demo_device_deckenlampe,
+};
+
+export const DEMO_LOAD_NAMES: Record<string, DemoMessage> = {
+  load_1: m.demo_load_channel_one, load_2: m.demo_load_channel_two,
+  load_3: m.settings_laundry_washer, load_4: m.demo_load_desk, load_5: m.demo_load_bath,
+  load_6: m.demo_load_bedroom, load_7: m.demo_load_shelf, load_8: m.demo_load_sofa,
+  load_9: m.demo_load_glass, load_10: m.demo_load_sink, load_11: m.demo_load_jamie,
+  load_12: m.demo_load_zigbee, load_13: m.settings_laundry_dryer, load_14: m.demo_load_coffee,
+};
+
+type Device = { entityId: string; name: string };
+type DemoRoom = { id: string; name: string; presence: boolean; lights: Device[] };
+
+export function translateDemoDevices(devices: Device[]): void {
   if (!IS_DEMO) return;
+  for (const device of devices) {
+    const { entityId, name } = device;
+    const message = DEMO_ENTITY_NAMES[entityId];
+    // Older builds stored these overrides rather than deriving them from the catalogue.
+    if (entityId === DEMO_COVERS.left.entityId && ['Rollo Wohnzimmer', 'Rollo', 'Blinds'].includes(name)) {
+      device.name = message();
+    } else {
+      const previous = entityId === 'fan.demo_ventilator_wohnzimmer' ? 'Ventilator Wohnzimmer'
+        : entityId === 'light.wohnzimmer_fensterlampe' ? 'Kugellampe Fenster' : undefined;
+      device.name = demoLabel(name, message, previous);
+    }
+  }
+}
 
-  const room: Record<string, () => string> = {
-    wohnzimmer: m.demo_room_wohnzimmer, kinderzimmer: m.demo_room_kinderzimmer,
-    schlafzimmer: m.demo_room_schlafzimmer, bad: m.demo_room_bad,
-    kueche: m.demo_room_kueche, flur: m.demo_room_flur,
-  };
-  /* Die Gerätenamen stammen aus dem Referenz-Seed und sind dort deutsch. In der
-     Demo folgen sie derselben Sprache wie die Raumnamen. */
-  const device: Record<string, () => string> = {
-    'light.wohnzimmer_kugellampen': m.demo_device_kugellampen,
-    'light.wohnzimmer_esstisch': m.demo_device_esstisch,
-    'light.wohnzimmer_tv': m.demo_device_kugel_tv,
-    'light.wohnzimmer_fensterlampe': m.demo_device_kugel_fenster,
-    'light.schlafzimmer_bett': m.demo_device_bett,
-    'light.schlafzimmer_schreibtisch': m.demo_device_schreibtisch,
-    'light.bad_spiegel': m.demo_device_spiegel,
-    'light.kueche_ledleiste': m.demo_device_ledfridge,
-  };
+/** Update only known seeds. Presence, climate and all reported device values stay untouched. */
+export function translateDemoNames(rooms: DemoRoom[]): void {
+  if (!IS_DEMO) return;
+  for (const room of rooms) {
+    room.name = demoLabel(room.name, DEMO_ROOM_NAMES[room.id]);
+    translateDemoDevices(room.lights);
+  }
+}
+
+export function translateDemoLoads(loads: readonly { entityId: string; label: string; group?: string }[]): void {
+  if (!IS_DEMO) return;
+  for (const load of loads) {
+    const sample = demoHouseholdConfig.energy.sensors.consumptionPower.find(entry => entry.entityId === load.entityId);
+    if (!sample) continue;
+    load.label = demoLabel(load.label, DEMO_LOAD_NAMES[sample.id], sample.name);
+    if (load.group && sample.group) load.group = demoLabel(load.group, m.demo_load_switches, sample.group);
+  }
+}
+
+export function applyDemoNames(rooms: DemoRoom[]): void {
+  if (!IS_DEMO) return;
+  translateDemoNames(rooms);
   const present = new Set(['wohnzimmer', 'kueche']);
-  const lightsOn: Readonly<Record<string, readonly number[]>> = {
-    wohnzimmer: [0, 2], schlafzimmer: [0], kueche: [0],
-  };
   const climate: Readonly<Record<string, { target: number; current: number }>> = {
     wohnzimmer: { target: 21, current: 23.5 },
     schlafzimmer: { target: 18, current: 22.5 },
@@ -54,7 +96,6 @@ export function applyDemoNames(rooms: {
   };
 
   for (const item of rooms) {
-    if (room[item.id]) item.name = demoMessage(room[item.id]);
     item.presence = present.has(item.id);
 
     const configured = demoHouseholdConfig.rooms.find(({ id }) => id === item.id);
@@ -62,12 +103,5 @@ export function applyDemoNames(rooms: {
     if (climateEntity && climate[item.id]) {
       merge(climateEntity.entityId, { ...climate[item.id], hvac: 'heat' });
     }
-    const activeIndexes = new Set(lightsOn[item.id] ?? []);
-    item.lights.forEach((light, index) => {
-      if (device[light.entityId]) light.name = demoMessage(device[light.entityId]);
-      if (activeIndexes.has(index)) {
-        merge(light.entityId, { on: true, brightness: index === 0 ? 68 : 42 });
-      }
-    });
   }
 }

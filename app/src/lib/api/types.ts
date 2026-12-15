@@ -18,9 +18,19 @@ export interface BuildInfoResponse {
   sourceUrl: string | null;
 }
 
+export interface LightGrant {
+  roomId: string;
+  entityId: string;
+  control: boolean;
+}
+
+export type SharedLight = LightGrant & { roomName: string; name: string };
+export type PairingSessionResponse = { mode: 'private' | 'pair' } | { mode: 'limited'; lights: SharedLight[] };
+
 export interface PairingStartResponse {
   ok: true;
   code: string;
+  limited?: boolean;
   guest?: boolean;
   expiresAt: number;
   lan: string | null;
@@ -33,6 +43,7 @@ export interface PairingClaimResponse {
   deviceId: string;
   name: string;
   token: string;
+  limited?: boolean;
 }
 
 export interface PairedDevice {
@@ -44,12 +55,16 @@ export interface PairedDevice {
   lastSeenAt: string | null;
   lastSeenVia: 'lan' | 'remote' | null;
   guest: boolean;
+  limited?: boolean;
   expiresAt: string | null;
 }
 
 export interface PairingDevicesResponse {
   ok: true;
   devices: PairedDevice[];
+  supervisor?: boolean;
+  protected?: boolean;
+  self?: string | null;
 }
 
 export interface RemoteStatusResponse {

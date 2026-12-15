@@ -80,7 +80,47 @@ describe('longpress action', () => {
     expect(fired).not.toHaveBeenCalled();
   });
 
-  it('schluckt den unmittelbar folgenden Click nach einem Long-Press', () => {
+  it('unterbindet nach dem Halten nur den Touch-Folgeklick, auch wenn das Detail das Ziel überdeckt', () => {
+    vi.useFakeTimers();
+    const node = new TestNode();
+    const detail = new TestNode();
+    const close = vi.fn();
+    const open = vi.fn();
+    longpress(node as unknown as HTMLElement, { onLongPress: open });
+    detail.addEventListener('click', close);
+    const touch = (target: TestNode, ms: number) => {
+      target.dispatch('pointerdown', { pointerType: 'touch' });
+      vi.advanceTimersByTime(ms);
+      target.dispatch('pointerup', { pointerType: 'touch' });
+      // Touch-Ende am ursprünglichen Ziel, Browser-Klick auf der obersten Ebene.
+      if (!target.dispatch('touchend').defaultPrevented) detail.dispatch('click', { detail: 1 });
+    };
+
+    touch(node, 670);
+    expect(open).toHaveBeenCalledOnce();
+    expect(close).not.toHaveBeenCalled();
+    touch(detail, 30);
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('behält kurze Tipps und abgebrochene Gesten bei', () => {
+    vi.useFakeTimers();
+    const fired = vi.fn();
+    const node = new TestNode();
+    longpress(node as unknown as HTMLElement, { onLongPress: fired });
+    node.dispatch('pointerdown');
+    node.dispatch('pointercancel');
+    vi.advanceTimersByTime(670);
+    expect(fired).not.toHaveBeenCalled();
+    expect(node.dispatch('contextmenu').defaultPrevented).toBe(false);
+
+    node.dispatch('pointerdown');
+    node.dispatch('pointerup');
+    expect(node.dispatch('touchend').defaultPrevented).toBe(false);
+    expect(node.dispatch('click', { detail: 1 }).defaultPrevented).toBe(false);
+  });
+
+  it('schluckt nach einem Long-Press nur den Mausklick und lässt die Tastatur zu', () => {
     vi.useFakeTimers();
     const fired = vi.fn();
     const click = vi.fn();
@@ -90,7 +130,12 @@ describe('longpress action', () => {
 
     node.dispatch('pointerdown');
     vi.advanceTimersByTime(50);
-    const event = node.dispatch('click');
+    node.dispatch('pointerup');
+    expect(node.dispatch('contextmenu').defaultPrevented).toBe(true);
+    node.dispatch('click', { detail: 0 });
+    expect(click).toHaveBeenCalledOnce();
+    click.mockClear();
+    const event = node.dispatch('click', { detail: 1 });
 
     expect(fired).toHaveBeenCalledOnce();
     expect(event.defaultPrevented).toBe(true);

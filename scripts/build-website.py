@@ -183,6 +183,7 @@ def topic_page(slug, language, source):
     data = TOPICS[slug][language]
     de = language == 'de'
     prefix = '/de/' if de else '/'
+    entry = prefix + '?lang=' + language
     canonical = ORIGIN + prefix + slug + '/'
     alternate = ('/' if de else '/de/') + slug + '/'
     head = source[source.index('<head>') + 6:source.index('</head>')]
@@ -212,12 +213,12 @@ def topic_page(slug, language, source):
 <header class="site-header wrap">
   <a class="brand" href="{prefix}" aria-label="Hauser"><img src="/brand/hauser-logo-light.svg" width="416" height="144" alt="Hauser"></a>
   <nav class="nav-links" aria-label="{'Hauptnavigation' if de else 'Main navigation'}">
-    <a class="nav-docs" href="/docs/">{'Anleitung (EN)' if de else 'Guide'}</a><a href="{prefix}#install">{'Installation' if de else 'Get Hauser'}</a><a href="/demo/">Demo ↗</a>
+    <a class="nav-docs" href="/docs/">{'Anleitung (EN)' if de else 'Guide'}</a><a href="{entry}#install">{'Installation' if de else 'Get Hauser'}</a><a href="{entry}#try">Demo ↗</a>
     <a class="language-switch" href="{alternate}" hreflang="{'en' if de else 'de'}" lang="{'en' if de else 'de'}" data-language-switch="{'en' if de else 'de'}" aria-label="{'Show website in English' if de else 'Website auf Deutsch anzeigen'}">{'EN' if de else 'DE'}</a>
   </nav>
 </header>
 <main id="main">
-  <section class="hero wrap"><div class="hero-intro"><h1>{escape(data['heading'])}</h1><div class="hero-copy"><p class="lead">{escape(data['intro'])}</p><div class="actions"><a class="button button-primary" href="/demo/">{'Demo öffnen' if de else 'Open the demo'} ↗</a><a class="text-link" href="{prefix}#install">{'Einrichten' if de else 'Set up'} →</a></div><p class="small hero-note">{'Kostenlos. Open Source. Öffentliche Beta.' if de else 'Free. Open source. Public beta.'}</p></div></div>
+  <section class="hero wrap"><div class="hero-intro"><h1>{escape(data['heading'])}</h1><div class="hero-copy"><p class="lead">{escape(data['intro'])}</p><div class="actions"><a class="button button-primary" href="{entry}#try">{'Selbst ausprobieren' if de else 'Try it yourself'} ↗</a><a class="text-link" href="{entry}#install">{'Hauser holen' if de else 'Get Hauser'} →</a></div><p class="small hero-note">{'Kostenlos. Ohne Abo. Open Source. Öffentliche Beta.' if de else 'Free. No subscription. Open Source. Public beta.'}</p></div></div>
   <figure class="{figure_class}"><img src="/media/{data['image']}" width="{data['width']}" height="{data['height']}" alt="{escape(data['alt'], quote=True)}" fetchpriority="high"><figcaption>{escape(data['caption'])}</figcaption></figure></section>
   <div class="wrap section-space"><div class="topic-content">{sections}
     <p><a class="text-link" href="{data['guide']}">{escape(data['guide_label'])} →</a></p>
@@ -241,15 +242,14 @@ def experience_page(root, language, copy):
     source = source.replace('data-demo-src="/demo/', 'data-demo-src="/presentation/')
     revision = subprocess.check_output(['git', '-C', str(root.parent), 'rev-parse', 'HEAD'], text=True).strip()
     source = source.replace('presentation=1&amp;idle=', f'presentation=1&amp;build={revision}&amp;idle=')
-    source = re.sub(r'<title>.*?</title>', '<title>Hauser — ' + ('Komm herein.' if de else 'Come on in.') + '</title>', source)
+    source = re.sub(r'<title>.*?</title>', '<title>' + escape(data['title']) + '</title>', source)
     source = re.sub(r'(<meta name="description" content=")[^"]*', lambda m: m[1] + escape(data['description'], quote=True), source)
     # data-copy elements contain trusted project-owned HTML, also used at runtime.
     source = re.sub(r'(<(?P<tag>\w+)\b[^>]*data-copy="(?P<key>[^"]+)"[^>]*>).*?(</(?P=tag)>)', lambda m: m[1] + data[m['key']] + m[4], source, flags=re.S)
-    source = source.replace('aria-label="Hauser — back to the beginning"', 'aria-label="Hauser — zurück zum Anfang"' if de else 'aria-label="Hauser — back to the beginning"')
+    source = re.sub(r'(data-label="([^"]+)" aria-label=")[^"]*', lambda m: m[1] + escape(data[m[2]], quote=True), source)
+    source = source.replace('Hauser — interactive demo with simulated devices', escape(data['frame'], quote=True))
     if de:
-        source = source.replace('aria-label="Auf Deutsch ansehen">DE</button>', 'aria-label="View in English">EN</button>')
-        source = source.replace('Getting your home ready.', 'Dein Zuhause wird vorbereitet.').replace('Connecting to the demo…', 'Die Demo wird verbunden…')
-        source = source.replace('Hauser — interactive demo with simulated devices', 'Hauser — interaktive Demo mit simulierten Geräten')
+        source = source.replace('Connecting to the demo…', 'Die Demo wird verbunden…')
         source = source.replace('Hauser is a free, open-source home interface for Home Assistant and Apple Home. This interactive introduction needs JavaScript.', 'Hauser ist eine kostenlose Open-Source-Oberfläche für Home Assistant und Apple Home. Diese interaktive Einführung benötigt JavaScript.')
         source = source.replace('Read about Hauser and installation', 'Mehr über Hauser und die Installation (EN)').replace('view the source', 'Quellcode ansehen').replace(', or <a href="https://github.com/ralleur/hauser">', ' oder <a href="https://github.com/ralleur/hauser">')
     metadata = f'''<link rel="canonical" href="{canonical}">
@@ -257,7 +257,7 @@ def experience_page(root, language, copy):
   <link rel="alternate" hreflang="de" href="{ORIGIN}/de/">
   <link rel="alternate" hreflang="x-default" href="{ORIGIN}/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Hauser — {'Komm herein.' if de else 'Come on in.'}">
+  <meta property="og:title" content="{escape(data['title'], quote=True)}">
   <meta property="og:description" content="{escape(data['description'], quote=True)}">
   <meta property="og:url" content="{canonical}">
   <meta property="og:locale" content="{'de_DE' if de else 'en_US'}">
@@ -266,7 +266,7 @@ def experience_page(root, language, copy):
   <meta name="twitter:card" content="summary_large_image">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <script src="/language.js"></script>'''
-    schema = {'@context': 'https://schema.org', '@type': 'SoftwareApplication', 'name': 'Hauser', 'description': data['description'], 'applicationCategory': 'LifestyleApplication', 'isAccessibleForFree': True, 'offers': {'@type': 'Offer', 'price': '0', 'priceCurrency': 'EUR'}, 'inLanguage': language, 'operatingSystem': 'Home Assistant OS, Docker, iOS', 'url': canonical, 'license': 'https://github.com/ralleur/hauser/blob/main/LICENSE'}
+    schema = {'@context': 'https://schema.org', '@type': 'SoftwareApplication', 'name': 'Hauser', 'description': data['description'], 'applicationCategory': 'LifestyleApplication', 'isAccessibleForFree': True, 'offers': {'@type': 'Offer', 'price': '0', 'priceCurrency': 'EUR'}, 'inLanguage': language, 'operatingSystem': 'Home Assistant OS, Docker, iOS, Android', 'url': canonical, 'license': 'https://github.com/ralleur/hauser/blob/main/LICENSE'}
     metadata += '\n<script type="application/ld+json">' + json.dumps(schema, ensure_ascii=False) + '</script>'
     return source.replace('</head>', metadata + '\n</head>')
 

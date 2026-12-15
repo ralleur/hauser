@@ -126,8 +126,8 @@ export const appState = $state({
     presets: [
       { label: 'Radio', value: '1LIVE' },
       { label: 'Radio', value: 'WDR 2' },
-      { label: 'Playlist', value: 'Morgen-Mix' },
-      { label: 'Playlist', value: 'Abendruhe' },
+      { get label() { return m.media_preset_playlist(); }, get value() { return m.demo_media_morning(); } },
+      { get label() { return m.media_preset_playlist(); }, get value() { return m.demo_media_evening(); } },
     ],
   },
   /* Jellyfin-Bibliothek (docs/07 Screens 6–8, docs/08): leer bis die
@@ -142,11 +142,11 @@ export const appState = $state({
   playback: null as Playback | null, // aktive (Fake-)Wiedergabe im Player-Layer
   system: {
     services: [
-      { id: 'ha', name: 'Home Assistant', status: 'online', detail: 'Version 2026.6.4 · 885 Entitäten' },
-      { id: 'z2m', name: 'Zigbee2MQTT', status: 'online', detail: '27 Geräte verbunden' },
-      { id: 'mqtt', name: 'MQTT Broker', status: 'online', detail: 'Verbunden' },
-      { id: 'tunnel', name: 'Cloudflared Tunnel', status: 'degraded', detail: '1/2 Routen aktiv' },
-      { id: 'adguard', name: 'AdGuard', status: 'online', detail: '142.853 Anfragen heute' },
+      { id: 'ha', name: 'Home Assistant', status: 'online', get detail() { return m.demo_service_ha(); } },
+      { id: 'z2m', name: 'Zigbee2MQTT', status: 'online', get detail() { return m.demo_service_zigbee(); } },
+      { id: 'mqtt', name: 'MQTT Broker', status: 'online', get detail() { return m.state_connected(); } },
+      { id: 'tunnel', name: 'Cloudflared Tunnel', status: 'degraded', get detail() { return m.demo_service_tunnel(); } },
+      { id: 'adguard', name: 'AdGuard', status: 'online', get detail() { return m.demo_service_requests(); } },
     ] as SystemService[],
     updates: [
       { name: 'Home Assistant Core', from: '2026.6.4', to: '2026.7.1' },
@@ -167,9 +167,9 @@ if (typeof window !== 'undefined') {
 
 /* SystemStatus-Zustände (docs/06 §6) — Dot + Label aus einer Quelle */
 export const SERVICE_STATUS = {
-  online: { label: 'Verbunden', dot: 'dot-online' },
-  degraded: { label: 'Eingeschränkt', dot: 'dot-warning' },
-  offline: { label: 'Nicht erreichbar', dot: 'dot-offline' },
+  online: { get label() { return m.state_connected(); }, dot: 'dot-online' },
+  degraded: { get label() { return m.demo_service_limited(); }, dot: 'dot-warning' },
+  offline: { get label() { return m.media_unavailable(); }, dot: 'dot-offline' },
 } as const;
 
 export const HVAC_MODES = [

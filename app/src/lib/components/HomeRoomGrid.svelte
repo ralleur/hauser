@@ -3,6 +3,8 @@
   import RoomWindowWeather from './RoomWindowWeather.svelte';
   import type { HeroImageCandidate } from './room-hero-assets.ts';
   import { observeResize } from '../actions/observe-resize.ts';
+  import { canKeepTiles } from '../room-images/scene/render.ts';
+  import { selection } from '../room-images/scene/state.svelte.ts';
   import { appState, type Room } from '../state/app.svelte.ts';
   import { mergedClimate, mergedLight, roomOpenings, roomPresence, roomTileTemperature } from '../state/commands.ts';
   import { phoneHeroVariantForRoom, projectPhoneRooms, type PhoneHeroVariant } from '../state/phone-home.ts';
@@ -15,12 +17,14 @@
   let {
     rooms,
     activeIds,
+    suspended = false,
     roomsPerRow = 2,
     rows = 3,
     onselect,
   }: {
     rooms: Room[];
     activeIds: readonly string[];
+    suspended?: boolean;
     roomsPerRow?: number;
     rows?: number;
     onselect: (roomId: string) => void;
@@ -32,6 +36,11 @@
      statt jede Kachel zum Streifen zu drücken. */
   let gridEl = $state<HTMLElement | undefined>();
   let rowHeight = $state(0);
+  const fits = $derived(rooms.length <= roomsPerRow * rows);
+  const mounted = $derived(!suspended || (fits && gridEl && canKeepTiles(
+    gridEl.querySelectorAll<HTMLCanvasElement>('.scene-tile .scene.ready canvas[data-renderer]'),
+    rooms.map(room => selection(room.id)?.revision),
+  )));
 
   function measureRows(): void {
     const grid = gridEl;
@@ -44,13 +53,14 @@
   }
 
   $effect(() => {
+    if (suspended) return;
     void rows;
     measureRows();
   });
 
   $effect(() => {
     const grid = gridEl;
-    if (!grid || typeof ResizeObserver === 'undefined') return;
+    if (suspended || !grid || typeof ResizeObserver === 'undefined') return;
     return observeResize(measureRows, grid);
   });
 
@@ -71,16 +81,20 @@
   {#if image}<RoomWindowWeather {roomId} position={image.position} />{/if}
 {/snippet}
 
-<section class="home-room-grid" class:is-fitted={rowHeight > 0} aria-label={m.home_room_grid()} bind:this={gridEl}
+{#if mounted}
+<section class="home-room-grid" inert={suspended} class:fits class:is-fitted={rowHeight > 0} aria-label={m.home_room_grid()} bind:this={gridEl}
          style={`--rooms-per-row:${roomsPerRow}${rowHeight > 0 ? `;--room-tile-height:${rowHeight}px` : ''}`}>
   {#each summaries as summary (summary.id)}
     <RoomSummaryCard
       {summary}
       {weather}
-      transitionName={summary.id === appState.currentRoom ? 'home-room' : undefined}
-      active={activeIds.includes(summary.id)}
+      initiallyVisible={fits}
+      {suspended}
+      transitionName={!suspended && summary.id === appState.currentRoom ? 'home-room' : undefined}
+      active={!suspended && activeIds.includes(summary.id)}
       heroVariant={phoneHeroVariantForRoom(summary, heroVariant, appState.heroEvening)}
       onopen={(item) => onselect(item.id)}
     />
   {/each}
 </section>
+{/if}

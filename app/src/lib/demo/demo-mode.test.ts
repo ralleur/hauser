@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
+import { overwriteGetLocale } from '../../paraglide/runtime.js';
+import { FakeBackend, type FakeBackendCatalogItem } from '../adapter/fake-backend.ts';
+import { project, savedBindings } from '../room-images/scene/link.ts';
+import { validScene } from '../room-images/scene/model.ts';
+import { DEMO_COVERS, DEMO_COVER_BINDINGS } from './demo-covers.ts';
+import { applyDemoNames } from './demo-names.ts';
+import examples from './demo-scenes.json';
 import { applyDemoImageLink, demoResponse, DEMO_DEVICE_CONFIG_KEY, DEMO_LIGHT_PLACEMENT_KEY, installDemoDevices } from './demo-mode.ts';
 import { LAYOUT_CONFIG_KEY, parseLayoutConfig } from '../state/layout-config.ts';
-import { DEVICE_CONFIG_KEY, parseDeviceConfig } from '../state/device-config.ts';
+import { buildRuntimeRooms, DEVICE_CONFIG_KEY, parseDeviceConfig } from '../state/device-config.ts';
 import { IMMERSION_LIGHT_CONFIG_KEY, parseImmersionLightConfig } from '../state/immersion-light.ts';
 
 vi.mock('./recording-mode.ts', async importOriginal => ({
@@ -34,6 +41,62 @@ describe('demo devices', () => {
   it('uses the device manager key without importing it into the start path', () => {
     expect(DEMO_DEVICE_CONFIG_KEY).toBe(DEVICE_CONFIG_KEY);
     expect(DEMO_LIGHT_PLACEMENT_KEY).toBe(IMMERSION_LIGHT_CONFIG_KEY);
+  });
+
+  it('projects the three demo motors independently from their reported opening', () => {
+    const scene: unknown = examples.wohnzimmer.scene;
+    if (!validScene(scene)) throw new Error('Invalid demo scene');
+    const bindings = savedBindings(scene, DEMO_COVER_BINDINGS);
+    const backend = new FakeBackend(new Map());
+    const reports = new Map<string, unknown>();
+    backend.subscribe((id, value) => reports.set(id, value));
+    const shades = () => project(scene, bindings, id => reports.get(id), 100, 'clear', 0).shades;
+    expect(bindings.left.entityId).toBe('cover.demo_rollo_wohnzimmer');
+    expect(shades()).toMatchObject({
+      left: { type: 'roll', closed: 80 }, middle: { type: 'screen', closed: 100 }, right: { type: 'roll', closed: 35 },
+    });
+    let advance: FrameRequestCallback;
+    vi.stubGlobal('requestAnimationFrame', (tick: FrameRequestCallback) => { advance = tick; return 1; });
+    try {
+      for (const pane of Object.keys(DEMO_COVERS)) {
+        const { entityId } = bindings[pane];
+        for (const position of [100, 50, 0]) {
+          const before = shades();
+          backend.callService('cover', 'set_cover_position', entityId, { position });
+          expect(shades()).toEqual(before);
+          advance!(performance.now() + 3000);
+          expect(reports.get(entityId)).toMatchObject({ on: position > 0, position, measuredPosition: position });
+          expect(shades()).toEqual({ ...before, [pane]: { type: bindings[pane].type, closed: 100 - position } });
+        }
+      }
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('adds missing motors to an older visit and keeps its fabric, order and custom names across languages', () => {
+    const left = DEMO_COVERS.left.entityId;
+    const original = {
+      version: 1, devices: { [left]: { visible: true, roomId: 'wohnzimmer', coverFabric: 'screen', name: 'Sofa' } },
+      order: { wohnzimmer: [left] },
+    };
+    const storage = new Map([[DEVICE_CONFIG_KEY, JSON.stringify(original)]]);
+    installDemoDevices({ getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) });
+    const config = parseDeviceConfig(storage.get(DEVICE_CONFIG_KEY)!);
+    expect(config).toMatchObject(original);
+    const catalog: FakeBackendCatalogItem[] = [];
+    new FakeBackend(new Map()).subscribeCatalog(items => catalog.push(...items));
+    const rooms = buildRuntimeRooms([{ id: 'wohnzimmer', name: '', presence: false, windowOpen: false, lights: [] }], catalog, config);
+    const covers = rooms[0].lights;
+    expect(covers.map(c => c.entityId)).toEqual(Object.values(DEMO_COVERS).map(c => c.entityId));
+    vi.stubGlobal('window', {});
+    try {
+      overwriteGetLocale(() => 'de');
+      applyDemoNames(rooms);
+      expect(covers.map(c => c.name)).toEqual(['Sofa', 'Sonnenblende Mitte', 'Rollo rechts']);
+      covers[0].name = 'Blinds';
+      overwriteGetLocale(() => 'en');
+      applyDemoNames(rooms);
+      expect(covers.map(c => c.name)).toEqual(['Left blind', 'Center solar screen', 'Right blind']);
+    } finally { overwriteGetLocale(() => 'de'); vi.unstubAllGlobals(); }
   });
 
   it('places every demo lamp on its drawn lamp, unless the visitor placed them', () => {

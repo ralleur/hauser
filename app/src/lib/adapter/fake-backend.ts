@@ -1,4 +1,7 @@
-import { RECORDING_DEMO, demoSeeds } from '../demo/recording-mode.ts';
+import { m } from '../../paraglide/messages.js';
+import { demoDiscoveryNames, demoListNames, demoListTitle } from '../demo/demo-locale.ts';
+import { DEMO_COVERS } from '../demo/demo-covers.ts';
+import { IS_DEMO, RECORDING_DEMO } from '../demo/recording-mode.ts';
 /* ============================================
    FakeBackend (ADR-017) — Schicht-1-Attrappe hinter dem Backend-Interface.
    Hält die Fake-Wahrheit intern und echot Commands als State-Updates zurück,
@@ -18,6 +21,7 @@ import type {
 } from './types.ts';
 import {
   FAKE_DISCOVERY_CATALOG,
+  FAKE_COVER_SEED,
   type EntityCatalogItem,
 } from '../state/fake-discovery-catalog.ts';
 import { rgbToHex } from './ha-entities.ts';
@@ -40,12 +44,14 @@ export class FakeBackend implements Backend {
   #push: ((entityId: string, value: unknown) => void) | null = null;
   #latencyMs: number;
   #forced = new Map<string, ForceMode>();
+  #coverFrames = new Map<string, number>();
   #todo = new Map<string, Reminder[]>();
   #todoSequence = 0;
   #status: ConnectionStatus = 'connected';
   #connCb: ((status: ConnectionStatus) => void) | null = null;
   #catalogCb: ((items: EntityCatalogItem[]) => void) | null = null;
   #catalog: EntityCatalogItem[];
+  #sampleNames = new Map<string, () => string>();
   #persistent = new Map<string, PersistentNotification>();
   #persistentCb: ((items: PersistentNotification[]) => void) | null = null;
 
@@ -58,6 +64,18 @@ export class FakeBackend implements Backend {
     this.#truth = new Map(seed);
     this.#latencyMs = latencyMs;
     this.#catalog = cloneCatalog(catalog);
+    if (IS_DEMO && catalog === FAKE_DISCOVERY_CATALOG) {
+      this.#sampleNames = new Map(Object.entries(demoDiscoveryNames));
+      for (const { entityId, label, position } of Object.values(DEMO_COVERS)) {
+        this.#sampleNames.set(entityId, label);
+        if (!this.#catalog.some(item => item.entityId === entityId)) {
+          this.#catalog.push({ entityId, name: label(), domain: 'cover', area: 'wohnzimmer' });
+        }
+        this.#truth.set(entityId, {
+          ...FAKE_COVER_SEED, on: position > 0, position, measuredPosition: position,
+        } satisfies CoverValue);
+      }
+    }
     for (const [entityId, items] of todoSeed) this.#todo.set(entityId, structuredClone(items));
   }
 
@@ -70,7 +88,13 @@ export class FakeBackend implements Backend {
 
   subscribeCatalog(cb: (items: EntityCatalogItem[]) => void): void {
     this.#catalogCb = cb;
-    cb(cloneCatalog(this.#catalog));
+    cb(this.#catalogSnapshot());
+  }
+
+  #catalogSnapshot(): EntityCatalogItem[] {
+    const items = cloneCatalog(this.#catalog);
+    for (const item of items) item.name = this.#sampleNames.get(item.entityId)?.() ?? item.name;
+    return items;
   }
 
   /* Persistent Notifications wie in Home Assistant: der Server hält sie, der
@@ -93,15 +117,16 @@ export class FakeBackend implements Backend {
 
   async renameEntity(entityId: string, name: string): Promise<void> {
     const normalized = name.trim().replace(/\s+/g, ' ');
-    if (!normalized) throw new Error('Der Gerätename darf nicht leer sein.');
+    if (!normalized) throw new Error(IS_DEMO ? m.ha_device_name_empty() : 'Der Gerätename darf nicht leer sein.');
     const item = this.#catalog.find((entry) => entry.entityId === entityId);
+    this.#sampleNames.delete(entityId);
     if (item) item.name = normalized;
-    this.#catalogCb?.(cloneCatalog(this.#catalog));
+    this.#catalogCb?.(this.#catalogSnapshot());
   }
 
   async listCalendarSources(): Promise<CalendarSource[]> {
     if (RECORDING_DEMO) return (await import('../demo/recording-data.ts')).recordingCalendars();
-    return [{ entityId: 'calendar.familie', name: 'Familie', color: '#67a4ff' }];
+    return [{ entityId: 'calendar.familie', name: IS_DEMO ? m.demo_calendar_family() : 'Familie', color: '#67a4ff' }];
   }
 
   /* Recorder-Statistik (R21) für die Demo: ein glaubwürdiger Sonnentag als
@@ -155,33 +180,33 @@ export class FakeBackend implements Backend {
       return value.toISOString();
     };
     return [
-      { id: 'fake-family-1', title: 'Family breakfast', start: at(0, 9), end: at(0, 10, 30), allDay: false, location: 'Home', description: null },
+      { id: 'fake-family-1', title: m.demo_calendar_breakfast(), start: at(0, 9), end: at(0, 10, 30), allDay: false, location: m.phone_home(), description: null },
       // Laufender + anstehender Termin heute, damit die Ambient-Hero-Zeile
       // („Jetzt …") im Dev tagsüber sichtbar ist
-      { id: 'fake-family-4', title: 'Grandparents visiting', start: at(0, 11), end: at(0, 21), allDay: false, location: null, description: null },
-      { id: 'fake-family-5', title: 'Water polo', start: at(0, 19, 30), end: at(0, 21), allDay: false, location: 'Aquatic center', description: null },
-      { id: 'fake-family-2', title: 'Daycare closed', start: at(1, 0), end: at(2, 0), allDay: true, location: null, description: null },
-      { id: 'fake-family-3', title: 'Playground', start: at(2, 15, 30), end: at(2, 17), allDay: false, location: 'Central Park', description: null },
+      { id: 'fake-family-4', title: m.demo_calendar_grandparents(), start: at(0, 11), end: at(0, 21), allDay: false, location: null, description: null },
+      { id: 'fake-family-5', title: m.demo_calendar_water_polo(), start: at(0, 19, 30), end: at(0, 21), allDay: false, location: m.demo_location_pool(), description: null },
+      { id: 'fake-family-2', title: m.demo_calendar_day(), start: at(1, 0), end: at(2, 0), allDay: true, location: null, description: null },
+      { id: 'fake-family-3', title: m.demo_calendar_playground(), start: at(2, 15, 30), end: at(2, 17), allDay: false, location: m.demo_location_park(), description: null },
       // Über mehrere Wochen gestreut, damit sich das Monatsraster hoch- und
       // runterscrollen lässt und dabei Termine trägt.
-      { id: 'fake-family-6', title: 'Parents evening', start: at(-4, 19), end: at(-4, 20, 30), allDay: false, location: 'Daycare', description: null },
-      { id: 'fake-family-7', title: "Mia's birthday", start: at(-9, 0), end: at(-8, 0), allDay: true, location: null, description: null },
-      { id: 'fake-family-8', title: 'Dentist appointment', start: at(5, 8, 30), end: at(5, 9, 15), allDay: false, location: null, description: null },
-      { id: 'fake-family-9', title: 'Swimming lesson', start: at(7, 16), end: at(7, 17), allDay: false, location: 'Aquatic center', description: null },
-      { id: 'fake-family-10', title: 'Weekend trip', start: at(11, 0), end: at(13, 0), allDay: true, location: 'Lake District', description: null },
-      { id: 'fake-family-11', title: 'Concert', start: at(16, 20), end: at(16, 22, 30), allDay: false, location: 'Concert Hall', description: null },
-      { id: 'fake-family-12', title: 'Summer holidays', start: at(23, 0), end: at(38, 0), allDay: true, location: null, description: null },
+      { id: 'fake-family-6', title: m.demo_calendar_parents(), start: at(-4, 19), end: at(-4, 20, 30), allDay: false, location: m.demo_location_daycare(), description: null },
+      { id: 'fake-family-7', title: m.demo_calendar_birthday(), start: at(-9, 0), end: at(-8, 0), allDay: true, location: null, description: null },
+      { id: 'fake-family-8', title: m.demo_calendar_dentist(), start: at(5, 8, 30), end: at(5, 9, 15), allDay: false, location: null, description: null },
+      { id: 'fake-family-9', title: m.demo_calendar_swimming(), start: at(7, 16), end: at(7, 17), allDay: false, location: m.demo_location_pool(), description: null },
+      { id: 'fake-family-10', title: m.demo_calendar_lake(), start: at(11, 0), end: at(13, 0), allDay: true, location: m.demo_location_lake(), description: null },
+      { id: 'fake-family-11', title: m.demo_calendar_concert(), start: at(16, 20), end: at(16, 22, 30), allDay: false, location: m.demo_location_concert(), description: null },
+      { id: 'fake-family-12', title: m.demo_calendar_holiday(), start: at(23, 0), end: at(38, 0), allDay: true, location: null, description: null },
     ].filter((item) => new Date(item.start) < end && new Date(item.end) > start);
   }
 
   async listReminderSources(): Promise<ReminderSource[]> {
     return [
-      { entityId: 'todo.einkaufsliste', name: 'Einkaufsliste', color: '#f6c945' },
-      { entityId: 'todo.haushalt', name: 'Haushalt', color: '#7ec98f' },
+      { entityId: 'todo.einkaufsliste', name: m.nav_shopping(), color: '#f6c945' },
+      { entityId: 'todo.haushalt', name: m.quick_household(), color: '#7ec98f' },
       /* Zusätzlich alles, was als Startwert mitgegeben wurde (Demo-Läden). */
       ...[...this.#todo.keys()]
         .filter((entityId) => entityId !== 'todo.einkaufsliste' && entityId !== 'todo.haushalt')
-        .map((entityId) => ({ entityId, name: entityId.slice('todo.'.length), color: null })),
+        .map((entityId) => ({ entityId, name: demoListNames[entityId]?.() ?? entityId.slice('todo.'.length), color: null })),
     ];
   }
 
@@ -189,9 +214,7 @@ export class FakeBackend implements Backend {
      addTodoItem/updateTodoItem in dieselben Einträge. */
   async getReminders(entityId: string): Promise<Reminder[]> {
     const items = structuredClone(this.#todoItems(entityId)).map((item) => ({ ...item, hasUniqueTodoUid: true }));
-    if (!demoSeeds.todo) return items;
-    const titles = new Map(demoSeeds.todo().flatMap(([, items]) => items.map(item => [item.id, item.title] as const)));
-    return items.map(item => ({ ...item, title: titles.get(item.id) ?? item.title }));
+    return IS_DEMO ? items.map(item => ({ ...item, title: demoListTitle(entityId, item) })) : items;
   }
 
   async addTodoItem(entityId: string, title: string): Promise<void> {
@@ -221,14 +244,14 @@ export class FakeBackend implements Backend {
     };
     const seeded: Reminder[] = entityId === 'todo.einkaufsliste'
       ? [
-        { id: 'fake-r-1', title: 'Milch & Butter', due: null, completed: false, description: null },
-        { id: 'fake-r-2', title: 'Geschenk für Mia', due: due(2, 18), completed: false, description: null },
-        { id: 'fake-r-3', title: 'Batterien AA', due: null, completed: true, description: null },
+        { id: 'fake-r-1', title: m.demo_shop_milk_butter(), due: null, completed: false, description: null },
+        { id: 'fake-r-2', title: m.demo_shop_gift(), due: due(2, 18), completed: false, description: null },
+        { id: 'fake-r-3', title: m.demo_shop_batteries(), due: null, completed: true, description: null },
       ]
       : entityId === 'todo.haushalt'
         ? [
-          { id: 'fake-r-4', title: 'Rechnung Stadtwerke', due: due(-1, 12), completed: false, description: null },
-          { id: 'fake-r-5', title: 'Blumen gießen', due: due(0, 19), completed: false, description: null },
+          { id: 'fake-r-4', title: m.demo_todo_bill(), due: due(-1, 12), completed: false, description: null },
+          { id: 'fake-r-5', title: m.demo_todo_water(), due: due(0, 19), completed: false, description: null },
         ]
         : [];
     this.#todo.set(entityId, seeded);
@@ -247,9 +270,45 @@ export class FakeBackend implements Backend {
 
     const next = this.#apply(domain, service, entityId, data, forced === 'contradict');
     if (next === undefined) return;
+    if (IS_DEMO && domain === 'cover' && !service.endsWith('_tilt') && service !== 'set_cover_tilt_position') {
+      const current = this.#truth.get(entityId) as CoverValue;
+      const pending = this.#coverFrames.get(entityId);
+      if (pending !== undefined) {
+        cancelAnimationFrame(pending);
+        this.#coverFrames.delete(entityId);
+      }
+      if (current?.measuredPosition != null && !forced) {
+        const from = current.measuredPosition;
+        const target = service === 'stop_cover' ? from : (next as CoverValue).position;
+        this.#moveCover(entityId, from, target);
+        return;
+      }
+    }
     this.#truth.set(entityId, next);
     // Asynchrones Echo: die UI hat den optimistischen State längst gezeigt
     setTimeout(() => this.#push?.(entityId, structuredClone(next)), this.#latencyMs);
+  }
+
+  // The target acknowledges the command. Only the simulated motor reports
+  // intermediate measurements, just like current_position on a real cover.
+  #moveCover(entityId: string, from: number, target: number): void {
+    const distance = target - from;
+    const duration = Math.abs(distance) * 24; // 2.4 s for a complete traversal
+    const start = performance.now();
+    const tick = (now: number) => {
+      const progress = duration ? Math.min(1, Math.max(0, (now - start) / duration)) : 1;
+      const value: CoverValue = {
+        ...this.#truth.get(entityId) as CoverValue,
+        on: target > 0, position: target,
+        measuredPosition: progress === 1 ? target : from + distance * progress,
+        moving: progress === 1 ? null : distance > 0 ? 'opening' : 'closing',
+      };
+      this.#truth.set(entityId, value);
+      this.#push?.(entityId, value);
+      if (progress < 1) this.#coverFrames.set(entityId, requestAnimationFrame(tick));
+      else this.#coverFrames.delete(entityId);
+    };
+    tick(start);
   }
 
   /* ── Test-Hooks (nur Dev; window.__hmi.backend) ── */
@@ -288,6 +347,7 @@ export class FakeBackend implements Backend {
         if (typeof data.color_temp_kelvin === 'number') { v.colorTemp = data.color_temp_kelvin; v.color = null; }
         if (Array.isArray(data.rgb_color)) v.color = rgbToHex(data.rgb_color as number[]);
       } else if (service === 'toggle') v.on = !v.on;
+      if (v.on && v.brightness === 0 && data.brightness_pct === undefined) v.brightness = 75;
       // Widerspruch am zum Command passenden Feld (docs/02): Dimm-/Temp-/Farb-
       // Commands widersprechen ihrem Wert (Korrektur), ein Schalt-Command dem
       // on-Zustand (Toggle-Wobble).
@@ -371,6 +431,7 @@ export class FakeBackend implements Backend {
         else if (service.startsWith('set_')) { v.position = Math.max(0, v.position - 25); v.on = v.position > 0; }
         else { v.on = !v.on; v.position = v.on ? 100 : 0; }
       }
+      if (domain === 'cover' && !this.#coverFrames.has(entityId)) v.measuredPosition = v.position;
       return v;
     }
     if (domain === 'lock') {

@@ -12,22 +12,25 @@ The existing Home Assistant and Apple Home topic pages and `/docs/` remain.
 Without JavaScript, a short product introduction links directly to installation
 and the source code. Existing installation anchors open the installation sheet.
 
-The introduction starts automatically after the opening room and fonts are ready.
-Eight chapters tell a roughly 95-second story: welcome, room lighting and scenes,
-commute, a room photo becoming an illustration, energy, shared lists, standby and
-an invitation to explore. Reading time starts after the actual app acknowledges
-each visible result. Pause, chapter selection and free exploration remain available.
-A visitor's pointer or keyboard input pauses the director immediately, cancelling
-pending scene actions. Hidden tabs pause; continuing is explicit. The final scene
-stays available without looping. Text is localized in English and German and
-motion is reduced to fades when the visitor requests reduced motion.
+The static comparison shows the approved phone photo and the illustrated room
+while the demo loads. The installation sheet asks about Home Assistant or Apple
+Home first. The comparison and both installation paths work independently of the
+iframe. A local photo needs no image provider. Generating an illustration is
+optional and can incur provider costs or quotas.
 
-Mobile normally uses Hauser's phone shell at the actual screen width. Commute and
-standby are shown as a labelled landscape wall-panel view. Desktop uses a logical
-viewport of at least 1440 px between 4:3 and 16:10, scaled as a whole. Tour controls sit in
-the left column. Captions float in space clear of visible controls, lamp zones,
-energy values and the commute route; dense screens use the free left column. The commute chapter hides the
-surrounding household notes to leave room for the route; standby restores them.
+Four seconds after the first image target and fonts are ready, the page opens
+the living room. “Try it yourself” and the topic pages’ `#try` links skip that
+wait. The guide marks the globe lamp by the TV, then the ceiling light in the
+kids’ room. Only visitors switch lights. The guide follows the reported state
+and visitors choose when to continue. Standby offers energy and commute as
+optional chapters. The app keeps its simulated state when the viewport crosses
+767 px. The story controls stay outside the live image.
+
+Mobile uses Hauser's phone shell at the actual screen width. Commute and
+standby use a labelled landscape wall-panel view. Desktop uses a logical
+viewport of at least 1440 px between 4:3 and 16:10, scaled as a whole.
+The commute chapter hides surrounding notes and uses the same simulated
+morning for route data and the clock. Standby restores the household notes.
 The free demo, including native iOS, also offers the prepared Cologne–Aachen
 commute independently of the scheduled commute window. Map data is bundled;
 traffic and travel times are simulated and labelled Demo. No live route request

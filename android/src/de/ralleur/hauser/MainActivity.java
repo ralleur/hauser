@@ -229,8 +229,12 @@ public final class MainActivity extends Activity {
                 if(r.isForMainFrame()&&r.hasGesture()&&"https".equals(u.getScheme()))externalUrl(u);return true;
             }
             public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest r){
-                // Cleartext is confined to the explicitly selected private origin. HTTPS assets retain normal browser rules.
-                if("http".equals(r.getUrl().getScheme())&&!ServerAddress.same(base,r.getUrl().toString()))return blocked();return null;
+                String target=r.getUrl().toString();
+                if(!"http".equals(r.getUrl().getScheme())||ServerAddress.same(base,target))return null;
+                // The private tablet can load media and API responses from its explicitly configured Jellyfin origin.
+                if(BuildConfig.PROTOTYPE&&!r.isForMainFrame()&&BuildConfig.PROTOTYPE_SERVER.equals(base)
+                    &&ServerAddress.same(BuildConfig.PROTOTYPE_JELLYFIN,target))return null;
+                return blocked();
             }
             public void onReceivedSslError(WebView view,SslErrorHandler handler,SslError e){failed=true;handler.cancel();showError(t("Das Zertifikat ist ungültig. Korrigiere es am Server oder verwende dessen vertrauenswürdige Adresse.","The certificate is invalid. Correct the server certificate or use its trusted address."));}
             public void onReceivedError(WebView view,WebResourceRequest r,WebResourceError e){if(r.isForMainFrame()){

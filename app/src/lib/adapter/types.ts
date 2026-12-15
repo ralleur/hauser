@@ -202,12 +202,17 @@ export interface NotificationHistoryEntry {
    `colorTemp` schließen sich gegenseitig aus (HA-color_mode) — die Wahl einer
    Farbe setzt colorTemp implizit außer Kraft und umgekehrt (color=null). */
 export interface LightValue {
+  brightnessUnknown?: boolean;
+  unknown?: boolean;
+  available?: boolean;
   on: boolean;
   brightness: number;   // 0–100 %
   colorTemp?: number;   // Kelvin (2000–6500), wenn das Gerät Farbtemperatur kann
   color?: string | null; // '#rrggbb' im Farbmodus, null = Weiß-/Temp-Modus
 }
 export interface SwitchValue {
+  unknown?: boolean;
+  available?: boolean;
   on: boolean;
   /** HA `last_changed` in Millisekunden; fehlt nur bei Seed-/Legacy-Cache-Werten. */
   changedAt?: number;
@@ -265,6 +270,11 @@ export interface ClimateValue {
 /* cover.* und valve.*: `on` = offen oder öffnend (Kachel-Aktivzustand),
    Position 0 = zu … 100 = offen, Neigung nur bei Jalousien. */
 export interface CoverValue {
+  unknown?: boolean;
+  tiltUnknown?: boolean;
+  /** HA-Messwert ohne Ersatzposition oder optimistischen Entwurf. */
+  measuredPosition?: number | null;
+  available?: boolean;
   on: boolean;
   position: number;
   tilt: number;

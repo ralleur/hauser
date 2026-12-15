@@ -223,7 +223,7 @@
 
   {:else if status === 'loading'}
     <div class="lib-skeleton" aria-busy="true" aria-label={m.library_loading()}>
-      {#each ['Weiterschauen', m.library_recent()] as label (label)}
+      {#each [m.library_continue(), m.library_recent()] as label (label)}
         <section class="shelf">
           <h2 class="caps-label shelf-label">{label}</h2>
           <div class="shelf-row">

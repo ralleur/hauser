@@ -12,7 +12,7 @@
   import { reloadRoomRegions } from '../../state/room-regions.svelte.ts';
   import { buildRoomImagePrompt } from '../../room-images/room-image-prompt-policy-v1.ts';
 
-  let { roomId, onapplied }: { roomId: string; onapplied?: () => void } = $props();
+  let { roomId, onapplied, singlePhoto = false }: { roomId: string; onapplied?: () => void; singlePhoto?: boolean } = $props();
   type Draft = { file: File; url: string };
   const keys = { light: 'light', dark: 'dark', 'dark-off': 'darkOff', overcast: 'overcast' } as const;
   const providers = [
@@ -47,7 +47,7 @@
   const changed = $derived(Object.keys(staged).length > 0 || resets.length > 0 || draftRegions !== null);
   const dayUrl = $derived(staged.light?.url ?? asset?.variants.light ?? null);
 
-  $effect(() => { void roomId; void load(); });
+  $effect(() => { if (!singlePhoto) { void roomId; void load(); } });
   async function load() {
     try { assets = (await loadRoomImageLibrary()).assets; error = null; }
     catch (failure) { error = failure instanceof Error ? failure.message : m.rimg_lib_err_load(); }
@@ -72,7 +72,7 @@
       const image = new Image(); image.src = preview; await image.decode();
       if (staged[variant]) URL.revokeObjectURL(staged[variant]!.url);
       staged[variant] = { file, url: preview };
-      resets = resets.filter(item => item !== variant);
+      resets = singlePhoto ? variants.filter(item => item !== 'light') : resets.filter(item => item !== variant);
       prepare = null;
     } catch { URL.revokeObjectURL(preview); error = m.rimg_err_file_type(); }
     finally { checking = false; }
@@ -138,7 +138,8 @@
       await reloadRoomRegions();
       for (const draft of Object.values(staged)) if (draft) URL.revokeObjectURL(draft.url);
       staged = {}; resets = []; draftRegions = null;
-      await load(); onapplied?.();
+      if (!singlePhoto) await load();
+      onapplied?.();
     } catch (failure) {
       error = `${writes > 0 ? m.img_manual_partial() + ' ' : ''}${failure instanceof Error ? failure.message : m.room_background_failed()}`;
     } finally { busy = false; }
@@ -149,7 +150,14 @@
 <input bind:this={input} hidden type="file" accept="image/jpeg,image/png,image/webp,image/avif" onchange={chosen} />
 <input bind:this={sourceInput} hidden type="file" accept="image/jpeg,image/png,image/webp,image/avif" onchange={chooseSource} />
 <section class="manual-workspace" aria-label={m.img_manual_title()}>
-  {#if prepare === null}
+  {#if singlePhoto}
+    <p>{m.first_light_server()}</p>
+    <button class="secondary-btn" type="button" disabled={busy || checking} onclick={() => pick('light')}>{m.rimg_photo_choose()}</button>
+    {#if staged.light}
+      <img class="reference-picture" src={staged.light.url} alt={m.room_background_preview()} />
+      <button class="primary-btn" type="button" disabled={busy || checking} onclick={apply}>{busy ? m.room_background_saving() : m.img_manual_apply({ room: roomName })}</button>
+    {/if}
+  {:else if prepare === null}
     <header class="manual-heading"><div><h2>{m.img_manual_title()}</h2><p>{m.img_manual_intro()}</p></div><strong>{m.img_manual_ready_count({ ready: readyCount, total: variants.length })}</strong></header>
     <progress max={variants.length} value={readyCount} aria-label={m.img_manual_ready_count({ ready: readyCount, total: variants.length })}></progress>
     <div class="manual-grid">
