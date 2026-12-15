@@ -162,7 +162,9 @@ function loadDemo() {
   const url = new URL(frame.dataset.demoSrc, location.href);
   url.searchParams.set('device', device());
   url.searchParams.set('lang', locale);
-  frame.src = url.href;
+  // Reassigning the same #image URL only navigates within the failed document.
+  if (frame.src === url.href) frame.contentWindow.location.reload();
+  else frame.src = url.href;
 }
 
 function renderSheet(kind) {

@@ -1,3 +1,11 @@
+## 0.100.0 - 2026-12-15
+
+**The Hauser Room Engine** brings individual lights to your room picture. [Tap the floor lamp in the demo](https://hauserhome.app/demo/#image) and watch the sofa light up. Hold the lamp to dim it.
+
+- In the web app, choose **Try lighting on the current picture**. Mark the opening of the lampshade, preview day and night and enable the room when you are ready. Lighting is calculated on your server. Existing rooms keep their settings.
+- The mobile tour now waits for the room controls on first load. **Try again** restarts the tour after a loading error.
+- Back up before updating. Keep the web port on a trusted LAN. See the app documentation for requirements and recovery.
+
 ## 0.56.0 - 2026-12-15
 
 - Set up a first light, see its reported state and return to the tiles from picture controls.

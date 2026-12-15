@@ -1,8 +1,8 @@
 # Installation and operation
 
-This tree targets the Hauser `v0.56.0` beta. Once its tag passes
+This tree targets the Hauser `v0.100.0` beta. Once its tag passes
 the release workflow, the release package uses
-`ghcr.io/ralleur/hauser:v0.56.0`. An explicit source-build overlay remains
+`ghcr.io/ralleur/hauser:v0.100.0`. An explicit source-build overlay remains
 available for development and source-level verification. Neither path comes with
 a support promise.
 

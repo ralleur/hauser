@@ -25,11 +25,20 @@ For Home Assistant — and for Apple Home with the native iPhone and iPad app.
 
 <a id="why-it-exists"></a>
 
-## A room you recognise
+## Meet the Hauser Room Engine
 
-Choose the living room. Set the lights. Get on with your evening. Hauser puts
-rooms before device lists, with a picture of each space and its everyday
-controls together.
+[Tap the floor lamp beside the sofa](https://hauserhome.app/demo/#image).
+Watch the light fall across the cushions. Hold the lamp to dim it.
+These two screenshots show the same room, one tap apart.
+
+| Floor lamp off | Floor lamp on |
+|---|---|
+| ![Evening light in the simulated living room](website/media/room-engine-before.jpg) | ![The floor lamp casts warm light over the sofa and wall](website/media/room-engine-after.jpg) |
+
+Start with a daylight picture of your own room. Mark the opening of a
+lampshade and link it to a light. Your Hauser server calculates the lighting
+locally. Preview the result and [try it in one room](docs/08-installation.md#room-lighting-beta).
+The other rooms stay as you set them up.
 
 <a id="what-it-does"></a>
 
@@ -97,7 +106,7 @@ and [updates and backups](https://hauserhome.app/docs/getting-started/updates-an
 
 ## Status and expectations
 
-Server version in this tree **v0.56.0**. Check [published releases](https://github.com/ralleur/hauser/releases) before installing.
+Server version in this tree **v0.100.0**. Check [published releases](https://github.com/ralleur/hauser/releases) before installing.
 [Room lighting](docs/08-installation.md#room-lighting-beta) is an opt-in beta for one room at a time. Back up before updating. Local light maps use the server CPU. Only an optional external illustration sends image data to a provider with your consent and may use paid quota.
 The native iOS app has its own TestFlight releases.
 

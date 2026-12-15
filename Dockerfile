@@ -96,7 +96,7 @@ COPY container/build-scene-tools.sh ./
 RUN sh build-scene-tools.sh
 
 FROM image-library-runtime AS runtime
-ARG HAUSER_VERSION=0.56.0
+ARG HAUSER_VERSION=0.100.0
 ARG HAUSER_REVISION=""
 ARG HAUSER_SOURCE_URL=""
 LABEL org.opencontainers.image.title="Hauser" \

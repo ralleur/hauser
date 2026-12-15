@@ -3,6 +3,36 @@
 All notable user-visible changes to Hauser are documented here. The project uses
 Semantic Versioning for its public release line.
 
+## [0.100.0] - 2026-12-15
+
+### Meet the Hauser Room Engine
+
+Tap the floor lamp beside the sofa. Its shade lights up and a pool of warm light
+spreads across the cushions and the wall. The dining light stays exactly as it was.
+
+| Floor lamp off | One tap later |
+|---|---|
+| [![Living room in the evening with the floor lamp off](https://raw.githubusercontent.com/ralleur/hauser/v0.100.0/website/media/room-engine-before.jpg)](https://hauserhome.app/demo/#image) | [![The same living room with the floor lamp lighting the sofa](https://raw.githubusercontent.com/ralleur/hauser/v0.100.0/website/media/room-engine-after.jpg)](https://hauserhome.app/demo/#image) |
+
+**[Try it in the living room](https://hauserhome.app/demo/#image)** · [Take the guided tour](https://hauserhome.app/)
+
+Hold a lamp to dim it. Try each of the three window coverings. Both demo rooms
+use simulated devices and prepared lighting, so you can explore without connecting a home.
+
+**Make it yours.** In the web app, choose **Try lighting on the current picture**.
+Mark the opening of a lampshade in a daylight picture, adjust the fit and direction,
+then preview day and night. Hauser computes the lighting on your server.
+Enable one room at a time and restore its previous picture whenever you need to.
+
+**Updating from 0.56.0?** Your existing rooms keep their settings. This milestone
+also fixes the mobile tour on a first visit with a slow connection. It waits for
+the room controls to load, and **Try again** restarts the tour after a loading error.
+
+**Public beta.** Back up before updating, keep the previous image and restrict
+access to a trusted network. Optional illustration generation may send a picture
+to a provider with your consent and may cost money.
+[Requirements and recovery](https://github.com/ralleur/hauser/blob/v0.100.0/docs/08-installation.md#room-lighting-beta)
+
 ## [0.56.0] - 2026-12-15
 
 - Set up a first light on a bundled picture or a local photo. Check the framing before deliberately testing the lamp. Picture controls show reported states, pending commands and a way back to device tiles. Tapping a blind opens its controls.

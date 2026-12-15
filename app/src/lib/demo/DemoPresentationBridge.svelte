@@ -100,9 +100,11 @@
           const card = await waitFor(() => document.querySelector('.room-sheet, .phone-room-card[data-room-id="' + room + '"]'), signal);
           alive(signal);
           if (!document.querySelector('.room-sheet')) (card as HTMLElement).click();
-          const sheet = await waitFor(() => document.querySelector('.room-sheet'), signal);
+          // The loading placeholder is also a .room-sheet. Only the mounted
+          // room controls can switch to the interactive picture.
+          const toggle = await waitFor(() => document.querySelector('.room-sheet .room-sheet-more'), signal);
           alive(signal);
-          if (!sheet.classList.contains('is-controls-hidden')) sheet.querySelector<HTMLButtonElement>('.room-sheet-more')?.click();
+          if (!toggle.closest('.room-sheet.is-controls-hidden')) (toggle as HTMLButtonElement).click();
         }
         // Only a rendered, bound source is a cue. No independent tour hitbox.
         const source = id === 'child' ? 'ceiling' : 'tv';
