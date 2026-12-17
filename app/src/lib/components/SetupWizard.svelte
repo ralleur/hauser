@@ -862,6 +862,7 @@
         <h1 id="setup-title">{m.setup_done_title()}</h1>
         {#if firstRoom && firstLight}
           <h2>{m.first_light_title()}</h2>
+          <p>{m.img_illustrate_hint()}</p>
           <label>{m.rimg_room()}
             <select value={firstRoom.id} onchange={event => { chosenRoom = event.currentTarget.value; chosenLight = ''; }}>
               {#each lightRooms as room}<option value={room.id}>{room.name}</option>{/each}

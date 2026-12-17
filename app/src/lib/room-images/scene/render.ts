@@ -3,6 +3,9 @@ import { color, daylight, indirect, validScene, type Frame, type Scene } from '.
 import type { Point } from '../object-shapes.ts';
 
 import { imageData } from './assets.ts';
+import type { ArtStyle } from './art.svelte.ts';
+import { inkShader, printLight } from './art-light.ts';
+import { artMix } from './art-mix.ts';
 export { assetURL } from './assets.ts';
 
 export async function decode(id:string,signal:AbortSignal) {
@@ -95,14 +98,46 @@ function windowLight(scene:Scene,w:number,h:number,day:Float32Array,ambient:numb
         return reflected+g[6]*Math.exp(-x*x-y*y);
       }));
     },
-    field:{width,height,sun,lamps,ambient},
+    field:{width,height,sun,lamps,ambient,origins:scene.lights.map(({x,y})=>({x,y}))},
   };
 }
 
 export type WindowLight=ReturnType<typeof windowLight>['field'];
 
-export function shadeExposure(field:WindowLight,colors:number[][],transmission:number,image:ImageData) {
-  const {sun,lamps,ambient}=field;
+// The room and its moving shutters use the same print exposure. For a
+// shutter, draw a white light map to multiply over the painted material.
+// Window samples carry only reflected light, room beams also carry emission.
+function exposePrint(w:number,h:number,sun:Float32Array,active:{beam:Float32Array;power:number[];k:number}[],
+  offsets:{dx:number;dy:number}[],ink:typeof printLight.comic,t:number,daylight:number[],
+  out:Uint8ClampedArray,base?:Float32Array,printedGlass?:Uint8Array) {
+  const stride=base?2:1;
+  const [floor,steps,gain]=ink;
+  for(let i=0;i<sun.length;i++){
+    const p=i*4,glass=printedGlass?printedGlass[i]/255:0;
+    const day=Math.min(1,daylight[0]*sun[i]*(t+(1-t)*glass));
+    let r=day+(1-day)*floor*.94,g=day+(1-day)*floor*.965,b=day+(1-day)*floor;
+    for(const {beam,power,k} of active) {
+      const {dx,dy}=offsets[k];
+      const x=Math.max(0,Math.min(w-1,i%w+dx)),y=Math.max(0,Math.min(h-1,Math.floor(i/w)+dy));
+      const band=Math.floor(Math.min(1,Math.sqrt(beam[stride*(y*w+x)]*(1-glass)*gain))*steps+.45)/steps;
+      r+=power[0]*band*.37;g+=power[1]*band*.4;b+=power[2]*band*.45;
+    }
+    out[p]=(base?.[p]??255)*Math.min(1.09,r);
+    out[p+1]=(base?.[p+1]??255)*Math.min(1.055,g);
+    out[p+2]=(base?.[p+2]??255)*Math.min(1.025,b);
+    if(!base)out[p+3]=255;
+  }
+}
+
+export function shadeExposure(field:WindowLight,colors:number[][],transmission:number,image:ImageData,art:ArtStyle,scene:Scene) {
+  const {sun,lamps,ambient,width,height,origins}=field;
+  if(art!=='comic'){
+    const offsets=scene.lights.map(({x,y},k)=>({
+      dx:Math.round((origins[k].x-x)*width),dy:Math.round((origins[k].y-y)*height),
+    }));
+    const active=lamps.flatMap((beam,k)=>colors[k+1].some(Boolean)?[{beam,power:colors[k+1],k}]:[]);
+    return exposePrint(width,height,sun,active,offsets,printLight[art],transmission,colors[0],image.data);
+  }
   for(let i=0;i<sun.length;i++) {
     for(let j=0;j<3;j++) {
       let value=ambient[j]+colors[0][j]*sun[i]*transmission;
@@ -163,24 +198,25 @@ async function prepare(scene:Scene, images:ImageBitmap[], w:number,h:number,sign
   if(!tile)releasePixels(raw,pixels);
   const ambient=folk?[.034,.054,.115]:[.021,.036,.083];
   const windows=scene.windows.length?windowLight(scene,w,h,sun,ambient):undefined;
+  // Printed foregrounds change what is glass. Keep uncut energy so both renderers can apply the current silhouette when drawing.
   const beams:Float32Array[]=[];
   // The hard rim of a metal shade needs the same resolution as the ink.
   // Keep the soft halo and reflected light in the smaller lighting maps.
-  const openings=scene.lights.map(l=>l.glow && !indirect(l) && (l.anchor || scene.source==='hauser')
-    ? {x:l.x,y:l.y,glow:l.glow,spot:!!l.anchor?.target} : null);
+  const openings=scene.lights.map(l=>l.glow && !indirect(l) && l.anchor?.target
+    ? {x:l.x,y:l.y,glow:l.glow} : null);
   for(const [k,l] of scene.lights.entries()) {
     const pass=await read(k+1), map=new Float32Array(2*n);
     windows?.sample(k,pass);
     if(indirect(l)) {
       await preparePixels(n,signal,(start,end)=>{
-        for(let i=start;i<end;i++)map[2*i]=linear[pass[4*i]]*l.gain*(1-base[4*i+3]);
+        for(let i=start;i<end;i++)map[2*i]=linear[pass[4*i]]*l.gain;
       });
       if(!tile)releasePixels(pass);
       beams.push(map);continue;
     }
     const radius=Math.min(.025,l.radius*.65);
     const [a,b,slope,bright,c,d,spill]=l.glow ?? [radius,radius*w/h*.65,0,1.55,radius*3,radius*3*w/h,.14];
-    const spot=openings[k]?.spot;
+    const spot=openings[k];
     const coreX=spot?null:weights(w,l.x,a), haloX=weights(w,l.x,c);
     const coreY=spot||slope?null:weights(h,l.y,b), haloY=spot||!slope?weights(h,l.y,d):null;
     await preparePixels(n,signal,(start,end)=>{
@@ -189,7 +225,7 @@ async function prepare(scene:Scene, images:ImageBitmap[], w:number,h:number,sign
         const dy=slope&&!spot ? (y+.5)/h-l.y-slope*((x+.5)/w-l.x) : 0;
         const core=coreX?coreX[x]*(coreY?coreY[y]:Math.exp(-((dy/b)**2))):0;
         const halo=haloX[x]*(haloY?haloY[y]:Math.exp(-((dy/d)**2)));
-        map[2*i]=(linear[pass[4*i]]*l.gain+spill*halo)*(1-base[4*i+3]);
+        map[2*i]=(linear[pass[4*i]]*l.gain+spill*halo);
         map[2*i+1]=bright*core+(spot ? .065 : .15)*halo**2;
       }
     });
@@ -198,11 +234,20 @@ async function prepare(scene:Scene, images:ImageBitmap[], w:number,h:number,sign
   }
   if(tile)releasePixels(raw);
   tmp.width=0;
-  return {base,sun,beams,openings,w,h,ambient,field:windows?.field};
+  return {base,sun,beams,openings,stamps:scene.lights.map(({x,y})=>({x,y})),w,h,ambient,field:windows?.field};
 }
 
 type Maps=Awaited<ReturnType<typeof prepare>>;
-type Painter={draw:(transmission:number,colors:number[][])=>void; dispose:()=>void};
+type PrintedGeometry={
+  glass:HTMLCanvasElement;
+  lamps:Point[];
+};
+type Painter={
+  draw:(transmission:number,colors:number[][])=>void;
+  replace:(image:ImageBitmap|undefined,mask:ImageBitmap|undefined,duration:number,id:ArtStyle,stroke?:(phase:number)=>void,geometry?:PrintedGeometry,transmission?:number)=>void;
+  finish?:()=>void;
+  dispose:()=>void;
+};
 
 // The server revision covers room, scene, maps and bindings. Light levels
 // and daylight are checked again when a tile becomes visible.
@@ -236,6 +281,7 @@ function tileBytes(canvas:HTMLCanvasElement,scene:Scene) {
 }
 function parkTile({room,revision}:TileKey, surface:Surface, scene:Scene) {
   const {canvas,painter}=surface;
+  painter.finish?.();
   mounted.delete(canvas);
   if(tiles.has(room)||!surface.last) {painter.dispose();return;}
   const bytes=tileBytes(canvas,scene);
@@ -250,25 +296,17 @@ function parkTile({room,revision}:TileKey, surface:Surface, scene:Scene) {
   }
 }
 
-function cpu(canvas:HTMLCanvasElement,{base,sun,beams,openings,w,h,ambient}:Maps):Painter {
-  // Same aperture profile as the fragment shader, evaluated once per lamp.
+function cpu(canvas:HTMLCanvasElement,{base,sun,beams,openings,stamps,w,h,ambient}:Maps):Painter {
+  // The neutral master already shows unlit lamps. Only the powered beam
+  // contributes the sharp opening, just as in the fragment shader.
   openings.forEach((opening,k)=>{
     if(!opening)return;
-    const {spot,glow:[a,b,slope,bright]}=opening;
-    const reach=Math.sqrt(spot?1.12:2);
-    for(let x=Math.max(0,Math.floor((opening.x-a*reach)*w));x<Math.min(w,(opening.x+a*reach)*w);x++) {
+    const {glow:[a,b,slope,bright]}=opening;
+    for(let x=Math.max(0,Math.floor((opening.x-a)*w));x<Math.min(w,(opening.x+a)*w);x++) {
       const dx=(x+.5)/w-opening.x,cy=opening.y+slope*dx;
-      for(let y=Math.max(0,Math.floor((cy-b*reach)*h));y<Math.min(h,(cy+b*reach)*h);y++) {
+      for(let y=Math.max(0,Math.floor((cy-b)*h));y<Math.min(h,(cy+b)*h);y++) {
         const q=(dx/a)**2+(((y+.5)/h-cy)/b)**2;
-        // Remove baked-in emission in linear colour before adding any lamp.
-        // Feather over the rim for a shade, more broadly for a diffuse bulb.
-        const dim=Math.min(1,spot?(1.12-q)/.12:2-q);
-        if(dim<=0)continue;
-        const p=4*(y*w+x);
-        const lum=base[p]*.3+base[p+1]*.6+base[p+2]*.1;
-        const grey=lum/(1+8*lum);
-        for(let j=0;j<3;j++)base[p+j]+=dim*(grey-base[p+j]);
-        if(spot && q<1)beams[k][2*(y*w+x)+1]+=bright*Math.min(1,10*(1-q))*(.42+.58*Math.exp(-2*q));
+        if(q<1)beams[k][2*(y*w+x)+1]+=bright*Math.min(1,10*(1-q))*(.42+.58*Math.exp(-2*q));
       }
     }
   });
@@ -278,10 +316,56 @@ function cpu(canvas:HTMLCanvasElement,{base,sun,beams,openings,w,h,ambient}:Maps
   const release=()=>releasePixels(base,sun,...beams,image.data);
   const hide=(event:PageTransitionEvent)=>{if(!event.persisted)release();};
   window.addEventListener('pagehide',hide);
+  let lighting:[number,number[][]]|undefined;
+  let animation=0;
+  let printedGlass:Uint8Array|undefined;
+  let offsets:{dx:number;dy:number}[]=[];
+  let ink=printLight.comic;
   return {
+    finish(){
+      if(animation)c.putImageData(image,0,0);
+      cancelAnimationFrame(animation);
+      animation=0;
+    },
+    replace(bitmap,mask,duration,id,stroke,geometry,transmission) {
+      if(!lighting||!bitmap)return;
+      ink=printLight[id];
+      if(geometry){
+        const alpha=geometry.glass.getContext('2d')!.getImageData(0,0,w,h).data;
+        printedGlass=Uint8Array.from({length:w*h},(_,i)=>alpha[4*i+3]);
+        offsets=geometry.lamps.map((s,k)=>({dx:Math.round((stamps[k].x-s.x)*w),dy:Math.round((stamps[k].y-s.y)*h)}));
+      }else printedGlass=undefined;
+      const before=mask&&duration?c.getImageData(0,0,w,h):null;
+      if(before&&mask)c.drawImage(mask,0,0,w,h);
+      const timing=before?c.getImageData(0,0,w,h).data:null;
+      c.drawImage(bitmap,0,0,w,h);
+      const pixels=c.getImageData(0,0,w,h).data;
+      for(let p=0;p<pixels.length;p+=4)for(let k=0;k<3;k++)base[p+k]=printedGlass?pixels[p+k]:linear[pixels[p+k]];
+      this.draw(transmission??lighting[0],lighting[1]);
+      if(!before||!timing)return;
+      const from=new Uint32Array(before.data.buffer),to=new Uint32Array(image.data.buffer);
+      const start=performance.now();
+      const step=(now:number)=>{
+        const t=Math.min(1,(now-start)/duration);
+        const phase=255*t*t*(3-2*t);
+        for(let i=0;i<from.length;i++)if(timing[4*i]<=phase)from[i]=to[i];
+        c.putImageData(before,0,0);
+        stroke?.(phase/255);
+        animation=t===1?0:requestAnimationFrame(step);
+      };
+      step(start);
+    },
     draw(t,colors) {
+      cancelAnimationFrame(animation);
+      animation=0;
+      lighting=[t,colors];
       const out=image.data, daylight=colors[0];
-      const active=beams.flatMap((beam,k)=>colors[k+1].some(Boolean) ? [{beam,power:colors[k+1]}] : []);
+      const active=beams.flatMap((beam,k)=>colors[k+1].some(Boolean) ? [{beam,power:colors[k+1],k}] : []);
+      if(printedGlass){
+        exposePrint(w,h,sun,active,offsets,ink,t,daylight,out,base,printedGlass);
+        c.putImageData(image,0,0);
+        return;
+      }
       for(let i=0;i<sun.length;i++) {
         const p=4*i, day=sun[i]*(t+(1-t)*base[p+3]);
         const r=base[p], g=base[p+1], b=base[p+2];
@@ -290,7 +374,7 @@ function cpu(canvas:HTMLCanvasElement,{base,sun,beams,openings,w,h,ambient}:Maps
         let blue=b*(ambient[2]+day*daylight[2]);
         for(let k=0;k<active.length;k++) {
           const {beam,power}=active[k];
-          const reflected=beam[2*i], emitted=beam[2*i+1];
+          const reflected=beam[2*i]*(1-base[p+3]), emitted=beam[2*i+1];
           red+=power[0]*(r*reflected+emitted);
           green+=power[1]*(g*reflected+emitted);
           blue+=power[2]*(b*reflected+emitted);
@@ -302,6 +386,7 @@ function cpu(canvas:HTMLCanvasElement,{base,sun,beams,openings,w,h,ambient}:Maps
       c.putImageData(image,0,0);
     },
     dispose() {
+      cancelAnimationFrame(animation);
       window.removeEventListener('pagehide',hide);
       release();
       canvas.width=0;
@@ -309,7 +394,7 @@ function cpu(canvas:HTMLCanvasElement,{base,sun,beams,openings,w,h,ambient}:Maps
   };
 }
 
-async function gpu(gl:WebGL2RenderingContext,{base,sun,beams,openings,w,h,ambient}:Maps,master:ImageBitmap,signal:AbortSignal):Promise<Painter> {
+async function gpu(gl:WebGL2RenderingContext,{base,sun,beams,openings,stamps,w,h,ambient}:Maps,master:ImageBitmap,signal:AbortSignal):Promise<Painter> {
   const program=gl.createProgram()!;
   const textures: WebGLTexture[]=[];
   function shader(type:number,src:string) {
@@ -330,31 +415,30 @@ async function gpu(gl:WebGL2RenderingContext,{base,sun,beams,openings,w,h,ambien
     uniform vec2 outputSize;
     uniform vec4 aperture[${beams.length||1}];
     uniform vec2 profile[${beams.length||1}];
-    float emission(vec2 uv,vec4 shape,vec2 light,bool spot,inout vec3 b) {
+    float emission(vec2 uv,vec4 shape,vec2 light) {
       vec2 d=uv-shape.xy;
       d.y-=light.x*d.x;
       d/=shape.zw;
       float q=dot(d,d);
-      float dim=clamp(spot?(1.12-q)/.12:2.-q,0.,1.);
-      float lum=dot(b,vec3(.3,.6,.1));
-      b=mix(b,vec3(lum/(1.+8.*lum)),dim);
-      return !spot||q>=1.?0.:light.y*min(1.,10.*(1.-q))*(.42+.58*exp(-2.*q));
+      return q>=1.?0.:light.y*min(1.,10.*(1.-q))*(.42+.58*exp(-2.*q));
     }
     uniform vec3 power[${beams.length+1}];
     uniform float t;
     ${beams.map((_,k)=>'uniform highp sampler2D beam'+k+';').join('\n')}
+    ${inkShader(beams.length)}
     out vec4 result;
     void main() {
       vec2 uv=gl_FragCoord.xy/outputSize;
       uv.y=1.-uv.y;
-      vec3 b=pow(texture(surface,uv).rgb,vec3(2.2));
-      ${openings.map((o,k)=>o?`float core${k}=emission(uv,aperture[${k}],profile[${k}],${o.spot},b);`:'').join('\n')}
+      vec3 pigment=texture(surface,uv).rgb;
+      if(ink.r>0.){result=vec4(printed(uv,pigment,texture(sky,uv).rg),1.);return;}
+      vec3 b=pow(pigment,vec3(2.2));
       vec2 sunlight=texture(sky,uv).rg;
       vec3 x=b*(vec3(${ambient.join(',')})+power[0]*sunlight.r*mix(t,1.,sunlight.g));
       vec2 coeff;
       ${beams.map((_,k)=>`coeff=texture(beam${k},uv).rg;
-        ${openings[k]?.spot?`coeff.g+=core${k};`:''}
-        x+=power[${k+1}]*(b*coeff.r+coeff.g);`).join('\n')}
+        ${openings[k]?`coeff.g+=emission(uv,aperture[${k}],profile[${k}]);`:''}
+        x+=power[${k+1}]*(b*coeff.r*(1.-sunlight.g)+coeff.g);`).join('\n')}
       vec3 high=max(x-.8,0.);
       result=vec4(pow(min(x,vec3(.8))+high/(1.+5.*high),vec3(1./2.2)),1.);
     }`);
@@ -400,14 +484,61 @@ async function gpu(gl:WebGL2RenderingContext,{base,sun,beams,openings,w,h,ambien
   if(gl.getError()!==gl.NO_ERROR)throw Error('texture');
   releasePixels(base,sun,...beams);
   const power=gl.getUniformLocation(program,'power[0]'), trans=gl.getUniformLocation(program,'t');
+  const mix=artMix(gl,textures.length,program);
+  const ink=gl.getUniformLocation(program,'ink');
+  const guardUnit=textures.length+3;
+  const guard=gl.createTexture();
+  if(guard){
+    gl.activeTexture(gl.TEXTURE0+guardUnit);
+    gl.bindTexture(gl.TEXTURE_2D,guard);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    gl.uniform1i(gl.getUniformLocation(program,'printedGlass'),guardUnit);
+  }
+  // Keep the verified original resident. Re-hashing a six-megabyte PNG over
+  // plain LAN HTTP stalled the pencil transition while preloading comic.
+  let print:WebGLTexture|null=null;
   return {
+    replace(bitmap,mask,duration,id,stroke,geometry,transmission) {
+      const swap=()=>{
+        if(ink)gl.uniform3fv(ink,printLight[id]);
+        if(guard&&geometry){
+          gl.activeTexture(gl.TEXTURE0+guardUnit);
+          gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,geometry.glass);
+          for(const [i,s] of geometry.lamps.entries()){
+            gl.uniform2f(gl.getUniformLocation(program,'beamOffset['+i+']'),stamps[i].x-s.x,stamps[i].y-s.y);
+          }
+        }
+        if(transmission!==undefined)gl.uniform1f(trans,transmission);
+        gl.activeTexture(gl.TEXTURE0);
+        if(bitmap) {
+          if(!print){
+            print=gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D,print);
+            gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+          } else gl.bindTexture(gl.TEXTURE_2D,print);
+          gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,bitmap);
+        } else gl.bindTexture(gl.TEXTURE_2D,textures[0]);
+        gl.drawArrays(gl.TRIANGLES,0,3);
+      };
+      if(mix&&mask&&duration)mix.begin(mask,duration,swap,stroke);
+      else {mix?.stop();swap();stroke?.(1);}
+    },
     draw(t,colors) {
+      mix?.stop();
       gl.uniform3fv(power,colors.flat());
       gl.uniform1f(trans,t);
       gl.drawArrays(gl.TRIANGLES,0,3);
       if(gl.getError()!==gl.NO_ERROR || gl.isContextLost()) throw Error('WebGL');
     },
     dispose() {
+      mix?.dispose();
+      gl.deleteTexture(guard);
+      gl.deleteTexture(print);
       textures.forEach(tex=>gl.deleteTexture(tex));
       gl.deleteProgram(program);
       // WebView can report JS idle while Android is still drawing the grid.
@@ -477,15 +608,71 @@ export async function loadRenderer(host:HTMLElement, scene:Scene, signal:AbortSi
   if(tile)mounted.set(canvas,{revision:tile.revision,bytes:tileBytes(canvas,scene)});
   else canvas.addEventListener('webglcontextlost',onloss,{signal});
   host.replaceChildren(canvas);
+  let presented=scene, latest:Frame;
+  // Retain one old exposure only while a switch is fading. Mixing the two
+  // pictures in the compositor also keeps the software path off the CPU.
+  let previous:HTMLCanvasElement|undefined, fade:Animation|undefined;
+  function finishFade(){
+    fade?.cancel();fade=undefined;
+    previous?.remove();previous=undefined;
+  }
+  function capture(){
+    if(!previous){
+      previous=document.createElement('canvas');
+      previous.width=canvas.width;previous.height=canvas.height;
+      host.append(previous);
+    }
+    const ctx=previous.getContext('2d',{alpha:false})!;
+    // Reverse from what is on screen, even during the long afterglow.
+    ctx.globalAlpha=fade?1-Number(getComputedStyle(previous).opacity):1;
+    fade?.cancel();
+    // WebGL discards the drawing buffer after compositing.
+    if(canvas.dataset.renderer==='webgl2'){
+      painter.draw(daylight(presented,latest),[color(latest.day,true),...scene.lights.map(l=>color(latest.lights[l.id]))]);
+    }
+    ctx.drawImage(canvas,0,0);
+    return previous;
+  }
   return {
     field:surface.field,
-    draw(frame:Frame) {
+    async original(signal:AbortSignal) {
+      return canvas.dataset.renderer==='webgl2'?undefined:decode(scene.master,signal);
+    },
+    replace(image:ImageBitmap|undefined,mask:ImageBitmap|undefined,duration:number,id:ArtStyle,stroke?:(phase:number)=>void,foreground?:HTMLCanvasElement,shown=scene) {
+      finishFade();
+      presented=shown;
+      // Use the print's window cutouts for exposure as well as the blinds.
+      // None of the comic's silhouettes should show through the new drawing.
+      let geometry:PrintedGeometry|undefined;
+      if(id!=='comic') {
+        const glass=document.createElement('canvas');
+        const w=glass.width=canvas.width,h=glass.height=canvas.height;
+        const ctx=glass.getContext('2d')!;
+        clipGlass(ctx,shown,w,h);
+        ctx.globalCompositeOperation='destination-out';
+        if(foreground)ctx.drawImage(foreground,0,0,w,h);
+        geometry={glass,lamps:shown.lights};
+      }
+      painter.replace(image,mask,duration,id,stroke,geometry,daylight(shown,latest));
+      if(geometry)geometry.glass.width=0;
+    },
+    draw(frame:Frame,transition?:{duration:number;easing:string}) {
       const colors=[color(frame.day,true),...scene.lights.map(l=>color(frame.lights[l.id]))];
-      const t=daylight(scene,frame);
+      const t=daylight(presented,frame);
       const key=colors.join()+','+t;
-      if(surface.last!==key) { painter.draw(t,colors); surface.last=key; }
+      if(surface.last!==key) {
+        const from=latest&&transition?capture():undefined;
+        painter.draw(t,colors);
+        surface.last=key;
+        if(from){
+          const motion=fade=from.animate([{opacity:1},{opacity:0}],{...transition,fill:'forwards'});
+          motion.onfinish=()=>{if(fade===motion)finishFade();};
+        }
+      }
+      latest=frame;
     },
     dispose(){
+      finishFade();
       canvas.remove();
       if(tile)parkTile(tile,surface,scene);
       else painter.dispose();

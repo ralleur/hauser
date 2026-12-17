@@ -23,8 +23,8 @@
      mehr trägt, sagt es die Karte auch — und zeigt die Anmeldung sofort,
      statt sie hinter „Zugang ändern" zu verstecken. */
   const expired = $derived(access.configured && access.valid === false);
-  type Question = 'chatgpt' | 'cloudflare' | 'manual';
-  let connecting = $state<Question | null>(null);
+  type Question = 'chatgpt' | 'cloudflare' | 'api';
+  let connecting = $state<Question>('chatgpt');
   let choosing = $state(false);
   const connected = $derived(access.configured && !expired);
   let apiKey = $state('');
@@ -77,7 +77,7 @@
 
   function keep() {
     choosing = false;
-    connecting = null;
+    connecting = 'chatgpt';
     onclose?.();
   }
 
@@ -139,7 +139,7 @@
 
   async function disconnect() {
     busy = true; error = null;
-    try { update(await clearRoomImageAccess()); login = null; connecting = null; choosing = false; }
+    try { update(await clearRoomImageAccess()); login = null; connecting = 'chatgpt'; choosing = false; }
     catch { error = m.rimg_access_err_clear(); }
     finally { busy = false; }
   }
@@ -148,7 +148,7 @@
     if (mode === 'chatgpt') return m.rimg_access_chatgpt_plan();
     if (mode === 'api_key') return m.rimg_access_api_key();
     if (mode === 'cloudflare') return m.rimg_access_cloudflare();
-    return m.rimg_access_intro();
+    return m.img_illustrate_hint();
   }
 </script>
 
@@ -156,22 +156,26 @@
   <div><span class="caps-label">{m.img_provider()}</span><h3 id="room-image-access-title">{expired ? m.rimg_access_expired() : connected && !choosing ? m.rimg_access_connected() : m.img_provider_choose()}</h3><p>{expired ? m.rimg_access_expired_hint() : modeLabel(access.mode)}</p></div>
   {#if connected && !choosing}
     <div class="room-image-way-actions">
-      <button class="primary-btn pressable" type="button" disabled={busy} onclick={() => { choosing = true; connecting = null; }}>{m.img_provider_change()}</button>
+      <button class="primary-btn pressable" type="button" disabled={busy} onclick={() => { choosing = true; connecting = 'chatgpt'; }}>{m.img_provider_change()}</button>
       <button class="secondary-btn pressable" type="button" disabled={busy} onclick={disconnect}>{m.rimg_way_disconnect()}</button>
     </div>
   {:else}
     <div class="provider-options" role="group" aria-label={m.img_provider_choose()}>
-      <button class="secondary-btn pressable" type="button" aria-pressed={connecting === 'chatgpt'} onclick={() => { connecting = 'chatgpt'; error = null; }}>ChatGPT / OpenAI</button>
+      <button class="secondary-btn pressable" type="button" aria-pressed={connecting === 'chatgpt'} onclick={() => { connecting = 'chatgpt'; error = null; }}>{m.first_light_illustration()}</button>
+      <button class="secondary-btn pressable" type="button" aria-pressed={connecting === 'api'} onclick={() => { connecting = 'api'; error = null; }}>{m.rimg_access_api_key()}</button>
       <button class="secondary-btn pressable" type="button" aria-pressed={connecting === 'cloudflare'} onclick={() => { connecting = 'cloudflare'; error = null; }}>Cloudflare</button>
-      <button class="secondary-btn pressable" type="button" onclick={() => onmanual?.()}>{m.img_external()}</button>
+      {#if onmanual}<button class="secondary-btn pressable" type="button" onclick={onmanual}>{m.img_external()}</button>{/if}
     </div>
     {#if connecting === 'chatgpt'}
       <div class="room-image-access-options">
-        <article><h4>{m.rimg_access_signin()}</h4><p>{m.rimg_access_signin_hint()}</p>
+        <article class="is-wide"><h4>{m.rimg_access_signin()}</h4><p>{m.rimg_access_signin_hint()}</p>
           <button class="primary-btn pressable" type="button" disabled={busy || Boolean(login)} onclick={startLogin}>{m.rimg_access_open_chatgpt()}</button>
           {#if login}<div class="room-image-device-code" aria-live="polite"><span>{m.rimg_access_code_hint()}</span><button class="room-image-device-code-copy pressable" type="button" aria-label={m.rimg_access_copy_label({ code: login.userCode })} onclick={() => copyCode(login!.userCode)}><strong>{login.userCode}</strong><span>{codeCopied ? m.rimg_access_copied() : m.rimg_access_copy()}</span></button><a href={login.verificationUrl} target="_blank" rel="noreferrer">{m.rimg_access_open_page()}</a><small>{m.rimg_access_waiting()}</small></div>{/if}
         </article>
-        <article><h4>{m.rimg_access_api_key()}</h4><p>{m.rimg_access_key_hint()}</p><label><span>{m.rimg_access_key_label()}</span><input type="password" autocomplete="off" spellcheck="false" bind:value={apiKey} placeholder="sk-…" /></label><button class="secondary-btn pressable" type="button" disabled={busy || !apiKey.trim()} onclick={saveKey}>{m.rimg_access_key_save()}</button></article>
+      </div>
+    {:else if connecting === 'api'}
+      <div class="room-image-access-options">
+        <article class="is-wide"><h4>{m.rimg_access_api_key()}</h4><p>{m.rimg_access_key_hint()}</p><label><span>{m.rimg_access_key_label()}</span><input type="password" autocomplete="off" spellcheck="false" bind:value={apiKey} placeholder="sk-…" /></label><button class="secondary-btn pressable" type="button" disabled={busy || !apiKey.trim()} onclick={saveKey}>{m.rimg_access_key_save()}</button></article>
       </div>
     {:else if connecting === 'cloudflare'}
       <div class="room-image-access-options"><article class="is-wide"><h4>Cloudflare Workers AI</h4><p>{m.rimg_way_cloudflare_help()}</p><a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noreferrer">{m.rimg_way_cloudflare_token_link()}</a><label><span>{m.rimg_way_cloudflare_account()}</span><input type="text" autocomplete="off" spellcheck="false" autocapitalize="off" bind:value={cloudflareAccount} /></label>{#if cloudflareAccount && !validCloudflareAccountId(cloudflareAccount)}<small class="room-image-way-error">{m.rimg_way_cloudflare_account_err()}</small>{/if}<label><span>{m.rimg_way_cloudflare_token()}</span><input type="password" autocomplete="off" spellcheck="false" bind:value={cloudflareToken} /></label><button class="primary-btn pressable" type="button" disabled={busy || !cloudflareReady} onclick={saveCloudflare}>{m.rimg_way_connect()}</button><a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noreferrer">{m.rimg_way_cloudflare_signup()}</a></article></div>

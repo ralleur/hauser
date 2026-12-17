@@ -18,6 +18,7 @@
   import LoginScreen from '../components/LoginScreen.svelte';
   import StandbyFab from '../components/StandbyFab.svelte';
   import HomeScreen from '../screens/HomeScreen.svelte';
+  let imageView = $state(false);
   import { SCREENS, nav, endTransition, type ScreenId } from '../state/nav.svelte.ts';
   import { connection } from '../state/connection.svelte.ts';
   import { authState } from '../state/auth.svelte.ts';
@@ -257,7 +258,7 @@
                  if (nav.entering === screen.id && event.target === event.currentTarget) endTransition();
                }}>
         {#if screen.id === 'home'}
-          <ScreenBoundary><HomeScreen /></ScreenBoundary>
+          <ScreenBoundary><HomeScreen onview={(image) => { imageView = image; }} /></ScreenBoundary>
         {:else}
           {#await loadScreen(screen.id as LazyScreenId, screenRetryVersions[screen.id as LazyScreenId] ?? 0)}
             <p role="status" aria-live="polite">{m.shell_loading()}</p>
@@ -273,7 +274,7 @@
     {/each}
   </main>
 
-  <TabBar />
+  <TabBar {imageView} />
   <StandbyFab />
 </div>
 

@@ -72,7 +72,10 @@ export const layoutManager = {
   get preview() { return applied; },
   get open() { return open; },
   get closing() { return closing; },
-  get lastRoomView() { return lastRoomView; },
+  get lastRoomView() { return applied.sidebar ? lastRoomView : 'image'; },
+  setSidebar(sidebar: boolean) {
+    commit(setHomeView({ ...applied, sidebar }, sidebar ? 'fullscreen' : 'image'));
+  },
   show() {
     open = true;
     closing = false;

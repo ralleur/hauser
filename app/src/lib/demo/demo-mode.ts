@@ -18,7 +18,7 @@ import {
   applyDemoDefaultLocale, demoLabel, demoListItems, demoListTitle, demoStores, type DemoMessage,
 } from './demo-locale.ts';
 import { DEMO_ROOM_NAMES, DEMO_ENTITY_NAMES, DEMO_LOAD_NAMES } from './demo-names.ts';
-import { DEMO_COVERS } from './demo-covers.ts';
+import { DEMO_COVERS, DEMO_MOTORS } from './demo-covers.ts';
 import demoHouseholdConfig from '../../../config/households/current-v1.json';
 import { HOUSEHOLD_SCHEMA_VERSION } from '../config/household-config-schema.ts';
 import { IS_DEMO, RECORDING_DEMO, demoSeeds } from './recording-mode.ts';
@@ -72,6 +72,11 @@ function publicDemoHouseholdConfig() {
         ...(room.id === 'kinderzimmer' ? [
           { id: 'nachtlicht', name: m.demo_device_nachtlicht(), entityId: 'light.demo_nachtlicht_kinderzimmer', role: 'light' },
           { id: 'deckenlampe', name: m.demo_device_deckenlampe(), entityId: 'light.demo_deckenlampe_kinderzimmer', role: 'light' },
+        ] : []),
+        ...(room.id === 'flur' ? [
+          { id: 'flurlicht', name: m.demo_device_deckenlampe(), entityId: 'light.flur_deckenlicht', role: 'light' },
+          { id: 'spiegel-led', name: m.demo_mirror_led(), entityId: 'light.demo_spiegel_led', role: 'light' },
+          { id: 'kommode', name: m.demo_table_lamp(), entityId: 'light.demo_flurlampe', role: 'light' },
         ] : []),
       ].map((entity) => ({
         ...entity,
@@ -625,9 +630,9 @@ export function installDemoDevices(storage: Pick<Storage, 'getItem' | 'setItem'>
     // visibility and order, including a deliberately empty configuration.
     if (config?.version !== 1 || !(config.devices?.[DEMO_COVER_ENTITY] || config.devices?.[DEMO_FAN_ENTITY])) return;
     let added = false;
-    for (const { entityId } of Object.values(DEMO_COVERS)) {
+    for (const { entityId, roomId } of DEMO_MOTORS) {
       if (Object.hasOwn(config.devices, entityId)) continue;
-      config.devices[entityId] = { visible: true, roomId: 'wohnzimmer' };
+      config.devices[entityId] = { visible: true, roomId };
       added = true;
     }
     if (added) storage.setItem(DEMO_DEVICE_CONFIG_KEY, JSON.stringify(config));
@@ -639,7 +644,8 @@ export function installDemoApi(): void {
   Object.assign(demoSeeds, { energy: demoEnergySeed, todo: demoTodoSeed, people: DEMO_REMINDER_PERSONS });
   demoSeeds.lights = {
     'light.wohnzimmer_esstisch': 68, 'light.wohnzimmer_tv': 42,
-    'light.schlafzimmer_bett': 68, 'light.kueche_ledleiste': 68,
+    'light.schlafzimmer_bett': 68, 'light.kueche_ledleiste': 78,
+    'light.demo_nachtlicht_kinderzimmer': 55, 'light.demo_flurlampe': 65, 'light.demo_spiegel_led': 72, 'light.bad_spiegel': 66,
   };
   installDemoDevices();
   try {

@@ -36,6 +36,7 @@ export interface LayoutConfig {
      aus; die nächste Berührung holt sie zurück. */
   panelAutoHide: boolean;
   panelAutoHideSeconds: number;
+  sidebar: boolean;
   homeView: HomeViewId;
   slots: LayoutSlot[];
 }
@@ -71,7 +72,8 @@ export const DEFAULT_LAYOUT_CONFIG: LayoutConfig = {
   roomsPerPageMax: PANEL_ROOMS_PER_PAGE_DEFAULT,
   panelAutoHide: false,
   panelAutoHideSeconds: 30,
-  homeView: 'fullscreen',
+  sidebar: false,
+  homeView: 'image',
   slots: [{ id: 'slot-1', roomId: null }],
 };
 
@@ -89,7 +91,8 @@ export function cloneLayoutConfig(config: LayoutConfig): LayoutConfig {
     roomsPerPageMax: normalizeRoomsPerPage(config.roomsPerPageMax),
     panelAutoHide: config.panelAutoHide === true,
     panelAutoHideSeconds: normalizeAutoHideSeconds(config.panelAutoHideSeconds),
-    homeView: normalizeHomeView(config.homeView),
+    sidebar: config.sidebar,
+    homeView: layoutHomeView(config),
     slots: config.slots.map((slot) => ({ ...slot })),
   };
 }
@@ -128,7 +131,8 @@ export function parseLayoutConfig(raw: string | null): LayoutConfig {
       roomsPerPageMax: normalizeRoomsPerPage(candidate.roomsPerPageMax),
       panelAutoHide: candidate.panelAutoHide === true,
       panelAutoHideSeconds: normalizeAutoHideSeconds(candidate.panelAutoHideSeconds),
-      homeView: normalizeHomeView(candidate.homeView),
+      sidebar: candidate.sidebar === true,
+      homeView: normalizeHomeView(candidate.homeView, candidate.sidebar === true),
       slots,
     };
   } catch {
@@ -243,12 +247,12 @@ export function setPanelAutoHide(config: LayoutConfig, enabled: boolean, seconds
 
 export function setHomeView(config: LayoutConfig, homeView: HomeViewId): LayoutConfig {
   const next = cloneLayoutConfig(config);
-  next.homeView = normalizeHomeView(homeView);
+  next.homeView = normalizeHomeView(homeView, next.sidebar);
   return next;
 }
 
 export function layoutHomeView(config: LayoutConfig): HomeViewId {
-  return normalizeHomeView(config.homeView);
+  return normalizeHomeView(config.homeView, config.sidebar);
 }
 
 export function layoutRoomsPerRow(config: LayoutConfig): number {
@@ -295,8 +299,9 @@ function normalizeAutoHideSeconds(value: unknown): number {
   return Math.min(AUTO_HIDE_SECONDS_MAX, Math.max(AUTO_HIDE_SECONDS_MIN, Math.round(value)));
 }
 
-function normalizeHomeView(value: unknown): HomeViewId {
-  return value === 'rooms' || value === 'image' ? value : 'fullscreen';
+function normalizeHomeView(value: unknown, sidebar: boolean): HomeViewId {
+  if (value === 'fullscreen' && sidebar) return 'fullscreen';
+  return value === 'rooms' ? 'rooms' : 'image';
 }
 
 function isRoomId(value: unknown): value is string {

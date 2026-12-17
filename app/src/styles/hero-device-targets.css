@@ -162,6 +162,7 @@
   pointer-events: none;
   touch-action: pan-y pinch-zoom;
 }
+.hero-device-hit-layer.quick-dim-hit { touch-action: none; }
 .hero-device-hit-layer svg { overflow: visible; }
 .hero-device-hit-zone {
   fill: transparent;

@@ -1,3 +1,11 @@
+## 0.101.0 - 2026-12-17
+
+- **Room and exterior pictures** shows the current mode, the next step for each room and progress while art styles are being drawn.
+- Your existing pictures and controls stay in place. Preview local lighting and choose **Enable for this room** when ready. You can restore the previous picture.
+- Optional art styles use ChatGPT or an OpenAI API key. Only confirmed jobs send selected pictures to OpenAI. Usage limits or charges may apply. Updating starts no jobs.
+- Tap a blind to move it or hold it for the slider. Try the lights and blinds in the [six-room demo](https://hauserhome.app/demo/#image).
+- Back up before updating. Keep the web port on a trusted LAN. See the App documentation for requirements and recovery.
+
 ## 0.100.0 - 2026-12-15
 
 **The Hauser Room Engine** brings individual lights to your room picture. [Tap the floor lamp in the demo](https://hauserhome.app/demo/#image) and watch the sofa light up. Hold the lamp to dim it.

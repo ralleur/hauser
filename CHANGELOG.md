@@ -3,6 +3,26 @@
 All notable user-visible changes to Hauser are documented here. The project uses
 Semantic Versioning for its public release line.
 
+## [0.101.0] - 2026-12-17
+
+### Room pictures, lighting and art styles
+
+Open **Room and exterior pictures** in Settings to see which rooms need
+a picture, which can use the new lighting and how far each illustration
+has progressed. Preview the lighting, then choose **Continue to activation**
+and **Enable for this room**. You can restore the previous picture.
+
+- **Updating from 0.100.0?** Existing pictures and controls stay in place.
+  The update starts no image generation. Manual setup and lighting stay local.
+- Connect ChatGPT or use an OpenAI API key to redraw selected pictures in
+  different art styles. Check the pictures and styles before confirming.
+  OpenAI receives the selected pictures and may charge or apply usage limits.
+- Hold the palette to choose the styles you want to cycle through. Swipe
+  between rooms, tap a blind to move it or hold it to open the slider.
+  The three dots open the full controls.
+- [Try all six demo rooms](https://hauserhome.app/demo/#image) with prepared
+  art styles, lights and simulated devices. No account is needed for the demo.
+
 ## [0.100.0] - 2026-12-15
 
 ### Meet the Hauser Room Engine

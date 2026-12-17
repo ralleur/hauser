@@ -138,31 +138,57 @@ for phrase in required_notices:
     if phrase not in notice_text:
         raise SystemExit(f'NOTICE is missing third-party license text: {phrase}')
 
-# Only the two public illustrations and their declared maps may supply the demo.
+# Only the six public illustrations and their declared maps may supply the demo.
 hero = Path('app/public/hero')
 examples = json.loads(Path('app/src/lib/demo/demo-scenes.json').read_text())
-lamps = {'wohnzimmer': {'globe', 'read', 'table', 'tv'}, 'kinderzimmer': {'ceiling', 'night'}}
-if examples.keys() != lamps.keys() or '`scene-*`' not in asset_text:
+lamps = {
+    'wohnzimmer': {'globe', 'read', 'table', 'tv'},
+    'kinderzimmer': {'ceiling', 'night'},
+    'schlafzimmer': {'woven-pendant', 'bedside-lamp'},
+    'kueche': {'cabinet-strip'},
+    'bad': {'mirror'},
+    'flur': {'mirror-led', 'ceiling', 'spot-left', 'spot-right', 'console', 'shelf'},
+}
+if examples.keys() != lamps.keys() or '`scene-*`' not in asset_text or '`designs/`' not in asset_text:
     raise SystemExit('Unexpected demo rooms or missing CC BY declaration.')
 media = {}
+designs = hero / 'designs'
+styles = json.loads(Path('app/server/room-art.json').read_text())
+prints = set()
 for room, example in examples.items():
     scene = example['scene']
     if scene['source'] != 'hauser' or {light['id'] for light in scene['lights']} != lamps[room]:
         raise SystemExit(f'Unexpected scene or missing light in {room}')
+    panes = {'wohnzimmer': ['left', 'middle', 'right'], 'bad': []}.get(room, ['left'])
+    if [pane['id'] for pane in scene['windows']] != panes:
+        raise SystemExit(f'Unexpected demo window layout in {room}')
     master = scene['master']
-    if hashlib.sha256((hero / f'{room}-light.avif').read_bytes()).hexdigest() != master:
+    neutral = room in ('bad', 'flur')
+    source = f'scene-{master}.avif' if neutral else f'{room}-light.avif'
+    if example['file'] != source or hashlib.sha256((hero / source).read_bytes()).hexdigest() != master:
         raise SystemExit(f'Wrong daylight illustration for {room}')
+    if neutral:
+        media[hero / source] = master
     tile = example['tiles'][master]
     media[hero / f'scene-{tile}.avif'] = tile
     for light in scene['lights']:
         key = light['pass']
         media[hero / f'scene-{key}.png'] = key
-if len(media) != 8 or set(hero.glob('scene-*')) != media.keys():
+    for style in styles:
+        layout = designs / f'art-layout{style}-{master}.json'
+        registration = json.loads(layout.read_text())
+        if not registration or len(registration['lights']) != len(scene['lights']) or len(registration['windows']) != len(panes):
+            raise SystemExit(f'Missing demo controls for {room}/{style}')
+        prints.update((layout, designs / f'art-guard{style}-{master}.webp',
+                       designs / f'art-{style}-{master}.webp', designs / f'art-{style}-{master}-tile.webp'))
+if len(media) != 24 or set(hero.glob('scene-*')) != media.keys():
     raise SystemExit('Incomplete or unexpected scene media in hero/')
 for path, digest in media.items():
     if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
         raise SystemExit(f'Incorrect demo image hash: {path}')
-print('scene_media=2 rooms, 6 lights, 2 thumbnails PASS')
+if set(designs.glob('art-*-*')) != prints or any(not path.stat().st_size for path in prints):
+    raise SystemExit('Incomplete or unexpected room artwork in hero/designs/')
+print(f'scene_media={len(examples)} rooms, 16 lights, 7 blinds, {len(examples)*len(styles)} prints PASS')
 
 asset_suffixes = {
     '.avif', '.eot', '.gif', '.ico', '.jpeg', '.jpg', '.m4a', '.mov', '.mp3',

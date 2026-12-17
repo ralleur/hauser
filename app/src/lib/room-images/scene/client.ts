@@ -4,6 +4,7 @@ import { localScene } from './mounting.ts';
 import { hash, PreviewFiles, registerExample, registerFiles, studioURL } from './assets.ts';
 import { roomImageAssetUrl } from '../../components/room-hero-assets.ts';
 import { savedBindings } from './link.ts';
+import { loadRoomRegionsOnce, roomRegions } from '../../state/room-regions.svelte.ts';
 import { rectangle, validShape } from '../object-shapes.ts';
 import type { RoomImageRegion } from '../../state/room-image-library-client.ts';
 import type { ImmersionLightPlacement } from '../../state/immersion-light.ts';
@@ -44,6 +45,17 @@ export class LocalPreview {
     bitmap.close();
     await this.files.add(this.sourceSha256,bytes,signal);
     const scene=localScene(this.sourceSha256,width,height);
+    // A classic set may already have measured windows for weather.
+    // Keep their silhouettes, even if the opening is not a quadrilateral.
+    await loadRoomRegionsOnce();
+    signal.throwIfAborted();
+    if(roomRegions(room,'window').length) {
+      scene.windows=roomRegions(room,'window').filter(r=>validShape(r.points)).slice(0,24).map(({points},i)=>{
+        const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
+        const frame=rectangle({x:Math.min(...xs),y:Math.min(...ys)},{x:Math.max(...xs),y:Math.max(...ys)});
+        return {id:'w-'+i,frame,visible:[points.map(({x,y})=>({x,y}))],holes:[]};
+      });
+    }
     return {scene,bindings:{}};
   }
 
@@ -60,7 +72,7 @@ export class LocalPreview {
     if(!validScene(draft,true) || draft.master!==previous.master)throw Error('draft');
     const scene=structuredClone(draft);
     const spatial=scene.version===2;
-    const supports=this.before?.scene.surfaces??[];
+    const supports=this.before?.scene.version===2?this.before.scene.surfaces:[];
     const changed=spatial && JSON.stringify(scene.surfaces)!==JSON.stringify(previous.surfaces);
     const edits=spatial ? [
       ...scene.surfaces.filter(s=>['floor','table','seating'].includes(s.kind)
@@ -127,9 +139,9 @@ export async function example(source:'hauser'|'folk',signal:AbortSignal) {
 // No studio endpoint, household assignment or persisted edit in the public demo.
 export async function bundledExamples() {
   const {default: examples}=await import('../../demo/demo-scenes.json');
-  return Object.entries(examples).flatMap(([room,{scene,tiles,revision}])=>{
+  return Object.entries(examples).flatMap(([room,{scene,tiles,revision,file}])=>{
     if(!validScene(scene))return [];
-    registerExample(room,scene,tiles);
+    registerExample(file,scene,tiles);
     return [{room,scene,tiles,revision}];
   });
 }
@@ -177,6 +189,7 @@ export async function bake(draft:Scene,signal:AbortSignal,progress:(done:number)
     if(old && JSON.stringify(old)===JSON.stringify(lamp))continue;
     progress(index);
     const result=await request('bake',signal,JSON.stringify(scene),lamp.id);
+    if(result.measured?.id===lamp.id)Object.assign(lamp,result.measured);
     lamp.pass=result.pass;
   }
   if(!validScene(scene))throw Error('invalid');

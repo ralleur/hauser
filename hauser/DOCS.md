@@ -123,12 +123,15 @@ are described in [`docs/08-installation.md`](../docs/08-installation.md).
 ## Optional room lighting
 
 Keep this App on a trusted LAN and make a cold backup including Hauser before
-updating. Keep the previous App version available. Existing pictures stay
-classic. In room picture settings choose **Try lighting on the current
-picture**, select an assigned daylight picture, mark and bind the lamp,
-then **Check draft**. Previewing sends no device command. Cancel or confirm
-**Enable for this room** for that room alone. **Restore previous picture**
-in the same assistant restores the preceding picture and its assignments.
+updating. Keep the previous App version available. Existing pictures and
+lighting stay in place. In **Room and exterior pictures** choose **Set up now**
+beside an assigned daylight picture, mark and bind the lamp, then choose
+**Continue to activation**. Previewing sends no device command. Cancel or
+confirm **Enable for this room**. To undo, open that room, choose **Try lighting
+on the current picture** and confirm **Restore previous picture**.
+Optional art styles use a connected ChatGPT subscription or OpenAI API key.
+You choose which pictures to send to OpenAI and can follow progress by room.
+The update starts no image jobs.
 For a full rollback, restore the matching pre-update backup and App version,
 then check health, both rooms and their controls. Later changes are lost.
 
@@ -177,7 +180,7 @@ runtime user and only then serves.
 ## Versions and updates
 
 The App carries the same version as the Hauser release it packages — this
-documentation describes `0.100.0`. The Supervisor resolves the image as
+documentation describes `0.101.0`. The Supervisor resolves the image as
 `ghcr.io/ralleur/hauser:<version>` from the manifest, and the release gate
 refuses a manifest version without a matching published image. Updates arrive
 through Home Assistant's normal App update flow; the changelog shipped with the

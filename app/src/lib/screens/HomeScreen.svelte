@@ -5,6 +5,7 @@
   import RoomControls from '../components/RoomControls.svelte';
   import { editMode, noteBlockedConfigAttempt } from '../state/edit-mode.svelte.ts';
   import PanelRoomSelector from '../components/PanelRoomSelector.svelte';
+  import RoomLightingHint from '../components/RoomLightingHint.svelte';
   import RoomImageOnboarding from '../components/RoomImageOnboarding.svelte';
   import CameraPopout from '../components/CameraPopout.svelte';
   import { appState } from '../state/app.svelte.ts';
@@ -15,7 +16,9 @@
   import { longpress } from '../actions/longpress.ts';
   import { swipeleft } from '../actions/swipeleft.ts';
   import { roomZoom } from '../actions/room-zoom.ts';
-  import { fade } from 'svelte/transition';
+  import { fly } from 'svelte/transition';
+  import { SvelteMap } from 'svelte/reactivity';
+  import { roomDirection } from '../components/room-direction.ts';
   import { cubicOut } from 'svelte/easing';
   import { prefersReducedMotion, tokenDuration, withViewTransition } from '../motion/index.ts';
   import { tick, untrack } from 'svelte';
@@ -50,7 +53,52 @@
      bleibt draußen; bedient wird über die Geräte im Bild. Ein Wisch wechselt
      den Raum, langer Druck öffnet die Konfiguration. */
   const imageView = $derived(renderedHomeView === 'image');
-  let visibleScene = $state.raw<Selection | null>(null);
+  let { onview }: { onview: (image: boolean) => void } = $props();
+  $effect(() => onview(imageView));
+  // Keep the entire outgoing room alive until the incoming room has a frame.
+  const frames = new SvelteMap<string, Selection | null>();
+  function frame(id: string, scene: Selection | null | undefined) {
+    if (scene === undefined) frames.delete(id);
+    else frames.set(id, scene);
+  }
+  let displayed = $state(untrack(() => appState.currentRoom));
+  let dragLeft = $state(0), dragRight = $state(0);
+  let swipeDir = $state<1 | -1 | null>(null);
+  let moving = $state(false);
+  const drag = $derived(imageView && appState.rooms.length > 1 && !moving && displayed === appState.currentRoom
+    && !prefersReducedMotion() ? dragLeft + dragRight : 0);
+  function neighbour(id: string, delta: number) {
+    const rooms = appState.rooms;
+    const i = rooms.findIndex(r => r.id === id);
+    return rooms[(i + delta + rooms.length) % rooms.length]?.id;
+  }
+  const peer = $derived(displayed !== appState.currentRoom ? appState.currentRoom
+    : displayed && drag ? neighbour(displayed, drag < 0 ? 1 : -1) : null);
+  const direction = $derived(drag ? (drag < 0 ? 1 : -1) : swipeDir ??
+    (displayed && peer ? roomDirection(appState.rooms, displayed, peer) : 1));
+  const pages = $derived([displayed, peer].filter((id): id is string => !!id));
+  const travel = $derived(peer && frames.has(peer) ? drag : 0);
+  function endDrag() { dragLeft = dragRight = 0; }
+  $effect(() => {
+    const id = appState.currentRoom;
+    if (!displayed || !id || roomsView || viewChanging || prefersReducedMotion()) {
+      displayed = id;
+      moving = false;
+      swipeDir = null;
+      return;
+    }
+    if (id === displayed) { moving = false; swipeDir = null; return; }
+    if (!frames.has(id)) { moving = false; return; }
+    // Establish the starting transform even when decoding hits the cache.
+    stageEl?.getBoundingClientRect();
+    moving = true;
+    const timer = setTimeout(() => {
+      displayed = id;
+      moving = false;
+      swipeDir = null;
+    }, tokenDuration(stageEl ?? null, 'enter'));
+    return () => clearTimeout(timer);
+  });
   let HomeRoomGrid = $state<Component<{
     rooms: typeof appState.rooms;
     activeIds: readonly string[];
@@ -99,29 +147,24 @@
     if (request === viewRequest) viewChanging = false;
   }
 
-  async function zoomRoom(roomId: string | null): Promise<void> {
+  async function zoomRoom(roomId: string | null, view: HomeViewId = layoutManager.lastRoomView): Promise<void> {
     if (roomId) {
       // Name the chosen source tile before taking the old transition snapshot.
       selectRoom(layoutManager.applied.slots[0].id, roomId);
       await tick();
     }
-    layoutManager.setHomeView(roomId ? layoutManager.lastRoomView : 'rooms');
+    layoutManager.setHomeView(roomId ? view : 'rooms');
     await tick();
     await homeViewChange;
   }
-  /* Wisch nach links auf der Kontrollfläche lässt sie aus dem Bild fliegen —
-     die Bühne gehört dann ganz dem Bild bzw. den Kacheln. Im Vollbild holt
-     die nächste Berührung irgendwo sie zurück; der Tipp selbst wirkt weiter.
-     In „Alle Räume" startet sie ausgeblendet — beim Wechsel in die Ansicht
-     und nach dem Standby — und kommt erst, wenn eine Kachel angetippt wird
-     (Owner-Wunsch 2026-09-12). */
+  const sidebar = $derived(layoutManager.applied.sidebar);
   let panelsHidden = $state(false);
   const activeRoomIds = $derived(panelsHidden ? [] : layoutManager.preview.slots.map((slot) => slotRoom(slot.roomId)?.id ?? ''));
   $effect(() => {
-    panelsHidden = (roomsView || imageView) && !ambientState.active;
+    panelsHidden = !sidebar || roomsView || imageView;
   });
   $effect(() => {
-    if (!panelsHidden || roomsView || imageView) return;
+    if (!sidebar || !panelsHidden || roomsView || imageView) return;
     const show = () => { panelsHidden = false; };
     window.addEventListener('pointerdown', show, { capture: true });
     return () => window.removeEventListener('pointerdown', show, { capture: true });
@@ -132,7 +175,7 @@
      dort wird gerade an ihr gedreht. */
   $effect(() => {
     const { panelAutoHide, panelAutoHideSeconds } = layoutManager.applied;
-    if (!panelAutoHide || layoutManager.open) return;
+    if (!sidebar || !panelAutoHide || layoutManager.open) return;
     const delay = panelAutoHideSeconds * 1000;
     const hide = () => { panelsHidden = true; };
     let timer = setTimeout(hide, delay);
@@ -164,6 +207,7 @@
   function stepRoom(delta: 1 | -1): void {
     const rooms = appState.rooms;
     if (rooms.length < 2) return;
+    swipeDir = delta;
     const index = Math.max(0, rooms.findIndex((room) => room.id === appState.currentRoom));
     selectRoom(layoutManager.applied.slots[0].id, rooms[(index + delta + rooms.length) % rooms.length].id);
   }
@@ -215,26 +259,14 @@
     return appState.rooms.find((room) => room.id === roomId) ?? appState.rooms[0];
   }
 
-  /* Paket 4 sah den Raumwechsel als View Transition vor. Verworfen nach
-     Messung: das Hero-Bild kann daran gar nicht teilnehmen, weil sein neues
-     Bild erst nach dem Dekodieren eingehängt wird — beide Schnappschüsse zeigen
-     also dasselbe. Übrig blieb ein 240-ms-Auflösen der Kontrollfläche, das
-     niemand sieht, bezahlt mit einem Vollbild-Schnappschuss pro Raumwechsel.
-     Den Crossfade der Bühne macht weiterhin der Doppelpuffer in RoomHero. */
   function selectRoom(slotId: LayoutSlotId, roomId: string) {
     layoutManager.setAppliedRoom(slotId, roomId);
     appState.currentRoom = roomId;
     if (!roomsView) preloadNeighbours(roomId);
   }
 
-  /* Ein erneuter Tipp auf einen sichtbaren Raum schließt die Kontrollfläche. */
   function selectRoomFromTile(roomId: string) {
-    if (!panelsHidden && activeRoomIds.includes(roomId)) {
-      panelsHidden = true;
-      return;
-    }
-    selectRoom(layoutManager.applied.slots[0].id, roomId);
-    panelsHidden = false;
+    void zoomRoom(roomId, 'image');
   }
 
   /* Paket 5 (docs/20): Die Hero-Bilder der Nachbarräume liegen nach dem
@@ -276,10 +308,14 @@
 <div class="home-stage" data-home-view={renderedHomeView} class:has-two-slots={layoutManager.preview.slots.length === 2}
      class:is-rooms-view={roomsView} class:is-view-changing={viewChanging} style={layoutStyle} bind:this={stageEl}
      use:roomZoom={{ enabled: !viewChanging && !layoutManager.open && deviceDetail.mode === 'hidden' && roomEdit.mode === 'hidden' && !ambientState.active, roomsView, onZoom: zoomRoom }}
-     use:swipeleft={{ onSwipe: () => (imageView ? stepRoom(1) : openConfig()), move: false, ignore: '.home-panels, .image-edge-pull', threshold: 120, angle: 60 }}
-     use:swipeleft={{ onSwipe: () => stepRoom(-1), move: false, direction: 'right', ignore: '.home-panels, .image-edge-pull', threshold: 120, angle: 60, enabled: imageView }}>
+     use:swipeleft={{ onSwipe: () => (imageView ? stepRoom(1) : openConfig()), move: false, ignore: '.home-panels, .image-edge-pull, .quick-dim-hit, .quick-dimmer', threshold: 120, angle: 60, onDrag: x => { dragLeft = x; }, onDragEnd: endDrag }}
+     use:swipeleft={{ onSwipe: () => stepRoom(-1), move: false, direction: 'right', ignore: '.home-panels, .image-edge-pull, .quick-dim-hit, .quick-dimmer', threshold: 120, angle: 60, enabled: imageView, onDrag: x => { dragRight = x; }, onDragEnd: endDrag }}>
   {#if !roomsView}
-    <RoomHero bind:visibleScene />
+    {#each pages as id (id)}
+      {@const side = id === displayed ? (moving ? -direction : 0) : (moving ? 0 : direction)}
+      <RoomHero roomId={id} primary={id === displayed} following={!!drag}
+                offset={`calc(${side * 100}% + ${travel}px)`} onframe={frame} />
+    {/each}
   {/if}
 
   <!-- Eigene freie Trefferfläche: sie liegt ausschließlich rechts neben den
@@ -290,7 +326,7 @@
           use:longpress={{ onLongPress: openConfig }} onpointerdown={onFreeDown} onpointerup={onFreeTap}
           onclick={(event) => { if (!event.detail && imageView && panelsHidden) showHelp(true); }}></button>
 
-  {#if imageView}
+  {#if imageView && sidebar}
     <!-- Vom linken Rand ins Bild gewischt, kommt die Leiste herein — dorthin,
          wohin sie beim Wisch nach links verschwindet. Der Rest der Bühne
          wechselt beim Wisch weiter den Raum. -->
@@ -300,8 +336,8 @@
     {/if}
   {/if}
 
-  {#if !roomsView}
-    <HeroDeviceTargets reveal={imageView && panelsHidden && revealDevices} scene={visibleScene} onshow={showDevices} />
+  {#if !roomsView && displayed && !peer}
+    <HeroDeviceTargets reveal={imageView && panelsHidden && revealDevices} scene={frames.get(displayed) ?? null} quickDim={imageView} onshow={sidebar ? showDevices : undefined} />
   {/if}
 
   <div class="camera-popout-layer">
@@ -312,6 +348,7 @@
     {/each}
   </div>
 
+  {#if sidebar}
   <div class="home-panels" inert={panelsHidden} class:is-hidden={panelsHidden} aria-label={m.home_control_surfaces()}
        use:swipeleft={{ onSwipe: () => { panelsHidden = true; }, angle: 55, enabled: !panelsHidden }}>
     {#each layoutManager.preview.slots as slot, index (slot.id)}
@@ -332,15 +369,12 @@
           />
         {/if}
 
-        <!-- Raumwechsel als Überblendung: alter und neuer Block liegen kurz
-             übereinander (Grid-Zelle, CSS), der alte löst sich auf, der neue
-             kommt weich herein — kein Sprung von einem Frame auf den nächsten. -->
         <div class="panel-controls">
           {#if selected}
             {#key selected.id}
               <div class="panel-controls-page"
-                   in:fade={{ duration: prefersReducedMotion() ? 0 : 220, easing: cubicOut }}
-                   out:fade={{ duration: prefersReducedMotion() ? 0 : 140, easing: cubicOut }}>
+                   in:fly={{ x: direction * 100 + '%', opacity: 1, duration: tokenDuration(stageEl ?? null, 'enter'), easing: cubicOut }}
+                   out:fly={{ x: -direction * 100 + '%', opacity: 1, duration: tokenDuration(stageEl ?? null, 'enter'), easing: cubicOut }}>
                 <RoomControls room={selected} compactClimate />
               </div>
             {/key}
@@ -349,6 +383,8 @@
       </aside>
     {/each}
   </div>
+
+  {/if}
 
   {#if HomeRoomGrid}
     <HomeRoomGrid rooms={appState.rooms} activeIds={activeRoomIds} {roomsPerRow} suspended={!roomsView}
@@ -363,5 +399,8 @@
        (Alle Räume) hat sie nichts, worauf sie zeigen könnte. -->
   {#if !roomsView}
     <RoomImageOnboarding />
+    {#if displayed && !peer && !revealDevices}
+      {#key displayed}<RoomLightingHint roomId={displayed} />{/key}
+    {/if}
   {/if}
 </div>

@@ -1,5 +1,8 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import RoomBar from './RoomBar.svelte';
+  import { layoutManager } from '../state/layout-manager.svelte.ts';
+  let { imageView }: { imageView: boolean } = $props();
   import { slide } from 'svelte/transition';
   import { tokenDuration } from '../motion/index.ts';
   import { TABS, activeTab, showScreen, type ScreenId } from '../state/nav.svelte.ts';
@@ -37,6 +40,14 @@
   });
   const notificationCount = $derived(tabletReady ? tabletUnread : notifications.items.length);
   const selectedTab = $derived(tabletPanel === 'store' || tabletPanel === 'apps' ? 'apps' : activeTab());
+  const showRooms = $derived(imageView && selectedTab === 'home' && !tabletPanel);
+
+  function chooseRoom(id: string) {
+    detailOpen = false;
+    closeDeviceDetail(true);
+    layoutManager.setAppliedRoom('slot-1', id);
+    appState.currentRoom = id;
+  }
   function openNotifications() { detailOpen = false; window.dispatchEvent(new Event('hauser:notifications')); }
 
   const visibleTabs = $derived(TABS.filter((tab) => {
@@ -121,6 +132,7 @@
 
   $effect(() => {
     void selectedTab;
+    void showRooms;
     void navigationTabs;
     void viewportTick;
     void localeState.current;
@@ -168,10 +180,26 @@
     {/if}
   </div>
 
-  <div class="tab-nav" data-tablet-navigation="shared" bind:this={navEl}
+  <div class="tab-nav" class:room-navigation={showRooms} data-tablet-navigation="shared" bind:this={navEl}
        class:has-glider={glider !== null}
        style:--glider-x={glider ? `${glider.x}px` : '0px'}
        style:--glider-w={glider ? `${glider.w}px` : '0px'}>
+    {#if showRooms}
+      <RoomBar onroom={chooseRoom}>
+        {#snippet menu(close)}
+          {#each navigationTabs as tab (tab.id)}
+            <button type="button" class="pressable" data-nav={tab.id} onclick={() => {
+              close();
+              if (tab.id === 'apps') { location.href = `hauser-tablet://open/${tab.id}`; return; }
+              if (tab.id === 'home') layoutManager.setHomeView('rooms');
+              go(tab.id);
+            }}>
+              <Icon name={tab.icon} cls="icon icon-md" />{tab.label}
+            </button>
+          {/each}
+        {/snippet}
+      </RoomBar>
+    {:else}
     {#if glider}<span class="tab-glider" use:tabGlider={glider} aria-hidden="true"></span>{/if}
     {#each navigationTabs as tab (tab.id)}
       <div class="tab-slot" transition:slide={{ axis: 'x', duration: tab.id === 'system' ? tokenDuration(navEl, 'enter') : 0 }}
@@ -183,6 +211,7 @@
       </button>
       </div>
     {/each}
+    {/if}
   </div>
 
   <div class="tab-edge tab-edge-end">

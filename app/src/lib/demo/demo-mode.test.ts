@@ -3,7 +3,7 @@ import { overwriteGetLocale } from '../../paraglide/runtime.js';
 import { FakeBackend, type FakeBackendCatalogItem } from '../adapter/fake-backend.ts';
 import { project, savedBindings } from '../room-images/scene/link.ts';
 import { validScene } from '../room-images/scene/model.ts';
-import { DEMO_COVERS, DEMO_COVER_BINDINGS } from './demo-covers.ts';
+import { DEMO_COVERS, DEMO_COVER_BINDINGS, DEMO_MOTORS } from './demo-covers.ts';
 import { applyDemoNames } from './demo-names.ts';
 import examples from './demo-scenes.json';
 import { applyDemoImageLink, demoResponse, DEMO_DEVICE_CONFIG_KEY, DEMO_LIGHT_PLACEMENT_KEY, installDemoDevices } from './demo-mode.ts';
@@ -84,8 +84,13 @@ describe('demo devices', () => {
     expect(config).toMatchObject(original);
     const catalog: FakeBackendCatalogItem[] = [];
     new FakeBackend(new Map()).subscribeCatalog(items => catalog.push(...items));
-    const rooms = buildRuntimeRooms([{ id: 'wohnzimmer', name: '', presence: false, windowOpen: false, lights: [] }], catalog, config);
-    const covers = rooms[0].lights;
+    const rooms = buildRuntimeRooms(Object.keys(examples).map(id => ({
+      id, name: '', presence: false, windowOpen: false, lights: [],
+    })), catalog, config);
+    for (const { roomId, entityId } of DEMO_MOTORS) {
+      expect(rooms.find(room => room.id === roomId)?.lights.some(item => item.entityId === entityId)).toBe(true);
+    }
+    const covers = rooms.find(room => room.id === 'wohnzimmer')!.lights;
     expect(covers.map(c => c.entityId)).toEqual(Object.values(DEMO_COVERS).map(c => c.entityId));
     vi.stubGlobal('window', {});
     try {

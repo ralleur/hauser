@@ -2,7 +2,7 @@
 import { tokenDuration, prefersReducedMotion } from '../motion/index.ts';
 
 const COMMIT_DELTA = 0.18;
-const IGNORE = '.home-panels, .camera-popout-layer, .hero-device-target, .hero-device-hit-layer, .image-edge-pull, [role="dialog"], input, select, textarea';
+const IGNORE = '.home-panels, .camera-popout-layer, .hero-device-target, .hero-device-hit-layer, .quick-dimmer, .image-edge-pull, [role="dialog"], input, select, textarea';
 
 export interface RoomZoomParams {
   enabled: boolean;

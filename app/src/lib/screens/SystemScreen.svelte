@@ -38,6 +38,7 @@
 
   onMount(() => {
     enterSettings();
+    if(phone && settingsUi.highlight==='room-image-wizard')phoneSectionOpen=true;
     return () => leaveSettings();
   });
 

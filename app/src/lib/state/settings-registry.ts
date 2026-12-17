@@ -250,6 +250,8 @@ const ALL_SETTINGS_ENTRIES: readonly SettingsEntry[] = [
     keywords: ['karten', 'glas', 'milchglas', 'frosted', 'glass', 'lite', 'leicht', 'performance', 'stil', 'style', 'kacheln', 'transparent', 'raumblatt', 'bühne'] },
   { id: 'ui-language', section: 'appearance', get label() { return m.settings_entry_ui_language_label(); },
     keywords: ['sprache', 'language', 'deutsch', 'englisch', 'locale', 'übersetzung'] },
+  { id: 'layout-sidebar', section: 'appearance', get label() { return m.layout_sidebar(); },
+    keywords: ['seitenleiste', 'sidebar', 'kontrollfläche', 'panel', 'vollbild'] },
   { id: 'layout-config', section: 'appearance', get label() { return m.settings_entry_layout_config_label(); },
     keywords: ['layout', 'raum', 'kontext', 'breite', 'flächen', 'panel', 'hero', 'kacheln', 'energie'] },
   { id: 'layout-reset', section: 'appearance', get label() { return m.settings_entry_layout_reset_label(); },

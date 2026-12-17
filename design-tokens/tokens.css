@@ -6,6 +6,65 @@
    ============================================ */
 
 :root {
+  --art-comic-shadow: #080a0d;
+  --art-linocut-rail: #541b14;
+  --art-linocut-selected: #9c3922;
+  --art-canvas-rail: #1e2a18;
+  --art-canvas-selected: #654e1f;
+  --art-canvas-letter: #ffe9c2;
+  --art-charcoal-rail: #14292e;
+  --art-charcoal-selected: #155763;
+  --art-paper-rail: #3b261e;
+  --art-paper-selected: #8f3c23;
+  --art-patina-rail: #103331;
+  --art-patina-selected: #7b482b;
+  --art-block-rail: #192019;
+  --art-block-selected: #514627;
+  --art-pencil-rail: #20304b;
+  --art-pencil-selected: #684350;
+  --art-linocut-ink: #a52313;
+  --art-linocut-paper: #ffe6c8;
+  --art-linocut-accent: #ffb085;
+  --art-linocut-mark: #e33214;
+  --art-linocut-light: #fff1cf;
+  --art-canvas-ink: #263e3a;
+  --art-canvas-paper: #fff3ce;
+  --art-canvas-accent: #ffc357;
+  --art-canvas-mark: #ff9986;
+  --art-canvas-light: #fbda79;
+  --art-charcoal-ink: #182a2c;
+  --art-charcoal-paper: #fff0ce;
+  --art-charcoal-accent: #ffb335;
+  --art-charcoal-mark: #11b4c9;
+  --art-charcoal-light: #ffc657;
+  --art-paper-ink: #37271e;
+  --art-paper-paper: #ffe9bb;
+  --art-paper-accent: #ffb842;
+  --art-paper-mark: #eb6433;
+  --art-paper-light: #fff1ae;
+  --art-patina-ink: #114744;
+  --art-patina-paper: #ffedc5;
+  --art-patina-accent: #ffc15b;
+  --art-patina-mark: #ce5835;
+  --art-patina-light: #fed078;
+  --art-block-ink: #192219;
+  --art-block-paper: #ffe3aa;
+  --art-block-accent: #ffe3aa;
+  --art-block-mark: #fff0c8;
+  --art-block-light: #fff0c8;
+  --art-pencil-ink: #213752;
+  --art-pencil-paper: #ffeecd;
+  --art-pencil-accent: #ffd352;
+  --art-pencil-mark: #ff938a;
+  --art-pencil-light: #fff6c1;
+  --art-fantasy-rail: #1c293b;
+  --art-fantasy-selected: #805025;
+  --art-fantasy-ink: #513523;
+  --art-fantasy-paper: #ffe9be;
+  --art-fantasy-accent: #ffc15f;
+  --art-fantasy-mark: #ef8d30;
+  --art-fantasy-light: #fff5c3;
+
   --scene-leaf: #78853a;
   --scene-gold: #ffcb71;
   --scene-rust: #ad5d24;
@@ -227,6 +286,7 @@
   --duration-correct: 300ms; /* Slider-/Wert-Korrektur interpolieren (docs/02) */
   --duration-tabfade: 200ms;  /* Tab-Crossfade der Panel-Screens */
   --duration-glider: 460ms;  /* Bestehende Feder der Navigationspille */
+  --duration-art: 880ms;     /* Farbauftrag auf dem neutralen Raumbild */
   --duration-emphasis: 400ms; /* Erfolgsmoment, gestaffelter Balkenaufbau — nie für Bedienrückmeldung */
   --duration-dusk: 1200ms;    /* Dämmerung und Nachdimmen des Hero-Bildes (Paket 4) — reine
                                  Opacity über dem Compositor, nie für Bedienrückmeldung */
@@ -332,6 +392,7 @@
     --duration-correct: 0ms;
     --duration-tabfade: 0ms;
     --duration-glider: 0ms;
+    --duration-art: 0ms;
     --duration-emphasis: 0ms;
     --duration-dusk: 0ms;
   }

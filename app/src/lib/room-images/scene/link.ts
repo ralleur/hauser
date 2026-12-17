@@ -8,6 +8,7 @@ export interface Candidate {
 // Planner IDs are in English. Compare distinctive words, never the room
 // or a generic "lamp"/"window" alone. Ties are left for the owner.
 const terms:Record<string,string[]>={
+  cabinet:['hängeschrank','oberschrank','unterbau'],counter:['arbeitsplatte','arbeitsfläche','worktop'], // i18n-ignore: device search terms
   left:['links'],middle:['mitte'],right:['rechts'],balcony:['balkon'],dining:['esstisch','essplatz'],
   globe:['kugel'],reading:['lese'],bedside:['nachttisch','bettseite'],desk:['schreibtisch'],
   pendant:['pendel','hänge'],ceiling:['decke'],sofa:['couch'],standing:['stehlampe'], // i18n-ignore: device search terms

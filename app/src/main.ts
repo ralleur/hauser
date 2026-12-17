@@ -162,6 +162,12 @@ if (session.mode !== 'private') {
           && new URLSearchParams(location.search).has('werkstatt')) {
         const { loadDemoScene } = await import('./lib/room-images/scene/state.svelte.ts');
         await loadDemoScene('hauser');
+        if(new URLSearchParams(location.search).has('bilder')){
+          const {jumpToSetting}=await import('./lib/state/settings.svelte.ts');
+          if(uiModeModule.uiMode.effective==='phone')appState.currentRoom=null;
+          jumpToSetting('rooms-devices','room-image-wizard');
+          nav.screen='system';
+        }
         const roomId=new URLSearchParams(location.search).get('korrektur');
         if (roomId && appState.rooms.some(room=>room.id===roomId)) {
           const {refreshScene,selection}=await import('./lib/room-images/scene/state.svelte.ts');
@@ -187,10 +193,11 @@ if (session.mode !== 'private') {
       const requested=new URLSearchParams(location.search).get('raumbilder');
       const roomId=appState.rooms.find(room=>room.id===requested)?.id??null;
       const wizard=mount(Wizard,{target:document.body,props:{
-        open:true, roomId, batch:true, initialWay:'auto', onclose(){
+        open:true, roomId, roomIds:new URLSearchParams(location.search).getAll('raumwahl'), batch:true, initialWay:'auto', onclose(){
           void unmount(wizard);
           const url=new URL(location.href);
           url.searchParams.delete('raumbilder');
+          url.searchParams.delete('raumwahl');
           history.replaceState(history.state,'',url);
         },
       }});

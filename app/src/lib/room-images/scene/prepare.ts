@@ -7,7 +7,38 @@ import { loadRoomRegionsOnce, roomRegions } from '../../state/room-regions.svelt
 import { devicesIn, selection } from './state.svelte.ts';
 import { analyze, example, type LocalPreview } from './client.ts';
 import { bindingIssues, overlaps, suggest } from './link.ts';
-import type { Bindings, Scene } from './model.ts';
+import { indirect, type Bindings, type Scene } from './model.ts';
+import { localScene, place } from './mounting.ts';
+
+// Work on a copy. Old pins refer to the full day image, never the phone crop.
+export function lightingDraft(room:string, original:Scene, links?:Bindings) {
+  if(original.version===2 && original.lights.length) {
+    const scene=structuredClone(original);
+    for(const light of scene.lights)if(!indirect(light) && !light.glow)light.pass='';
+    return {scene,bindings:bindingsFor(room,scene,links,true)};
+  }
+  const scene=localScene(original.master,original.width,original.height);
+  scene.windows=structuredClone(original.windows);
+  scene.lights=structuredClone(original.lights);
+  const bindings:Bindings={...links};
+  if(!scene.lights.length) {
+    const devices=devicesIn(room);
+    for(const [key,pin] of Object.entries(roomLightPlacements(room))) {
+      if(scene.lights.length===10 || !devices.some(d=>d.id===key && !d.cover))continue;
+      const id='l-'+scene.lights.length;
+      const {x,y}=pin;
+      scene.lights.push({id,x,y,radius:Math.min(.1,pin.radius),direction:null,gain:2.2,kelvin:3000,pass:''});
+      bindings[id]={entityId:key};
+    }
+  }
+  for(const light of scene.lights) {
+    const mount=light.placement?.type;
+    delete light.placement;
+    light.pass='';
+    place(scene,light,light,mount);
+  }
+  return {scene,bindings:bindingsFor(room,scene,bindings,true)};
+}
 
 export interface Prepared {scene:Scene; bindings:Bindings; warning:boolean; local?:LocalPreview}
 

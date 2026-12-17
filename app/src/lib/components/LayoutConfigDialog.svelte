@@ -105,8 +105,13 @@
             </div>
             <div class="choice-pill" role="radiogroup" aria-label={m.layout_home_view()}>
               <button class="choice-seg pressable" type="button" role="radio"
+                      aria-checked={config.homeView === 'image'}
+                      onclick={() => layoutManager.setHomeView('image')}>{m.layout_home_view_image()}</button>
+              {#if config.sidebar}
+              <button class="choice-seg pressable" type="button" role="radio"
                       aria-checked={config.homeView === 'fullscreen'}
                       onclick={() => layoutManager.setHomeView('fullscreen')}>{m.layout_home_view_fullscreen()}</button>
+              {/if}
               <button class="choice-seg pressable" type="button" role="radio"
                       aria-checked={config.homeView === 'rooms'}
                       onclick={() => layoutManager.setHomeView('rooms')}>{m.layout_home_view_rooms()}</button>

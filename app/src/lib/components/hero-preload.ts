@@ -12,8 +12,8 @@ import type { RoomHeroResolution } from './room-hero-assets.ts';
 /** Die Räume links und rechts vom gewählten — in Anzeigereihenfolge. */
 export function neighbourRoomIds(rooms: readonly string[], roomId: string): string[] {
   const index = rooms.indexOf(roomId);
-  if (index < 0) return [];
-  return [rooms[index - 1], rooms[index + 1]].filter((id): id is string => typeof id === 'string');
+  if (index < 0 || rooms.length < 2) return [];
+  return [...new Set([rooms[(index + rooms.length - 1) % rooms.length], rooms[(index + 1) % rooms.length]])];
 }
 
 /** Lädt je Auflösung den Kandidaten, der beim Wechsel als Erster gezeigt würde. */

@@ -6,9 +6,9 @@
   import RoomObjectEditor from '../../components/settings/RoomObjectEditor.svelte';
   import { rectangle, type Point } from '../object-shapes.ts';
   import { assetURL } from './render.ts';
-  import { indirect, type Scene, type Lamp, type Surface, type Bindings } from './model.ts';
+  import { indirect, stripPath, lampPlacement, type Scene, type Lamp, type Surface, type Bindings } from './model.ts';
   import type { RoomImageRegion } from '../../state/room-image-library-client.ts';
-  import { aim, lightProfile, mounts, place, type Mount } from './mounting.ts';
+  import { aim, clamp, lightProfile, mounts, place, type Mount } from './mounting.ts';
   import { devicesIn } from './state.svelte.ts';
   import { roomLightPlacements } from '../../state/immersion-light.svelte.ts';
   import { bindingsFor, objectName } from './prepare.ts';
@@ -38,6 +38,23 @@
   let stage=$state<HTMLDivElement>();
   let stageWidth=$state(0);
   let dragOffset:Point|null=null;
+  let handle=0;
+  function railHandle(l:Lamp,i:number,p:Point){
+    const path=stripPath(l)!;
+    const dest=path[i],x=clamp(p.x),y=clamp(p.y);
+    if(path.some(q=>q!==dest && Math.hypot(q.x-x,q.y-y)<.005))return;
+    if(i===0 && l.anchor?.target){
+      const target=l.anchor.target;
+      target.x=clamp(target.x+x-l.x);
+      target.y=clamp(target.y+y-l.y);
+    }
+    Object.assign(dest,{x,y});
+  }
+  function toggleCorner(l:Lamp){
+    const anchor=l.anchor!;
+    if(anchor.corner)delete anchor.corner;
+    else if(anchor.end)anchor.corner={x:(l.x+anchor.end.x)/2,y:(l.y+anchor.end.y)/2};
+  }
   const ratio=$derived(draft.width/draft.height);
   const profile=$derived(lamp?.anchor ? lamp.glow??lightProfile(lamp,ratio) : undefined);
   const automatic=$derived(local && !!lamp?.anchor && !lamp.glow);
@@ -100,7 +117,9 @@
   function move(e:PointerEvent) {
     if(!dragOffset||!lamp||!stage)return;
     const p=point(e);
-    position({x:p.x+dragOffset.x,y:p.y+dragOffset.y});
+    const next={x:p.x+dragOffset.x,y:p.y+dragOffset.y};
+    if(stripPath(lamp))railHandle(lamp,handle,next);
+    else position(next);
   }
   function depth(step:number) {
     if(!mount)return;
@@ -139,7 +158,19 @@
       <button class="tap" aria-label={m.scene_tap()} disabled={draft.lights.length>=10}
         onclick={e=>add(e.detail?point(e):{x:.5,y:.5})}></button>
       {#each draft.lights as l,i (l.id)}
-        {#if !indirect(l)}
+        {@const path=stripPath(l)}
+        {#if path && !local}
+          <svg class="opening" aria-hidden="true" viewBox="0 0 1 1" preserveAspectRatio="none">
+            <polyline points={path.map(p=>p.x+','+p.y).join(' ')} vector-effect="non-scaling-stroke" />
+          </svg>
+          {#each path as node,j}
+            <button type="button" class="marker raised" class:above={node.y>.75}
+              aria-pressed={selected===i} aria-label={m.demo_device_ledfridge()+' '+(i+1)+' · '+(j+1)}
+              style:left={Math.max(4,Math.min(96,node.x*100))+'%'} style:top={node.y*100+'%'}
+              onpointerdown={e=>{selected=i;handle=j;const p=point(e);dragOffset={x:node.x-p.x,y:node.y-p.y};e.currentTarget.setPointerCapture(e.pointerId);}}
+              onclick={()=>selected=i}>{i+1}·{j+1}</button>
+          {/each}
+        {:else if !indirect(l)}
           {@const outline=l.anchor ? l.glow??lightProfile(l,ratio) : undefined}
           {#if outline}
             <svg class="opening" aria-hidden="true" viewBox="0 0 1 1" preserveAspectRatio="none">
@@ -154,7 +185,7 @@
     {:else}
       {#each objects as o,i (o.id)}
         {@const cover='frame' in o}
-        {@const pos='frame' in o ? {x:(o.frame[0].x+o.frame[2].x)/2,y:(o.frame[0].y+o.frame[2].y)/2} : o}
+        {@const pos='frame' in o ? {x:(o.frame[0].x+o.frame[2].x)/2,y:(o.frame[0].y+o.frame[2].y)/2} : lampPlacement(o)}
         <button class="marker" data-side={'frame' in o?'':badgeSide(o)} aria-pressed={current?.id===o.id} type="button"
           aria-label={objectName(o.id,cover?i-draft.lights.length:i,cover)}
           style:left={Math.max(4,Math.min(96,pos.x*100))+'%'} style:top={Math.max(6,Math.min(94,pos.y*100))+'%'}
@@ -177,7 +208,21 @@
     {/if}
     <div class="line">
       <small>{m.scene_tap()}</small>
-      {#if lamp && !indirect(lamp)}
+      {#if lamp && stripPath(lamp) && !local}
+        <strong>{m.demo_device_ledfridge()}</strong>
+        <button type="button" aria-pressed={!!lamp.anchor?.corner} onclick={()=>toggleCorner(lamp)}>{m.scene_corner()}</button>
+        <button type="button" onclick={()=>{draft.lights.splice(selected,1);selected=0;}}>{m.quick_remove()}</button>
+      {:else if lamp && !indirect(lamp)}
+        {#if !local && lamp.anchor}
+          <button type="button" onclick={()=>{
+            const a=lamp.anchor!;
+            a.end={x:lamp.x>.8?lamp.x-.2:lamp.x+.2,y:lamp.y};
+            a.type='under';a.shade=[];
+            a.target={x:lamp.x,y:clamp(lamp.y+.12),z:Math.max(0,a.depth-.085)};
+            lamp.direction=0;lamp.glow=undefined;lamp.radius=.018;
+            pending[lamp.id]=false;
+          }}>{m.demo_device_ledfridge()}</button>
+        {/if}
         {#if mount}
           {#if pending[lamp.id]}
             <strong>{m.scene_mount()}</strong>

@@ -1,7 +1,7 @@
 {
   "name": "smart-home-hmi",
   "private": true,
-  "version": "0.100.0",
+  "version": "0.101.0",
   "license": "AGPL-3.0-only",
   "type": "module",
   "description": "Smart Home HMI — Phase 3 App (Svelte 5 + Vite, ADR-013/014)",
@@ -53,5 +53,10 @@
   },
   "optionalDependencies": {
     "@img/sharp-wasm32": "0.35.5"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "14.0.9"
+    }
   }
 }

@@ -909,6 +909,10 @@
 /* Keep the demo badge clear of the image workspace's apply controls. */
 :root:has(.image-workspace-layer) .demo-badge { top: var(--space-2); bottom: auto; }
 @media (max-width:760px) {
+  :root:has(.demo-badge) .image-workspace-layer .room-image-wizard.is-upgrade {
+    padding-top: calc(var(--touch-min) + env(safe-area-inset-top));
+  }
+  .room-image-wizard.is-upgrade .dialog-close { min-width:var(--touch-min); min-height:var(--touch-min); }
   .image-workspace-layer .variant-card > header { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:var(--space-7) var(--touch-min); height:calc(var(--space-7) + var(--touch-min)); gap:0; }
   .image-workspace-layer .variant-card > header h3 { grid-column:1 / -1; line-height:1.3; align-self:center; }
   .image-workspace-layer .variant-card .variant-menu { margin:0; }

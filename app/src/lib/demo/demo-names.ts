@@ -3,7 +3,7 @@ import { m } from '../../paraglide/messages.js';
 import demoHouseholdConfig from '../../../config/households/current-v1.json';
 import { IS_DEMO } from './recording-mode.ts';
 import { demoDiscoveryNames, demoLabel, type DemoMessage } from './demo-locale.ts';
-import { DEMO_COVERS } from './demo-covers.ts';
+import { DEMO_COVERS, DEMO_MOTORS } from './demo-covers.ts';
 
 export const DEMO_ROOM_NAMES: Record<string, DemoMessage> = {
   wohnzimmer: m.demo_room_wohnzimmer, kinderzimmer: m.demo_room_kinderzimmer,
@@ -13,15 +13,18 @@ export const DEMO_ROOM_NAMES: Record<string, DemoMessage> = {
 
 export const DEMO_ENTITY_NAMES: Record<string, DemoMessage> = {
   ...demoDiscoveryNames,
-  ...Object.fromEntries(Object.values(DEMO_COVERS).map(cover => [cover.entityId, cover.label])),
+  ...Object.fromEntries(DEMO_MOTORS.map(cover => [cover.entityId, cover.label])),
   'light.wohnzimmer_kugellampen': m.demo_device_kugellampen,
   'light.wohnzimmer_esstisch': m.demo_device_esstisch,
   'light.wohnzimmer_tv': m.demo_device_kugel_tv,
   'light.wohnzimmer_fensterlampe': m.demo_device_kugel_fenster,
   'light.schlafzimmer_bett': m.demo_device_bett,
-  'light.schlafzimmer_schreibtisch': m.demo_device_schreibtisch,
   'light.bad_spiegel': m.demo_device_spiegel,
-  'light.kueche_ledleiste': m.demo_device_ledfridge,
+  'light.kueche_ledleiste': m.demo_cabinet_strip,
+  'light.flur_deckenlicht': m.demo_device_deckenlampe,
+  'light.demo_spiegel_led': m.demo_mirror_led,
+  'light.demo_flurlampe': m.demo_table_lamp,
+  'light.schlafzimmer_schreibtisch': m.demo_device_deckenlampe,
   'light.demo_nachtlicht_kinderzimmer': m.demo_device_nachtlicht,
   'light.demo_deckenlampe_kinderzimmer': m.demo_device_deckenlampe,
 };

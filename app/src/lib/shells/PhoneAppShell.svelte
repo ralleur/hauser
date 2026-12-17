@@ -414,6 +414,7 @@
     const room = validPhoneRoom(appState.rooms, summary.id);
     if (!room) return;
     appState.currentRoom = room.id;
+    setupRoomSheet.showImage = true;
     focusTrigger = trigger;
     openLayer('room');
     preloadNeighbourHeroes(room.id);
@@ -487,8 +488,11 @@
     if (import.meta.env.DEV && import.meta.env.ROOM_SCENE && import.meta.env.VITE_DEMO==='1'
         && import.meta.env.VITE_BACKEND==='fake' && new URLSearchParams(location.search).has('werkstatt')) {
       void tick().then(()=>{
-        if(validPhoneRoom(appState.rooms,'wohnzimmer')) {
-          appState.currentRoom='wohnzimmer';
+        if(nav.screen!=='home')return;
+        const requested=new URLSearchParams(location.search).get('raum');
+        const room=validPhoneRoom(appState.rooms,requested)??validPhoneRoom(appState.rooms,'wohnzimmer');
+        if(room) {
+          appState.currentRoom=room.id;
           openLayer('room');
         }
       });
@@ -676,7 +680,7 @@
         {@render phoneLayerLoading('room', 'Raumsteuerung')}
       {:then loaded}
         {@const RoomControlSheet = loaded.default}
-        <ScreenBoundary><RoomControlSheet room={selectedRoom} heroVariant={sheetHeroVariant} heroVariantFor={sheetHeroVariantFor} onclose={closeLayer} onouteroutroend={handleOuterOutroEnd} onswitch={switchRoom} /></ScreenBoundary>
+        <ScreenBoundary><RoomControlSheet room={selectedRoom} heroVariant={sheetHeroVariant} heroVariantFor={sheetHeroVariantFor} onclose={closeLayer} onouteroutroend={handleOuterOutroEnd} onswitch={switchRoom} onnavigate={selectMore} /></ScreenBoundary>
       {:catch}
         {@render phoneLayerError('room', 'Raumsteuerung', () => retryPhoneFeature('room'), () => closeLayer('close'))}
       {/await}

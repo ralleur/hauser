@@ -3,8 +3,8 @@
   import { liveFrame, type Selection } from './state.svelte.ts';
   import { tileSize } from './render.ts';
   import SceneView from './SceneView.svelte';
-  let { room, active, focus, failed, suspended }:{
-    room:string;active:Selection;focus:{x:number;y:number};failed:()=>void;suspended:boolean;
+  let { room, active, focus, failed, suspended, onlayout }:{
+    room:string;active:Selection;focus:{x:number;y:number};failed:()=>void;suspended:boolean;onlayout:(scene:Selection['scene'])=>void;
   }=$props();
   const tile=$derived(active.revision ? {room,revision:active.revision} : undefined);
   const small=$derived.by(()=>{
@@ -22,10 +22,14 @@
   <span class="hero-image-space" style:--hero-focus-x={focus.x} style:--hero-focus-y={focus.y}
     style:width={'max(100cqw, '+100*small.width/small.height+'cqh)'}
     style:height={'max(100cqh, '+100*small.height/small.width+'cqw)'}>
-    <SceneView scene={small} {frame} paused {tile} onready={ok=>{if(!ok)failed();}}/>
+    <SceneView scene={small} artMaster={active.scene.master} asset={active.assetId} design={active.design} {frame} paused {tile} {onlayout} onready={ok=>{if(!ok)failed();}}/>
   </span>
 </span>
 <style>
   .scene-tile {container-type:size}
-  .hero-image-space {transform:none}
+  /* Phone tiles mount before the panel's hero stylesheet is available. */
+  .hero-image-space {
+    position:absolute;top:0;left:0;transform:none;
+    translate:calc((100cqw - 100%) * var(--hero-focus-x)) calc((100cqh - 100%) * var(--hero-focus-y));
+  }
 </style>

@@ -1,0 +1,147 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Comic uses the standard glass and icons. Illustrations supply just the
+   palette and the stroke of the room drawings, never the dimensions. */
+:root[data-art-skin="linocut"] {
+  --art-key: var(--art-linocut-accent);
+  --nav-ink: var(--art-linocut-rail);
+  --nav-selected: var(--art-linocut-selected);
+  --nav-letter: var(--art-linocut-paper);
+  --room-weight: 1.8;
+  --room-cap: square;
+  --room-join: bevel;
+}
+:root[data-art-skin="canvas"] {
+  --art-key: var(--art-canvas-accent);
+  --nav-ink: var(--art-canvas-rail);
+  --nav-selected: var(--art-canvas-selected);
+  --nav-letter: var(--art-canvas-letter);
+  --room-weight: 1.45;
+}
+:root[data-art-skin="charcoal"] {
+  --art-key: var(--art-charcoal-accent);
+  --nav-ink: var(--art-charcoal-rail);
+  --nav-selected: var(--art-charcoal-selected);
+  --nav-letter: var(--art-charcoal-paper);
+  --room-weight: 1.55;
+  --room-join: bevel;
+}
+:root[data-art-skin="paper"] {
+  --art-key: var(--art-paper-accent);
+  --nav-ink: var(--art-paper-rail);
+  --nav-selected: var(--art-paper-selected);
+  --nav-letter: var(--art-paper-paper);
+  --room-weight: 1.5;
+  --room-join: miter;
+}
+:root[data-art-skin="patina"] {
+  --art-key: var(--art-patina-accent);
+  --nav-ink: var(--art-patina-rail);
+  --nav-selected: var(--art-patina-selected);
+  --nav-letter: var(--art-patina-paper);
+  --room-weight: 1.4;
+  --room-cap: square;
+}
+:root[data-art-skin="block"] {
+  --art-key: var(--art-block-accent);
+  --nav-ink: var(--art-block-rail);
+  --nav-selected: var(--art-block-selected);
+  --nav-letter: var(--art-block-paper);
+  --room-weight: 1.9;
+  --room-cap: square;
+  --room-join: miter;
+}
+:root[data-art-skin="pencil"] {
+  --art-key: var(--art-pencil-accent);
+  --nav-ink: var(--art-pencil-rail);
+  --nav-selected: var(--art-pencil-selected);
+  --nav-letter: var(--art-pencil-paper);
+  --room-weight: 1.35;
+}
+:root[data-art-skin="fantasy"] {
+  --art-key: var(--art-fantasy-accent);
+  --nav-ink: var(--art-fantasy-rail);
+  --nav-selected: var(--art-fantasy-selected);
+  --nav-letter: var(--art-fantasy-paper);
+  --room-weight: 1.55;
+}
+/* Keep the standard layout. Only illustrated rooms supply a painted
+   surface, a light edge and their own selection colour. */
+:root[data-art-skin]:not([data-art-skin="comic"]) .app[data-screen="home"] :is(.on-image,.tab-bar,.status-bar),
+:root[data-art-skin]:not([data-art-skin="comic"]) .room-sheet.on-image,
+:root[data-art-skin]:not([data-art-skin="comic"]) .room-sheet .on-image {
+  --color-accent-warm: var(--art-key);
+  --glass-face: color-mix(in srgb, var(--nav-ink) 96%, transparent);
+  --glass-blur: none;
+  --pill-face: var(--glass-face);
+  --pill-border: color-mix(in srgb, var(--nav-letter) 80%, transparent);
+  --pill-edge: none;
+}
+
+:root[data-art-skin]:not([data-art-skin="comic"]) [data-shell="panel"].app[data-screen="home"] :is(.status-bar,.tab-bar),
+:root[data-art-skin]:not([data-art-skin="comic"]) .room-sheet.on-image :is(.sheet-room-bar,.room-sheet-head-actions) {
+  --color-text-primary: var(--nav-letter);
+  --color-text-secondary: var(--nav-letter);
+  --color-text-tertiary: color-mix(in srgb, var(--nav-letter) 78%, transparent);
+  color: var(--nav-letter);
+}
+
+:root[data-art-skin]:not([data-art-skin="comic"]) .app[data-screen="home"] .tab-bar :is(.tab-nav,.climate-dock,.security-bar,.security-detail) {
+  border-color: var(--pill-border);
+  box-shadow: var(--pill-edge);
+}
+
+:root[data-art-skin]:not([data-art-skin="comic"]) :is(.app[data-screen="home"] .tab-bar,.sheet-room-bar) :is(.room-key[aria-current],.menu-key[aria-expanded=true],.tab-glider) {
+  background: var(--nav-selected);
+  color: var(--nav-letter);
+  box-shadow: none;
+}
+:root[data-art-skin]:not([data-art-skin="comic"]) .app[data-screen="home"] .tab-bar .tab.is-active .tab-icon {
+  color: var(--nav-letter);
+}
+
+/* Gradient images switch discretely. Animate their two colour stops instead. */
+@property --art-top { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --art-mid { syntax: "<color>"; inherits: false; initial-value: transparent; }
+:root[data-art-skin] [data-shell="panel"].app[data-screen="home"] .status-bar::before {
+  --art-top: color-mix(in srgb, var(--nav-ink) 82%, transparent);
+  --art-mid: color-mix(in srgb, var(--nav-ink) 44%, transparent);
+  background: linear-gradient(to bottom, var(--art-top), var(--art-mid) 55%, transparent);
+}
+:root[data-art-skin="comic"] [data-shell="panel"].app[data-screen="home"] .status-bar::before {
+  --art-top: color-mix(in srgb, var(--art-comic-shadow) 50%, transparent);
+  --art-mid: color-mix(in srgb, var(--art-comic-shadow) 22%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-art-reveal] :is(.status-bar,.status-group,.standby-btn,.weather-button,.mode-toggle-slot,
+    .tab-nav,.tab,.tab-icon,.tab-glider,.sheet-room-bar,.room-key,.menu-key,.room-glyph > *,
+    .climate-dock,.cd-key,.cd-value,.cd-current *,.security-bar,.security-bar .icon,
+    .room-sheet-head-actions,.room-sheet-more,.home-panel,.light-tile,.climate-card,.scene-row),
+  :root[data-art-reveal] .status-bar::before {
+    transition-property: color, background-color, border-color, box-shadow, backdrop-filter,
+      -webkit-backdrop-filter, --art-top, --art-mid;
+    transition-duration: calc(var(--duration-art) * .4);
+    transition-delay: var(--art-delay, 0ms);
+    transition-timing-function: ease-in-out;
+  }
+  :root[data-art-reveal] :is(.menu-key,.room-key) .room-glyph > * { transition-property: opacity, stroke-width; }
+}
+
+/* One shared surface for palette and visibility, also after moving the
+   group away from the hit area of a nearby device. */
+.room-sheet.on-image .room-sheet-head-actions:has(.art-button) {
+  gap: 0;
+  background: var(--glass-face, var(--pill-face));
+  border: 1px solid var(--pill-border);
+  border-radius: var(--radius-full);
+  box-shadow: var(--pill-edge);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+:root .room-sheet.on-image .room-sheet-head-actions:has(.art-button) .room-sheet-more {
+  color: var(--color-text-primary);
+  background: none;
+  border: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

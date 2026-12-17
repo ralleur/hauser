@@ -70,16 +70,17 @@
 <div class="first-light">
   <strong>{lamp.name}</strong>
   {#if step === 'picture'}
-    <button class="motif" type="button" onclick={mark}>
-      <img src={imageUrl} alt="" />
-      <span>{m.room_background_default()}</span>
-    </button>
-    <button class="secondary-btn" type="button" onclick={() => step = 'photo'}>{m.room_background_choose()}</button>
-    <small>{m.first_light_server()}</small>
+    <strong>{m.first_light_illustration()}</strong>
+    <p>{m.first_light_provider()}</p>
+    <button class="primary-btn" type="button" onclick={() => provider = true}>{m.img_illustrate()}</button>
     <details>
-      <summary>{m.first_light_illustration()}</summary>
-      <p>{m.first_light_provider()}</p>
-      <button class="secondary-btn" type="button" onclick={() => provider = true}>{m.rimg_title()}</button>
+      <summary>{m.img_use_photo()}</summary>
+      <button class="motif" type="button" onclick={mark}>
+        <img src={imageUrl} alt="" />
+        <span>{m.room_background_default()}</span>
+      </button>
+      <button class="secondary-btn" type="button" onclick={() => step = 'photo'}>{m.room_background_choose()}</button>
+      <small>{m.first_light_server()}</small>
     </details>
   {:else if step === 'photo'}
     <RoomImageManual {roomId} singlePhoto onapplied={mark} />
@@ -122,7 +123,7 @@
 </div>
 
 {#if provider}
-  <RoomImageWizard open {roomId} initialWay="auto" onassigned={mark} onclose={oncancel} />
+  <RoomImageWizard open {roomId} initialWay="auto" onassigned={mark} onclose={() => provider = false} />
 {/if}
 
 <style>
@@ -131,7 +132,7 @@
   summary { cursor: pointer; min-height: var(--touch-min); display: flex; align-items: center; }
   summary::before { content: '+'; margin-inline-end: var(--space-2); }
   details[open] summary::before { content: '−'; }
-  details p { margin-bottom: var(--space-3); }
+  details[open] { display:grid; gap:var(--space-3); }
   .motif, .crop { position: relative; display: block; border: 0; padding: 0; border-radius: var(--radius-lg); overflow: hidden; background: var(--color-surface-2); color: inherit; font: inherit; cursor: crosshair; }
   .motif span { display: block; padding: var(--space-3); cursor: pointer; }
   .motif img { display: block; width: 100%; }

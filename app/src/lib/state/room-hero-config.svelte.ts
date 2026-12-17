@@ -20,6 +20,9 @@ export function roomImageFocus(roomId: string | null | undefined, target: 'panel
     // Keep the pendant and the star together, including on narrow phones.
     if (roomId === 'kinderzimmer') return { x: 0.09, y: 0.08 };
     if (roomId === 'wohnzimmer') return { x: 0.55, y: 0.2 };
+    // Keep the high fixtures clear of the status bar on wide panels.
+    if (roomId === 'bad') return { x: 0.03, y: 0.1 };
+    if (roomId === 'flur') return { x: target === 'panel' ? 0 : 0.45, y: 0.18 };
   }
   return saved;
 }

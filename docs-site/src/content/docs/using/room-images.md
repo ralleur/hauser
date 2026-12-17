@@ -5,10 +5,39 @@ sidebar:
   order: 20
 ---
 
-A picture makes a room recognisable before you read its name. Hauser uses
-prepared day, evening and lights-off versions, selected according to the sun
-and the room’s lighting state. These are variants of the same room, not a live
-camera view.
+Open **Settings → Home → Rooms & devices → Room and exterior pictures**.
+The top of the page shows your picture mode. Each room shows its next step
+or the progress of a running job.
+
+## Updating existing rooms
+
+Updating Hauser keeps your pictures, crops, controls and active lighting.
+It does not start image generation. Classic rooms continue using their
+prepared day, evening and lights-off pictures until you choose to switch.
+
+1. Choose **Set up now** beside a room with a daylight picture. To work
+   through several rooms, use the update button above the room list.
+2. Check the preview. Mark each lamp opening and window as needed, then
+   match them to the right devices. Previewing sends no device commands.
+3. Choose **Continue to activation** and **Enable for this room**. You can
+   leave before confirming and keep the room as it was.
+
+To undo the switch, open the room, choose **Try lighting on the current
+picture** and confirm **Restore previous picture**. The server keeps one
+previous assignment for this step.
+
+## Creating art styles
+
+Connect your ChatGPT subscription for the recommended setup. An OpenAI
+API key also works. Choose the rooms and styles, check the number of pictures
+and confirm the job. OpenAI receives the selected daylight pictures. Charges
+or usage limits may apply. You can close the dialog and check progress
+per room. If a job fails, retry the missing styles.
+
+Tap the palette to change styles. Hold it to choose which available styles
+to cycle through. Switching to manual setup on this device keeps the pictures
+you already have. Manual uploads and local lighting work without an external
+image service.
 
 ## Choose how to make yours
 
@@ -33,7 +62,7 @@ a custom picture.
 
 ## 2. Upload your own
 
-Open **Settings → Home → Rooms & devices**, tap the room’s picture and upload
+In **Room and exterior pictures**, tap the room’s picture and upload
 a JPEG, PNG, WebP or AVIF. Hauser derives darker evening and lights-off
 versions plus a locally muted overcast version, without an AI call. Missing
 overcast versions of older uploads are filled in after an update; supplied
@@ -62,10 +91,8 @@ illustration. For manually created pictures, the prompts are available
 with each variant. Generated sets show their available versions. Older
 pictures without a recorded method use a general source label.
 
-Use **Change method** to choose another creation path. The choices to upload,
-use the library or open the wizard remain below the current picture under
-**Use a different picture**. If no custom picture is assigned, these choices form
-the initial setup instead.
+Choose **Upload picture** or **Choose from library** to replace the current
+picture. With a provider connected, you can also create a new picture.
 
 The native iOS app offers the same overview. Changes to Home Assistant room
 pictures are saved to the shared server; Apple Home pictures stay on the device.
@@ -81,10 +108,8 @@ the demo living room. Generated results need your review.
   <figure><a href="https://hauserhome.app/media/room-light-1100.webp"><img src="/media/room-light-1100.webp" width="1100" height="778" loading="lazy" decoding="async" alt="The same living room as Hauser’s bundled illustration, retaining the sofa, table and balcony door." /></a><figcaption>The illustration used in Hauser. Select either image to enlarge.</figcaption></figure>
 </div>
 
-1. Open **Settings → Home → Rooms & devices → Create room images**, or the
-   room’s picture menu.
-2. Choose a provider and connect your own access. The wizard guides this one
-   choice at a time; you can change it later in the header.
+1. Open **Room and exterior pictures**.
+2. Connect your provider and choose a room. Open **Create a new picture**.
 3. Select the room and photo, then choose the crop and focus point.
 4. Create and review the variants. OpenAI generates the lighting variants and
    analyses visible surfaces. With Cloudflare, Hauser derives darker variants
@@ -133,17 +158,15 @@ spot in its picture. A lamp gets a light zone: drag the corners to stretch it
 into an ellipse and the handle on top to turn it, so it can follow a lampshade
 or the table it lights. Every other device gets a point.
 
-Tapping a placed device in the picture does what tapping its tile does, holding
-it opens the detail, and a soft ring confirms the tap. A camera brings its
-image to the front. In the **Image control** view of the
+Tap a lamp to switch it or tap a blind at the height you want. Hold the
+lamp or blind to open its slider, then tap the three dots for more controls.
+A camera brings its image to the front. In the **Image control** view of the
 [home screen](/docs/using/home-screen/#three-views), the picture is the
 only control.
 
-The light zones also shape the night glow. On the wall panel, a lamp that is
-off goes pale inside its zone, and its warm colour fades back as soon as it is
-switched on. When the last lamp goes out, the room moves to its lights-off
-variant. These effects use the prepared images;
-they do not regenerate the room for each command.
+With local lighting active, each lamp fades in and out independently.
+The room uses stored light maps. Switching a light never starts an image
+generation job.
 
 ## In the native iOS app
 

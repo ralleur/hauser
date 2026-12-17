@@ -195,7 +195,8 @@ describe('shared decode and fallback policy', () => {
 
 describe('panel hero integration boundary', () => {
   it('uses the reactive store and shared resolver/loader with buffered focus', () => {
-    expect(roomHero).toContain('roomHeroConfig(appState.currentRoom)');
+    expect(roomHero).toContain('roomHeroConfig(roomId)');
+    expect(roomHero).toContain("roomImageFocus(roomId, 'panel')");
     expect(roomHero).toContain('resolveRoomHero');
     expect(roomHero).toContain('loadRoomHero');
     expect(roomHero).not.toContain('heroAssetUrl');

@@ -85,7 +85,8 @@ import { createRuntimeConfig } from './server/runtime-config.mjs';
 import { precomputeEnergyWeek } from './server/energy-week.mjs';
 import { assetsWithoutRegions, detectRegionsForAsset } from './server/room-image-region-service.mjs';
 import { createRoomImageFinisher } from './server/room-image-finishing.mjs';
-import { renderLightMap } from './server/room-scenes.mjs';
+import { readScene, renderLightMap } from './server/room-scenes.mjs';
+import { roomArtService } from './server/room-art.mjs';
 import { assetsWithoutOvercast, deriveOvercastVariant } from './server/room-image-overcast-service.mjs';
 import {
   backfillRoomImagePhoneVariants,
@@ -651,6 +652,12 @@ export function createHmiServer(
     });
   };
 
+  const roomArt = roomArtService({
+    store: roomImageAssets, provider: resolvedRoomImageProvider,
+    mode: () => resolvedRoomImageCredentialStore.status().mode,
+    rooms: () => readRoomImageHouseholdSnapshot(householdConfigPath).document.rooms,
+    scene: (asset, room) => readScene(roomImageAssets, asset, room)?.scene,
+  });
   /* Trübe Bildvariante (Paket 13): ein weiterer Anbieteraufruf aus dem fertigen
      Tagbild. Läuft über denselben Provider wie die Generierung — also auch mit
      der ChatGPT-Anmeldung, anders als die Fenstererkennung. */
@@ -1174,6 +1181,7 @@ export function createHmiServer(
     } else if ((req.url || '').startsWith('/api/household-modules/')) {
       jsonResponse(res, 403, { ok: false, code: 'MODULE_ROUTE_FORBIDDEN', message: 'Modulschalter nicht freigegeben.' });
     } else if (serveRoomImages(req, res, {
+      roomArt,
       authConfig: roomImageAuthConfig,
       allowedOrigins,
       uploadStore: roomImageUploads,

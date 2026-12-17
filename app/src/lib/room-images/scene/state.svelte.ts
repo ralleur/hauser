@@ -4,7 +4,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import { imageData, registerFiles } from './assets.ts';
 import type { LocalPreview } from './client.ts';
 import { runtime } from '../../adapter/runtime.svelte.ts';
-import { DEMO_COVER_BINDINGS } from '../../demo/demo-covers.ts';
+import { DEMO_COVER_BINDINGS, DEMO_MOTORS } from '../../demo/demo-covers.ts';
 import { roomHeroConfig, setRoomHeroConfig } from '../../state/room-hero-config.svelte.ts';
 import { appState } from '../../state/app.svelte.ts';
 import { deviceManager } from '../../state/device-manager.svelte.ts';
@@ -26,32 +26,46 @@ export async function loadDemoScene(source?:'hauser'|'folk') {
     table:{entityId:'light.wohnzimmer_esstisch'},tv:{entityId:'light.wohnzimmer_tv'},
     ...DEMO_COVER_BINDINGS,
   };
-  const kids:Bindings={
-    ceiling:{entityId:'light.demo_deckenlampe_kinderzimmer'},
-    night:{entityId:'light.demo_nachtlicht_kinderzimmer'},
+  const wiring:Record<string,Bindings>={
+    wohnzimmer:living,
+    kinderzimmer:{ceiling:{entityId:'light.demo_deckenlampe_kinderzimmer'},night:{entityId:'light.demo_nachtlicht_kinderzimmer'}},
+    schlafzimmer:{'woven-pendant':{entityId:'light.schlafzimmer_schreibtisch'},'bedside-lamp':{entityId:'light.schlafzimmer_bett'}},
+    kueche:{'cabinet-strip':{entityId:'light.kueche_ledleiste'}},
+    bad:{mirror:{entityId:'light.bad_spiegel'}},
+    flur:{'mirror-led':{entityId:'light.demo_spiegel_led'},
+      ceiling:{entityId:'light.flur_deckenlicht'},'spot-left':{entityId:'light.flur_deckenlicht'},
+      'spot-right':{entityId:'light.flur_deckenlicht'},console:{entityId:'light.demo_flurlampe'},shelf:{entityId:'light.demo_flurlampe'}},
   };
+  for(const {roomId,pane,entityId,type} of DEMO_MOTORS)wiring[roomId][pane]={entityId,type};
   const sample={version:1,sample:true,geometryRevision:1,bindingRevision:1} as const;
   try {
     const {example,bundledExamples}=await import('./client.ts');
     if(studioEnabled && source) {
       const scene=await example(source,new AbortController().signal);
       examples.set('wohnzimmer',{...sample,scene,bindings:savedBindings(scene,living)});
-      return;
     }
     for(const {room,scene,tiles,revision} of await bundledExamples()) {
-      const bindings=savedBindings(scene,room==='wohnzimmer'?living:kids);
+      if(studioEnabled && source && room==='wohnzimmer')continue;
+      const bindings=savedBindings(scene,wiring[room]);
       examples.set(room,{...sample,scene,bindings,tiles,revision});
     }
   } catch { examples.clear(); }
 }
 export interface Selection {
-  version:1; scene:Scene; tiles?:Record<string,string>; revision?:string; sample?:boolean; bindings:Bindings; geometryRevision:number; bindingRevision:number;
+  version:1; assetId?:string; design?:import('./art.svelte.ts').ArtStyle; scene:Scene; upgraded?:boolean; tiles?:Record<string,string>; revision?:string; sample?:boolean; bindings:Bindings; geometryRevision:number; bindingRevision:number;
 }
 interface RecordData {
   version:1; roomId:string; assetId:string; revision:string;
   scene:Scene|null; tiles:Record<string,string>; bindings:Bindings;
 }
 const delivered=new SvelteMap<string,RecordData>();
+const resolvedAssets=new SvelteMap<string,string>();
+export function canPreviewRoom(room:string) {
+  const asset=roomHeroConfig(room)?.assetId;
+  if(import.meta.env.VITE_DEMO==='1')return studioEnabled && (!!asset ||
+    ['wohnzimmer','schlafzimmer','bad','flur','kueche','kinderzimmer'].includes(room));
+  return !!asset && resolvedAssets.get(room)===asset;
+}
 function remember(record:RecordData) {
   if(record.version!==1)throw Error('invalid scene record');
   if(record.scene) {
@@ -77,6 +91,8 @@ export async function refreshScene(room:string,signal:AbortSignal) {
     if(record.roomId!==room || record.assetId!==hero?.assetId)throw Error('assignment');
     try {remember(record);} catch {delivered.delete(room);}
   } else delivered.delete(room);
+  if(hero?.assetId)resolvedAssets.set(room,hero.assetId);
+  else resolvedAssets.delete(room);
   if((hero?.assetId??null)!==(roomHeroConfig(room)?.assetId??null))setRoomHeroConfig(room,hero??null);
 }
 
@@ -97,7 +113,7 @@ export function followScene(room:string, asset?:string, ready?:()=>void) {
 }
 
 export async function publishScene(room:string, scene:Scene|null, draft:Bindings, signal:AbortSignal,
-  asset=roomHeroConfig(room)?.assetId, local?:LocalPreview) {
+  asset=roomHeroConfig(room)?.assetId, local?:LocalPreview, design?:string) {
   if(!asset)return;
   const known=delivered.get(room);
   const demo=import.meta.env.VITE_DEMO==='1';
@@ -121,7 +137,7 @@ export async function publishScene(room:string, scene:Scene|null, draft:Bindings
     });
     return;
   }
-  const payload={scene,bindings:scene?savedBindings(scene,draft):{},passes};
+  const payload={scene,bindings:scene?savedBindings(scene,draft):{},passes,design};
   // The workshop also has a direct save button on an assigned picture.
   // Keep the staging PUT exclusively for a new, unassigned library asset.
   if(!local && asset===roomHeroConfig(room)?.assetId) {
@@ -187,23 +203,36 @@ function localSelection(room:string,master?:string,revision?:string):Selection|n
     const data=JSON.parse(stored??'{}');
     const saved=data.sets?.[master??data.active];
     if(revision && (saved?.baseRevision!==revision||data.active!==master))return null;
-    if(saved?.version!==1||!validScene(saved.scene)||saved.scene.master!==(master??data.active))return null;
+    if(saved?.version!==1||!validScene(saved.scene)||saved.scene.master!==(master??data.active))return fallback;
+    // A previous workshop sample must not mask a newly calibrated edition.
+    // Keep uploaded rooms and their corrections independent of demo updates.
+    if(saved.sample && sample && saved.baseRevision!==sample.revision)return fallback;
     return {...saved,bindings:savedBindings(saved.scene,saved.bindings)};
-  } catch {return null;}
+  } catch {return fallback;}
 }
-export function activate(room:string, scene:Scene|null, draft:Bindings={},sample?:boolean) {
+export function activate(room:string, scene:Scene|null, draft:Bindings={},sample?:boolean,upgrade=false) {
   if(!studioEnabled)return;
   const key=imageKey(room);
   const data=JSON.parse(localStorage.getItem(key)??'{"sets":{}}');
   if(scene) {
     if(!validScene(scene))throw Error('scene');
     const previous=selection(room,scene.master);
+    if(upgrade) {
+      // The isolated workshop can already have a browser-local correction.
+      // Keep that version too when the same master is reused.
+      data.beforeUpgrade={active:data.active??null,saved:data.sets[data.active]};
+    }
     const bindings=savedBindings(scene,draft);
-    data.sets[scene.master]={version:1,scene,bindings,baseRevision:delivered.get(room)?.revision,sample:sample??previous?.sample??false,
+    data.sets[scene.master]={version:1,scene,bindings,upgraded:upgrade||previous?.upgraded,baseRevision:delivered.get(room)?.revision??examples.get(room)?.revision,sample:sample??previous?.sample??false,
       geometryRevision:(previous?.geometryRevision??0)+Number(JSON.stringify(previous?.scene)!==JSON.stringify(scene)),
       bindingRevision:(previous?.bindingRevision??0)+Number(JSON.stringify(previous?.bindings)!==JSON.stringify(bindings))};
   }
-  data.active=scene?.master??null;
+  if(!scene && data.beforeUpgrade && data.sets[data.active]?.upgraded) {
+    const {active,saved}=data.beforeUpgrade;
+    if(saved)data.sets[active]=saved;
+    data.active=active;
+    delete data.beforeUpgrade;
+  } else data.active=scene?.master??null;
   localStorage.setItem(key,JSON.stringify(data));
   studio.revision++;
 }

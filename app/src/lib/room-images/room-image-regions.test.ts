@@ -230,8 +230,9 @@ describe('Prompt für die Erkennung', () => {
      und einmal eine. Diese beiden Sätze sind die Antwort darauf und dürfen
      nicht stillschweigend verschwinden. */
   it('verlangt jede Scheibe einer Fensterfront einzeln', () => {
-    expect(REGION_DETECTION_PROMPT).toContain('several panes side by side');
-    expect(REGION_DETECTION_PROMPT).toContain('never mark just one of them');
+    expect(REGION_DETECTION_PROMPT).toContain('continuing from the header to the sill');
+    expect(REGION_DETECTION_PROMPT).toContain('Look for both frame joints');
+    expect(REGION_DETECTION_PROMPT).toContain('Keep every genuinely framed pane separate');
     expect(REGION_DETECTION_PROMPT).toContain('no pane of glass is missing');
   });
 

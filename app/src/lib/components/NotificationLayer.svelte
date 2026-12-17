@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { upgrade } from '../room-images/scene/upgrade.svelte.ts';
   import CameraPopupHost from './CameraPopupHost.svelte';
   import '../../styles/notifications.css';
   import { untrack } from 'svelte';
@@ -209,3 +210,9 @@
 
 {#if inboxOpen && Inbox}<Inbox onclose={() => { inboxOpen = false; }} />{/if}
 <CameraPopupHost />
+
+{#if upgrade.open}
+  {#await import('../room-images/scene/DesignUpgrade.svelte') then loaded}
+    <loaded.default />
+  {/await}
+{/if}

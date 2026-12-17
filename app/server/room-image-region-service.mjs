@@ -9,6 +9,7 @@
    Auflösung: AVIF versteht die Schnittstelle nicht, und für „wo ist das
    Fenster" reicht ein Bruchteil der Pixel. */
 
+import { continuousPanes } from './room-window-frames.mjs';
 import { sharp } from './runtime-env.mjs';
 import { detectRoomImageRegions, regionsRecord } from './room-image-regions.mjs';
 
@@ -69,7 +70,16 @@ export async function detectRegionsForAsset(assetId, {
   });
   if (!detection.ok) return { ok: false, code: detection.code, status: detection.status ?? null, model };
 
-  const record = regionsRecord(detection.regions, { now });
+  const windows = detection.regions.filter(r => r.kind === 'window' && r.points.length === 4);
+  let regions = detection.regions;
+  if (windows.length > 1) {
+    const panes = windows.map(region => ({ region, frame: region.points, visible: [region.points], holes: [] }));
+    const checked = await continuousPanes(prepared, panes, sharp);
+    const kept = new Map(checked.map(p => [p.region, p.frame]));
+    regions = regions.filter(r => !windows.includes(r) || kept.has(r))
+      .map(r => kept.has(r) ? { ...r, points: kept.get(r) } : r);
+  }
+  const record = regionsRecord(regions, { now });
   assetStore.setRegions(assetId, record);
   return { ok: true, assetId, regions: record };
 }

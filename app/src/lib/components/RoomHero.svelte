@@ -9,12 +9,8 @@
 </script>
 
 <script lang="ts">
-  /* ── Room-Hero (B-13): Vollbild-Bühne hinter dem Home-Screen.
-
-     Performance (docs/03, 144 Hz = 6,9 ms/Frame): Wechsel als reiner
-     Opacity-Crossfade zweier gestapelter Ebenen. User- und Projektbilder werden
-     vor dem Einblenden dekodiert; bei doppeltem Fehler bleibt die letzte gültige
-     Ebene beziehungsweise die neutrale Fläche sichtbar. ── */
+  /* One carousel page. Only variants within this room crossfade.
+     A page reports readiness after decoding the image or drawing the scene. */
   import { appState } from '../state/app.svelte.ts';
   import RoomWindowWeather from './RoomWindowWeather.svelte';
   import type { LightValue } from '../adapter/types.ts';
@@ -39,19 +35,30 @@
     loadRoomRegionsOnce, roomHasOvercast, roomRegions,
   } from '../state/room-regions.svelte.ts';
   import type { RoomImageRegion } from '../state/room-image-library-client.ts';
-  import type { Component } from 'svelte';
+  import { onDestroy, untrack, type Component } from 'svelte';
 
   import { selection, type Selection } from '../room-images/scene/state.svelte.ts';
-  let { visibleScene = $bindable(null) }: { visibleScene?: Selection | null } = $props();
+  let { roomId, offset, following, primary, onframe }: {
+    roomId: string; offset: string; following: boolean; primary: boolean;
+    onframe: (id: string, scene: Selection | null | undefined) => void;
+  } = $props();
+  let visibleScene = $state.raw<Selection | null>(null);
+  let failed = $state(false);
+  let decoded = $state(false);
+  $effect(() => {
+    const scene = visibleScene;
+    if (scene || (decoded && (failed || !selection(roomId)))) untrack(() => onframe(roomId, scene));
+  });
+  onDestroy(() => onframe(roomId, undefined));
   const base = import.meta.env.BASE_URL;
   /* Spiegelt `--duration-dusk` mit etwas Luft: nur zum Abräumen der Klasse. */
   const SOFT_SWAP_RESET_MS = 1300;
 
   // Herozuweisungen leben getrennt von den Device-Manager-Raumobjekten. Diese
   // bleiben ausschließlich für Licht-/Immersionsdaten zuständig.
-  const room = $derived(appState.rooms.find((candidate) => candidate.id === appState.currentRoom));
-  const heroConfig = $derived(roomHeroConfig(appState.currentRoom));
-  const focus = $derived(roomImageFocus(appState.currentRoom, 'panel') ?? heroConfig?.focus.panel ?? { x: 0.5, y: 0.5 });
+  const room = $derived(appState.rooms.find((candidate) => candidate.id === roomId));
+  const heroConfig = $derived(roomHeroConfig(roomId));
+  const focus = $derived(roomImageFocus(roomId, 'panel') ?? heroConfig?.focus.panel ?? { x: 0.5, y: 0.5 });
   const placements = $derived(roomLightPlacements(room?.id));
   /* Lichtschein und Schleier gehören nur Lampen; andere Geräte im Bild sind
      ein Punkt zum Antippen (HeroDeviceTargets). */
@@ -89,12 +96,12 @@
     );
     return condition === 'rainy' || condition === 'snowy';
   });
-  const overcast = $derived(dullOutside && roomHasOvercast(appState.currentRoom));
+  const overcast = $derived(dullOutside && roomHasOvercast(roomId));
 
   const targetHero = $derived(resolveRoomHero({
     target: 'panel',
     baseUrl: base,
-    roomId: appState.currentRoom,
+    roomId,
     config: heroConfig,
     focus,
     sun: appState.heroSun,
@@ -116,7 +123,7 @@
     ? resolveRoomHero({
       target: 'panel',
       baseUrl: base,
-      roomId: appState.currentRoom,
+      roomId,
       config: heroConfig,
       focus,
       sun: { day: !dayDominant },
@@ -141,18 +148,10 @@
   let counterRequest = 0;
   let counterRequested = '';
 
-  /* Weicher Wechsel: das Bild sinkt über `--duration-dusk` in den neuen
-     Zustand, statt umzuklappen. Zwei Fälle nutzen ihn:
-     - Nachdimmen (Paket 4): das letzte Licht im Raum geht aus. Der umgekehrte
-       Weg bleibt kurz — Licht an ist ein Schaltvorgang, kein Abendlicht.
-     - Raumwechsel: von Raum zu Raum blendet die Bühne ruhig über, egal welche
-       Tages- oder Lichtfassung beide Räume gerade tragen.
-     Die Klasse räumt sich selbst wieder ab, damit ein Fassungswechsel im
-     stehenden Raum (Licht an) danach wieder im normalen Tempo läuft. */
+  // Nur das letzte ausgeschaltete Licht dimmt langsam nach.
   let softSwap = $state(false);
   let softSwapTimer: ReturnType<typeof setTimeout> | undefined;
   let lastVariant: string | null = null;
-  let lastRoom: string | null = null;
 
   function resolutionKey(resolution: { userCandidate: HeroImageCandidate | null; projectFallback: HeroImageCandidate | null }): string {
     return [
@@ -170,27 +169,27 @@
     const initialKey = resolutionKey(initial);
     if (lastShown && lastShown.key === initialKey) {
       layerA = lastShown.candidate;
-      layerARoom = appState.currentRoom;
+      layerARoom = untrack(() => roomId);
       requested = initialKey;
       lastVariant = initial.variant;
-      lastRoom = appState.currentRoom;
+      decoded = true;
     }
   }
 
   $effect(() => {
     const resolution = targetHero;
-    const decodedRoom = appState.currentRoom;
+    const decodedRoom = roomId;
     const key = resolutionKey(resolution);
     if (key === requested) return;
     requested = key;
     const currentRequest = ++request;
-    const roomChanged = lastRoom !== null && appState.currentRoom !== lastRoom;
-    const softNow = roomChanged || (resolution.variant === 'dark-off' && lastVariant === 'dark');
+    const softNow = resolution.variant === 'dark-off' && lastVariant === 'dark';
     lastVariant = resolution.variant;
-    lastRoom = appState.currentRoom;
 
     void loadRoomHero(resolution, decodeHeroImageOffThread, () => request === currentRequest).then((candidate) => {
-      if (!candidate || request !== currentRequest) return;
+      if (request !== currentRequest) return;
+      decoded = true;
+      if (!candidate) return;
       lastShown = { key, candidate };
       clearTimeout(softSwapTimer);
       softSwap = softNow;
@@ -244,7 +243,7 @@
 
   /* Erkannte Flächen einblenden (Paket 13): nur auf Wunsch aus dem Simulator,
      deshalb erst dann geladen. Ohne Erkennung bleibt die Bühne unberührt. */
-  const overlayRegions = $derived(simulation.regions ? roomRegions(appState.currentRoom) : []);
+  const overlayRegions = $derived(simulation.regions ? roomRegions(roomId) : []);
   let RegionOverlay = $state<Component<{ regions: readonly RoomImageRegion[] }> | null>(null);
   $effect(() => {
     if (overlayRegions.length === 0 || RegionOverlay) return;
@@ -256,11 +255,11 @@
   $effect(() => () => clearTimeout(softSwapTimer));
 </script>
 
-<div class="room-hero" class:has-hero={front === 'a' ? layerA !== null : layerB !== null} class:is-soft-swap={softSwap} aria-hidden="true"
+<div class="room-hero" data-room={roomId} class:primary class:following class:initial={!layerA || !layerB} style:translate={offset} class:has-hero={front === 'a' ? layerA !== null : layerB !== null} class:is-soft-swap={softSwap} aria-hidden="true"
      style:--hero-parallax={`${heroParallax.offsetPx}px`}>
   {#if room && (heroConfig?.assetId || selection(room.id))}
     {#await import('../room-images/scene/LiveScene.svelte') then loaded}
-      <loaded.default roomId={room.id} {focus} bind:visible={visibleScene} />
+      <loaded.default roomId={room.id} {focus} bind:visible={visibleScene} bind:failedFrame={failed} />
     {/await}
   {/if}
   {#if !visibleScene}
@@ -321,14 +320,14 @@
            viewBox="0 0 3392 2400" preserveAspectRatio="none"
            style:--light-opacity={(light.value?.brightness ?? 100) / 100}>
         <defs>
-          <radialGradient id={`immersion-light-${index}`}>
+          <radialGradient id={`immersion-light-${roomId}-${index}`}>
             <stop offset="0" stop-color={light.value?.color ?? 'var(--light-temp-warm)'} stop-opacity="var(--lamp-glow-center-opacity)" />
             <stop offset="0.35" stop-color={light.value?.color ?? 'var(--light-temp-warm)'} stop-opacity="var(--lamp-glow-halo-opacity)" />
             <stop offset="1" stop-color={light.value?.color ?? 'var(--light-temp-warm)'} stop-opacity="0" />
           </radialGradient>
         </defs>
         {#if light.placement.points}
-          <polygon points={light.placement.points.map(p => `${p.x * 3392},${p.y * 2400}`).join(' ')} fill={`url(#immersion-light-${index})`} />
+          <polygon points={light.placement.points.map(p => `${p.x * 3392},${p.y * 2400}`).join(' ')} fill={`url(#immersion-light-${roomId}-${index})`} />
         {:else}
         <ellipse
           cx={light.placement.x * 3392}
@@ -336,7 +335,7 @@
           rx={light.placement.radius * 3392}
           ry={placementRy(light.placement) * 3392}
           transform={`rotate(${placementRotation(light.placement)} ${light.placement.x * 3392} ${light.placement.y * 2400})`}
-          fill={`url(#immersion-light-${index})`}
+          fill={`url(#immersion-light-${roomId}-${index})`}
         />
         {/if}
       </svg>

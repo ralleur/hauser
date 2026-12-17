@@ -1,6 +1,6 @@
 import { m } from '../../paraglide/messages.js';
 import { demoDiscoveryNames, demoListNames, demoListTitle } from '../demo/demo-locale.ts';
-import { DEMO_COVERS } from '../demo/demo-covers.ts';
+import { DEMO_MOTORS } from '../demo/demo-covers.ts';
 import { IS_DEMO, RECORDING_DEMO } from '../demo/recording-mode.ts';
 /* ============================================
    FakeBackend (ADR-017) — Schicht-1-Attrappe hinter dem Backend-Interface.
@@ -66,10 +66,15 @@ export class FakeBackend implements Backend {
     this.#catalog = cloneCatalog(catalog);
     if (IS_DEMO && catalog === FAKE_DISCOVERY_CATALOG) {
       this.#sampleNames = new Map(Object.entries(demoDiscoveryNames));
-      for (const { entityId, label, position } of Object.values(DEMO_COVERS)) {
+      this.#sampleNames.set('light.demo_spiegel_led', m.demo_mirror_led);
+      this.#catalog.push({
+        entityId: 'light.demo_spiegel_led', name: m.demo_mirror_led(), domain: 'light', area: 'flur',
+        capabilities: { dimmable: true, colorTemp: false, color: false },
+      });
+      for (const { entityId, label, position, roomId } of DEMO_MOTORS) {
         this.#sampleNames.set(entityId, label);
         if (!this.#catalog.some(item => item.entityId === entityId)) {
-          this.#catalog.push({ entityId, name: label(), domain: 'cover', area: 'wohnzimmer' });
+          this.#catalog.push({ entityId, name: label(), domain: 'cover', area: roomId });
         }
         this.#truth.set(entityId, {
           ...FAKE_COVER_SEED, on: position > 0, position, measuredPosition: position,

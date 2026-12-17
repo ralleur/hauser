@@ -1,6 +1,6 @@
 /* ── Ein Tipp auf ein Gerät ──
    Kachel und Raumbild (Geräte im Bild, Owner 2026-10-19) teilen dieselbe
-   Regel. Ein Rollo öffnet im Bild immer das Detail, auch bei schlichter Kachel.
+   Regel. Im Bild bestimmt die Tipphöhe die Öffnung eines Rollos.
 
    Schaltbare Kategorien schalten (R28), Rollos mit Tasten auf der Kachel
    öffnen das Detail wie die Fläche neben den Tasten, Schloss, Ventil und
@@ -13,6 +13,7 @@ import type { CoverValue } from '../adapter/types.ts';
 import { cameraPopouts } from './camera-popouts.svelte.ts';
 import { deviceOperable, mergedDevice } from './commands.ts';
 import { toggleDevice } from './device-commands.ts';
+import { setCoverPosition, toggleCover } from './cover-commands.ts';
 import { openDeviceDetail } from './overlay.svelte.ts';
 
 const TOGGLING = new Set(['light', 'switch', 'fan', 'humidifier', 'cover', 'vacuum', 'mower', 'button']);
@@ -32,10 +33,21 @@ export function isLamp(device: Light): boolean {
   return (device.category ?? 'light') === 'light';
 }
 
-export function tapDevice(roomId: string, device: Light, source: 'tile' | 'image' = 'tile'): void {
+export function imageBlind(device: Light): boolean {
+  return device.category === 'cover' && !['garage','gate','door','damper','window'].includes(device.deviceClass ?? '');
+}
+
+export function tapDevice(roomId: string, device: Light, source: 'tile' | 'image' = 'tile', position?: number): void {
   const category = device.category ?? 'light';
   if (category === 'camera') {
     cameraPopouts.open(device.entityId, device.name, roomId);
+    return;
+  }
+  if (source === 'image' && imageBlind(device)) {
+    if (!deviceOperable(device.entityId)) return;
+    const cover = mergedDevice(roomId, device) as CoverValue;
+    if (position != null && cover.supportsPosition) setCoverPosition(device.entityId, 'cover', position);
+    else toggleCover(device.entityId, 'cover');
     return;
   }
   if ((category === 'cover' && (source === 'image' || coverHasTileButtons(mergedDevice(roomId, device) as CoverValue | undefined, device)))

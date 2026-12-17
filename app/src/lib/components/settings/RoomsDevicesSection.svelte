@@ -10,6 +10,8 @@
   import SettingsCardHead from './SettingsCardHead.svelte';
   import SetupWizard from '../SetupWizard.svelte';
   import RoomImageWizard from './RoomImageWizard.svelte';
+  import { studioEnabled } from '../../room-images/scene/state.svelte.ts';
+  import { IS_DEMO } from '../../demo/recording-mode.ts';
   import RoomImageOverview from './RoomImageOverview.svelte';
   import CentralClimateConfig from './CentralClimateConfig.svelte';
   import { ROOM_IMAGE_WIZARD_ENABLED } from '../../config/product-capabilities.ts';
@@ -33,7 +35,7 @@
 {#snippet cards({ rescan, busy = false }: { rescan?: () => void; busy?: boolean })}
   {#if ROOM_IMAGE_WIZARD_ENABLED}
     <div class="settings-group">
-      <SettingsCardHead icon="i-image" tint="warm" title={m.img_overview()} sub={m.img_overview_hint()} />
+      <SettingsCardHead icon="i-image" tint="warm" title={m.img_overview()} sub={IS_DEMO && !studioEnabled?m.img_overview_hint():undefined} />
       <RoomImageOverview />
     </div>
   {/if}
@@ -95,7 +97,7 @@
 
 <div data-setting-id="household-setup">
   {#if settingsValues.demoMode}
-    <p class="settings-empty">{m.sys_demo_no_function_ha()}</p>
+    {#if !studioEnabled}<p class="settings-empty">{m.sys_demo_no_function_ha()}</p>{/if}
     {@render cards({})}
   {:else}
     <SetupWizard mode="reconfigure" embedded after={cards} />

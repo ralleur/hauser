@@ -1,14 +1,21 @@
 <script lang="ts">
   import { prefersReducedMotion, tokenDuration } from '../../motion/index.ts';
   import { m } from '../../../paraglide/messages.js';
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
+  import { roomDirection } from '../room-direction.ts';
   import RoomControls from '../RoomControls.svelte';
   import HeroDeviceTargets from '../HeroDeviceTargets.svelte';
   import { simulator } from '../../state/hud.svelte.ts';
   import { selection, type Selection } from '../../room-images/scene/state.svelte.ts';
-  let visibleScene = $state.raw<Selection | null>(null);
+  import ArtButton from '../../room-images/scene/ArtButton.svelte';
+  const scenes = $state<{a: Selection | null; b: Selection | null}>({a:null,b:null});
   import RoomWindowWeather from './RoomWindowWeather.svelte';
   import Icon from '../Icon.svelte';
+  import RoomLightingHint from '../RoomLightingHint.svelte';
+  import RoomBar from '../RoomBar.svelte';
+  import PhoneNavIcon from './PhoneNavIcon.svelte';
+  import { phoneNavOrder, navTargetLabel, type PhoneNavTarget } from '../../state/phone-nav-order.svelte.ts';
+  import { phoneTargetVisible } from '../../state/module-config.svelte.ts';
   import { cubicOut } from 'svelte/easing';
   import { editMode } from '../../state/edit-mode.svelte.ts';
   import { openRoomEdit, setupRoomSheet } from '../../state/overlay.svelte.ts';
@@ -28,6 +35,7 @@
     onclose,
     onouteroutroend,
     onswitch,
+    onnavigate,
     heroVariant,
     heroVariantFor,
   }: {
@@ -35,6 +43,7 @@
     onclose: (reason: Exclude<LayerCloseReason, 'back' | 'unmount' | 'navigation' | 'selection'>) => void;
     onouteroutroend: () => void;
     /** Wisch nach links (+1: nächster Raum) oder rechts (−1: voriger Raum). */
+    onnavigate: (target: PhoneNavTarget) => void;
     onswitch?: (delta: 1 | -1) => void;
     heroVariant: PhoneHeroVariant;
     /** Bildfassung eines beliebigen Raums — für die Nachbarbilder beim Wisch. */
@@ -56,7 +65,7 @@
       controlsHidden = true;
     }
   });
-  let eye = $state<HTMLButtonElement>();
+  let headActions = $state<HTMLDivElement>();
   let revealDevices = $state(false);
   let revealTimer: ReturnType<typeof setTimeout> | undefined;
   let lastFreeTap: { at: number; x: number; y: number } | null = null;
@@ -81,6 +90,7 @@
     return () => clearTimeout(revealTimer);
   });
   let front = $state<'a' | 'b'>('a');
+  const visibleScene = $derived(scenes[front]);
   const shownHero = $derived(front === 'a' ? layerA : layerB);
   let heroRequest = 0;
   let heroRequested = '';
@@ -103,7 +113,8 @@
     heroRequested = key;
     const current = ++heroRequest;
     void loadHero(room.id, heroVariant, () => heroRequest === current).then((candidate) => {
-      if (!candidate || heroRequest !== current) return;
+      if (heroRequest !== current) return;
+      if (!candidate) { controlsHidden = false; return; }
       /* Ohne Wisch nur überblenden: die Ebene stand am Rand geparkt und
          würde sonst von dort hereingleiten — beim Öffnen des Blatts käme das
          Bild von rechts, während die Karte von unten kommt (Owner 2026-09-12). */
@@ -114,6 +125,7 @@
       if (next === 'b') { layerB = candidate; front = 'b'; } else { layerA = candidate; front = 'a'; }
     }).catch(() => {
       if (heroRequest !== current) return;
+      controlsHidden = false;
       layerA = null;
       layerB = null;
     });
@@ -168,11 +180,12 @@
      benutzten Rand geparkt — damit es beim Zurückfedern dorthin gleitet. */
   const peekDir = $derived(dragX < 0 ? 1 : dragX > 0 ? -1 : 0);
   let parkDir = $state(1);
-  let leaving = $state<{ layer: 'a' | 'b'; dir: 1 | -1 } | null>(null);
+  let leaving = $state<{ layer: 'a' | 'b'; dir: 1 | -1; id: string } | null>(null);
   let leavingTimer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => { if (peekDir !== 0) parkDir = peekDir; });
   const backCandidate = $derived.by(() => {
     const stored = front === 'a' ? layerB : layerA;
+    if (entering) return entering.candidate;
     if (leaving) return stored;
     if (peekDir === 1) return neighbourHero.next;
     if (peekDir === -1) return neighbourHero.prev;
@@ -181,15 +194,38 @@
   function heroStyle(layer: 'a' | 'b'): string | undefined {
     if (front === layer) return dragX !== 0 ? `translateX(${dragX * HERO_DRAG}px)` : undefined;
     if (leaving?.layer === layer) return `translateX(${-leaving.dir * 100}%)`;
+    if (entering) return `translateX(${entering.dir * 100}%)`;
     if (peekDir !== 0) return `translateX(calc(${peekDir * 100}% + ${dragX * HERO_DRAG}px))`;
     return `translateX(${parkDir * 100}%)`;
   }
   let lastTravel = 0;
   function endDrag(): void { dragLeft = 0; dragRight = 0; dragging = false; }
-  function switchRoom(delta: 1 | -1): void {
-    if (!onswitch) return;
+  let switchRequest = 0;
+  let entering = $state<{id:string; dir:1|-1; candidate:HeroImageCandidate} | null>(null);
+  async function switchRoom(delta: 1 | -1, picked?: string) {
+    if (!onswitch && !picked) return;
+    const source = room.id;
+    const nextId = picked ?? neighbourId(delta);
+    if (!nextId || nextId === source) return;
+    const current = ++switchRequest;
+    const travel = picked ? 0 : lastTravel;
+    const neighbour = nextId === neighbourId(delta);
+    const cached = neighbour ? (delta === 1 ? neighbourHero.next : neighbourHero.prev) : null;
+    const candidate = cached ?? await loadHero(nextId, heroVariantFor(nextId), () => current === switchRequest).catch(() => null);
+    if (current !== switchRequest || source !== room.id) return;
+    clearTimeout(fadeTimer);
+    fadeLayer = null;
+    if (candidate && (picked || !cached || leaving)) {
+      clearTimeout(leavingTimer);
+      leaving = null;
+      entering = { id: nextId, dir: delta, candidate };
+      await tick();
+      if (current !== switchRequest) return;
+      dialog?.getBoundingClientRect();
+      entering = null;
+    }
     slideDir = delta;
-    releaseX = lastTravel;
+    releaseX = travel;
     /* Der Scrollkasten springt ohne Übergang auf null zurück — die Bewegung
        tragen ab hier allein die beiden Seiten. */
     if (scrollEl) {
@@ -197,21 +233,20 @@
       const el = scrollEl;
       requestAnimationFrame(() => { el.style.transition = ''; });
     }
-    const nextId = neighbourId(delta);
-    const candidate = delta === 1 ? neighbourHero.next : neighbourHero.prev;
     if (nextId && candidate) {
       /* Bild liegt bereit: sofort tauschen, der Lader überspringt diesen Raum. */
       heroRequested = heroKey(nextId, heroVariantFor(nextId));
       heroRequest++;
       clearTimeout(leavingTimer);
-      leaving = { layer: front, dir: delta };
+      leaving = { layer: front, dir: delta, id: source };
       if (front === 'a') { layerB = candidate; front = 'b'; } else { layerA = candidate; front = 'a'; }
       /* Danach bleibt die alte Ebene dort geparkt, wohin sie gegangen ist —
          sonst glitte sie beim Umparken einmal quer durchs Bild. */
       leavingTimer = setTimeout(() => { parkDir = -delta; leaving = null; }, 420);
     }
     if (scrollEl) scrollEl.scrollTop = 0;
-    onswitch(delta);
+    if (picked) appState.currentRoom = picked;
+    else onswitch?.(delta);
   }
   $effect(() => () => clearTimeout(leavingTimer));
   /* Die Seiten setzen dort an, wo der Finger losgelassen hat: die alte
@@ -363,31 +398,32 @@
        use:swipedown={{ onSwipe: () => onclose('close'), surface: () => dialog,
                         atTop: (t) => Boolean(t?.closest('.room-sheet-title'))
                                       || (scrollEl?.scrollTop ?? 0) <= 0,
-                        ignore: SHEET_SWIPE_IGNORE }}
+                        ignore: SHEET_SWIPE_IGNORE + ', .quick-dim-hit, .quick-dimmer, .sheet-room-bar' }}
        use:swipeleft={{ onSwipe: () => switchRoom(1), move: false, threshold: 48, angle: 60,
-                        enabled: Boolean(onswitch), ignore: SHEET_SWIPE_IGNORE,
+                        enabled: Boolean(onswitch), ignore: SHEET_SWIPE_IGNORE + ', .quick-dim-hit, .quick-dimmer, .sheet-room-bar',
                         onDrag: (travel) => { dragging = true; dragLeft = travel; if (travel) lastTravel = travel; },
                         onDragEnd: endDrag }}
        use:swipeleft={{ onSwipe: () => switchRoom(-1), move: false, threshold: 48, angle: 60, direction: 'right',
-                        enabled: Boolean(onswitch), ignore: SHEET_SWIPE_IGNORE,
+                        enabled: Boolean(onswitch), ignore: SHEET_SWIPE_IGNORE + ', .quick-dim-hit, .quick-dimmer, .sheet-room-bar',
                         onDrag: (travel) => { dragging = true; dragRight = travel; if (travel) lastTravel = travel; },
                         onDragEnd: endDrag }}>
     <!-- Vordere Ebene folgt dem Finger; die hintere zeigt am Rand schon das
          Nachbarbild und übernimmt nach dem Wechsel die Rolle der vorderen. -->
     {#each HERO_LAYERS as layer (layer)}
       {@const candidate = front === layer ? (layer === 'a' ? layerA : layerB) : backCandidate}
+      {@const page = front === layer ? room.id : leaving?.id ?? entering?.id ?? (peekDir ? neighbourId(peekDir) : null)}
       <span class="room-sheet-hero-layer" class:is-front={front === layer} class:is-following={dragging}
-            class:is-peeking={front !== layer && !leaving && peekDir !== 0}
+            class:is-peeking={front !== layer && !leaving && (!!entering || peekDir !== 0)}
             class:is-leaving={leaving?.layer === layer}
             class:is-fading={fadeLayer === layer}
             aria-hidden="true"
             style:transform={heroStyle(layer)}
             style:--phone-room-hero={candidate ? `url("${candidate.url}")` : undefined}
             style:--phone-room-focus={candidate?.position}>
-        {#if front === layer && candidate && (roomHeroConfig(room.id)?.assetId || selection(room.id))}
+        {#if page && candidate && (roomHeroConfig(page)?.assetId || selection(page))}
           {@const focus=candidate.position.split(' ').map(value=>parseFloat(value)/100)}
           {#await import('../../room-images/scene/LiveScene.svelte') then loaded}
-            <loaded.default roomId={room.id} phone focus={{x:focus[0],y:focus[1]}} bind:visible={visibleScene}/>
+            <loaded.default roomId={page} phone focus={{x:focus[0],y:focus[1]}} bind:visible={scenes[layer]}/>
           {/await}
         {/if}
       </span>
@@ -399,7 +435,8 @@
 
     {#if controlsHidden && shownHero && !dragging && !leaving}
       <button class="room-sheet-image-area" type="button" aria-label={m.img_device_help()} onclick={onFreeTap}></button>
-      <HeroDeviceTargets phone {eye} position={shownHero.position} reveal={revealDevices} scene={visibleScene} />
+      {#if !revealDevices}{#key room.id}<RoomLightingHint roomId={room.id} />{/key}{/if}
+      <HeroDeviceTargets phone quickDim {headActions} position={shownHero.position} reveal={revealDevices} scene={visibleScene} />
     {/if}
 
     <div class="room-sheet-scroll" class:is-following={dragging} bind:this={scrollEl}
@@ -408,8 +445,11 @@
         <div in:roomEnter out:roomLeave>
           <div class="room-sheet-head" class:is-controls-hidden={controlsHidden}>
             {#if !controlsHidden}<h2 class="room-sheet-title" bind:this={title} id="room-sheet-title" tabindex="-1">{room.name}</h2>{/if}
-            <div class="room-sheet-head-actions">
-              <button bind:this={eye} class="room-sheet-more pressable" type="button" aria-label={controlsHidden ? m.room_controls_show() : m.room_controls_hide()} onclick={() => { controlsHidden = !controlsHidden; if (controlsHidden && scrollEl) scrollEl.scrollTop = 0; }}>
+            <div class="room-sheet-head-actions" bind:this={headActions}>
+              {#if visibleScene}
+                <ArtButton phone />
+              {/if}
+              <button class="room-sheet-more pressable" type="button" aria-label={controlsHidden ? m.room_controls_show() : m.room_controls_hide()} onclick={() => { controlsHidden = !controlsHidden; if (controlsHidden && scrollEl) scrollEl.scrollTop = 0; }}>
                 <Icon name={controlsHidden ? 'i-eye' : 'i-eye-off'} cls="icon icon-md" />
               </button>
               {#if !controlsHidden && editMode.active}
@@ -423,10 +463,26 @@
           <!-- 1:1 die Tablet-Seitenleiste: gleiche Controls, gleiche Long-Press-
                Gesten und Overlays (Geräte-Detail, Szenen-Editor) — eine Erfahrung
                aus einem Guss auf beiden Shells. -->
-          {#if !controlsHidden}<RoomControls {room} stackedClimate statusStrip />{/if}
+          {#if !controlsHidden}
+            <RoomLightingHint inline roomId={room.id} />
+            <RoomControls {room} stackedClimate statusStrip />
+          {/if}
         </div>
       {/key}
     </div>
+    {#if controlsHidden}
+      <nav class="sheet-room-bar" aria-label={m.home_room_pages()}>
+        <RoomBar onroom={(id) => switchRoom(roomDirection(appState.rooms, room.id, id), id)}>
+          {#snippet menu(close)}
+            {#each phoneNavOrder.order.filter(id => phoneTargetVisible(id)) as id (id)}
+              <button type="button" class="pressable" onclick={() => { close(); onnavigate(id); }}>
+                <PhoneNavIcon {id} />{navTargetLabel(id)}
+              </button>
+            {/each}
+          {/snippet}
+        </RoomBar>
+      </nav>
+    {/if}
     {#if import.meta.env.DEV && import.meta.env.ROOM_SCENE && simulator.active}
       {#await import('../SimulationPanel.svelte') then loaded}
         <loaded.default />
@@ -465,3 +521,23 @@
     {@render nestedLayerLoadState('scene', true)}
   {/await}
 {/if}
+
+<style>
+  .sheet-room-bar {
+    position: absolute;
+    display: flex;
+    z-index: 3;
+    bottom: var(--space-3);
+    align-self: center;
+    max-width: calc(100% - 2 * var(--space-3));
+    min-height: calc(var(--touch-preferred) + var(--space-3));
+    padding-inline: var(--space-2);
+    border: 1px solid var(--pill-border);
+    border-radius: var(--radius-full);
+    background: var(--glass-face, var(--pill-face));
+    box-shadow: var(--pill-edge);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    animation: modal-enter var(--duration-enter) var(--ease-out) both;
+  }
+</style>

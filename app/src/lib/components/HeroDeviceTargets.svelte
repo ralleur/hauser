@@ -3,41 +3,45 @@
   /* ── Geräte im Bild bedienen (Owner 2026-10-19) ──
      Jedes Gerät mit einer Stelle im Raumbild (Raum konfigurieren → Geräte
      zuweisen) bekommt hier eine unsichtbare Trefferfläche: Lampen ihre
-     Lichtzone; alle anderen ihre konfigurierte Gerätefläche. Ein Tipp öffnet bei
-     Rollos das Detail, sonst bedient er das Gerät, langes Halten öffnet das Detail wie an der
-     Kachel. Ein weicher Ring bestätigt den Tipp.
+     Lichtzone; alle anderen ihre konfigurierte Gerätefläche. Ein Tipp setzt
+     Rollos auf die angetippte Höhe. Halten zeigt den Regler mit Detailtaste.
 
      Die Ebene liegt über der freien Trefferfläche der Bühne (deren langer
      Druck öffnet die Konfiguration), aber unter den Kontrollflächen: wo die
      Karte das Bild verdeckt, gehört der Finger der Karte. Sie bildet dieselbe
      Bildfläche nach wie das Raumbild (`.hero-image-space`), damit die Stellen
      genau dort liegen, wo sie im Editor gesetzt wurden. */
+  import { lampPlacement } from '../room-images/scene/model.ts';
   import type { Selection } from '../room-images/scene/state.svelte.ts';
   import { appState } from '../state/app.svelte.ts';
   import { roomHeroConfig } from '../state/room-hero-config.svelte.ts';
   import { roomImageFocus } from '../state/room-display-config.svelte.ts';
   import { roomLightPlacements } from '../state/immersion-light.svelte.ts';
-  import { deviceZoneOutline, nearestDeviceZone } from '../state/device-zone-hit.ts';
+  import { coverPositionAt, deviceZoneOutline, nearestDeviceZone } from '../state/device-zone-hit.ts';
   import { m } from '../../paraglide/messages.js';
   import { deviceStatus } from '../state/device-status.ts';
   import { zoneBounds, zoneClipPath } from '../state/device-zone.ts';
   import { placementRotation, placementRy } from '../state/immersion-light.ts';
   import { heroParallax } from '../state/hero-parallax.svelte.ts';
-  import { isLamp, tapDevice } from '../state/device-tap.ts';
+  import { imageBlind, isLamp, tapDevice } from '../state/device-tap.ts';
   import { openDeviceDetail, openRoomClimate } from '../state/overlay.svelte.ts';
   import { climateEntityId } from '../state/entities.ts';
   import { roomImageDevices } from '../state/room-image-devices.ts';
+  import QuickDimmer from './QuickDimmer.svelte';
+  import { deviceOperable, mergedDevice, mergedLight } from '../state/commands.ts';
+  import type { CoverValue } from '../adapter/types.ts';
   import { longpress } from '../actions/longpress.ts';
   import type { Light } from '../state/app.svelte.ts';
 
   /* Bildsteuerung: ein Tipp (Panel) bzw. Doppeltipp (Telefon) auf eine
      freie Stelle zeigt für einen Moment Zonen, Punkte und Namen; die Dauer
      hält der Aufrufer. */
-  let { reveal = false, phone = false, position, eye, onshow, scene: dynamic }: {
+  let { reveal = false, phone = false, quickDim = false, position, headActions, onshow, scene: dynamic }: {
     scene: Selection | null;
     reveal?: boolean;
     phone?: boolean;
-    eye?: HTMLButtonElement;
+    quickDim?: boolean;
+    headActions?: HTMLDivElement;
     onshow?: (event: MouseEvent) => void;
     /** Tatsächlich gezeigter Bildausschnitt, auch beim Projekt-Fallback. */
     position?: string;
@@ -54,7 +58,7 @@
     const device=room?.lights.find(d=>d.entityId===dynamic?.bindings[o.id]?.entityId);
     if(!device || ('frame' in o && dynamic?.bindings[o.id]?.type==='none'))return [];
     const placement='frame' in o ? {x:o.frame[0].x,y:o.frame[0].y,radius:.03,points:o.frame}
-      : {x:o.x,y:o.y,radius:Math.max(.024,o.radius),points:undefined};
+      : lampPlacement(o);
     return [{device,placement,lamp:isLamp(device),key:o.id}];
   }) : roomImageDevices(room)
     .filter((device) => placements[device.entityId])
@@ -63,7 +67,35 @@
   let imageSpace=$state<HTMLDivElement>();
   let imageWidth = $state(0), imageHeight = $state(0);
   let hitLayer=$state<HTMLDivElement>();
-  let pressed: { layer: HTMLDivElement; device: Light | undefined } | undefined;
+  let pressed: { layer: HTMLDivElement; device: Light | undefined; start: PointerEvent } | undefined;
+  let quick = $state.raw<{ device: Light; start: PointerEvent; value: number | null } | null>(null);
+  $effect(() => {
+    room?.id;
+    dynamic;
+    quickDim;
+    quick = null;
+    pressed = undefined;
+  });
+
+  function holdImage() {
+    if (!room || !pressed?.device) return;
+    const { device, layer, start } = pressed;
+    pressed = undefined;
+    if (imageBlind(device)) {
+      const cover = mergedDevice(room.id, device) as CoverValue | undefined;
+      const value = cover?.supportsPosition && deviceOperable(device.entityId) ? cover.measuredPosition ?? null : null;
+      layer.setPointerCapture(start.pointerId);
+      quick = { device, start, value };
+      return;
+    }
+    const light = mergedLight(room.id, device.id);
+    if (!quickDim || !isLamp(device) || !device.dimmable || !light || light.brightnessUnknown || !deviceOperable(device.entityId)) {
+      hold(device);
+      return;
+    }
+    layer.setPointerCapture(start.pointerId);
+    quick = { device, start, value: light.on ? light.brightness : 0 };
+  }
   const hitTargets = $derived(targets.map(target => ({ ...target, id: target.device.entityId,
     outline: deviceZoneOutline(target.placement, imageWidth, imageHeight) })));
 
@@ -80,19 +112,21 @@
 
   let flash = $state<{ id: string; seq: number } | null>(null);
 
-  function tap(device: Light): void {
+  function tap(device: Light, position?: number): void {
     if (!room) return;
     if (device.entityId === climateEntityId(room.id)) openRoomClimate(room.id);
-    else tapDevice(room.id, device, 'image');
+    else tapDevice(room.id, device, 'image', position);
     flash = { id: device.entityId, seq: (flash?.seq ?? 0) + 1 };
   }
   function tapImage(event: MouseEvent): void {
     // Nach einem Touch kann der Browser den Klick schon an die neue Ebene schicken.
     if (pressed?.layer !== event.currentTarget) return;
-    const start = pressed.device;
+    const { device, start } = pressed;
     pressed = undefined;
     const match = hit(event);
-    if (match && start?.entityId === match.target.device.entityId) tap(match.target.device);
+    if (!match || device?.entityId !== match.target.device.entityId) return;
+    if (imageBlind(device) && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) > 10) return;
+    tap(device, imageBlind(device) ? coverPositionAt(match.target.outline, match.point) : undefined);
   }
   function hold(device: Light): void {
     if (!room) return;
@@ -111,7 +145,7 @@
   let help = $state<HTMLDivElement>();
   $effect(() => {
     if (!help || !hitLayer) return;
-    const container = help, layer = hitLayer, button = eye;
+    const container = help, layer = hitLayer, button = headActions;
     reveal;
     hitTargets;
     panelFocus;
@@ -130,7 +164,7 @@
 
   // Das Auge bzw. der Rückweg hat Vorrang. Die Beschriftungen
   // sitzen möglichst nah an ihrer Kontur, außerhalb aller Trefferflächen.
-  function placeHelp(container: HTMLElement, layer: HTMLElement, button?: HTMLButtonElement) {
+  function placeHelp(container: HTMLElement, layer: HTMLElement, button?: HTMLDivElement) {
     if (button) button.style.translate = '';
     const bounds = container.getBoundingClientRect();
     const padding = parseFloat(getComputedStyle(layer).getPropertyValue('--device-hit-padding'));
@@ -174,7 +208,7 @@
         }
         return best;
       }
-      const best = freeSlot(blocked) ?? (node.tagName === 'BUTTON' ? freeSlot(zones) : undefined);
+      const best = freeSlot(blocked) ?? (node === button || node.tagName === 'BUTTON' ? freeSlot(zones) : undefined);
       if (!best) {
         if (node !== button) node.style.visibility = 'hidden';
         continue;
@@ -191,7 +225,7 @@
   }
 </script>
 
-{#if room && (targets.length > 0 || reveal || eye)}
+{#if room && (targets.length > 0 || reveal || headActions)}
   <!-- Beim Bildwechsel auch einen laufenden Druck auf die alte Zuordnung beenden. -->
   {#key dynamic ?? room.id}
   <div class="room-hero-targets" class:is-revealed={reveal} class:is-phone={phone} style:--hero-parallax={`${heroParallax.offsetPx}px`}>
@@ -201,8 +235,13 @@
          style:--hero-focus-y={phone ? phoneFocus[1] : panelFocus?.y ?? 0.5}>
       <!-- Only the union of expanded zones accepts touches; free space keeps its gestures. -->
       <div class="hero-device-hit-layer" aria-hidden="true" bind:this={hitLayer}
-           onpointerdown={(event) => { pressed = { layer: event.currentTarget, device: hit(event)?.target.device }; }}
-           use:longpress={{ onLongPress: () => { if (pressed?.device) hold(pressed.device); } }}
+           class:quick-dim-hit={quickDim || targets.some(t => imageBlind(t.device))}
+           onpointerdown={(event) => {
+             if (!event.isPrimary) return;
+             quick = null;
+             pressed = { layer: event.currentTarget, device: hit(event)?.target.device, start: event };
+           }}
+           use:longpress={{ onLongPress: holdImage }}
            onclick={tapImage}>
         <svg width="100%" height="100%" aria-hidden="true">
           {#each hitTargets as target (target.key)}
@@ -237,7 +276,12 @@
         </button>
       {/each}
     </div>
-    {#if reveal || eye}
+    {#if quick}
+      {@const active = quick}
+      <QuickDimmer {...active} roomId={room.id} {phone} onclose={() => { quick = null; }}
+                   ondetail={() => { hold(active.device); quick = null; }} />
+    {/if}
+    {#if reveal || headActions}
       <div class="hero-device-help" bind:this={help}>
       {#if reveal}
         {#if onshow}

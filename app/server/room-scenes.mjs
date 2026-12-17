@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { flushDirectory, inspectRoomImageAssetPath, RoomImageRequestError } from './shared.mjs';
 import { sharp, sharpAvailable, validScene, placeSceneLight, aimSceneLight, localScene, lightProfile, ROOM_IMAGE_ROOM_ID_PATTERN } from './runtime-env.mjs';
 import { prepareRoom, studioRoom, studioSpec, projectRoom, emitter } from './room-scene-render.mjs';
+import { designPreset } from './room-art.mjs';
 import { fitApertures } from './room-scene-apertures.mjs';
 
 const hash = data => createHash('sha256').update(data).digest('hex');
@@ -96,17 +97,21 @@ function editSupports(scene,edits) {
 }
 
 async function spatialMap(current,master,base,mark,opening,edits) {
-  check(!current || current.version===2 && current.master===base.master);
-  const scene=current?{...current,lights:[],source:'local'}:localScene(base.master,base.width,base.height);
+  check(!current || current.master===base.master);
+  // A v1 record supplies pane coordinates and lamp IDs, but has no support
+  // planes or anchors. Build those in the draft, leaving the record intact.
+  const scene=current?.version===2 ? {...current,lights:[],source:'local'}
+    : {...localScene(base.master,base.width,base.height),windows:current?.windows??[]};
   check(scene.width===base.width && scene.height===base.height);
   editSupports(scene,edits);
-  const old=current?.lights.find(l=>l.id===mark.id);
+  const prior=current?.lights.find(l=>l.id===mark.id);
+  const old=current?.version===2 ? prior : undefined;
   check(!old || old.anchor.shade.length);
   const {placement,...lamp}=mark;
   const ratio=scene.width/scene.height;
-  if(old) {
-    lamp.kelvin=old.kelvin;
-    lamp.gain=old.gain;
+  if(prior) {
+    lamp.kelvin=prior.kelvin;
+    lamp.gain=prior.gain;
   }
   scene.lights=[lamp];
   lamp.glow=lightProfile(lamp,ratio,opening);
@@ -227,6 +232,10 @@ async function prepareScene(store, assetId, roomId, payload) {
     }
   }
   const content = {version:1, assetId, roomId, scene, bindings:scene ? bindings : {}, tiles};
+  if(scene && payload.design!==undefined){
+    check(payload.design==='comic' || !!designPreset(payload.design));
+    content.design=payload.design;
+  }
   const record = {...content, revision:hash(JSON.stringify(content))};
   verify(record, assetId, roomId);
   return {record,files};
@@ -310,7 +319,7 @@ export async function transitionScene(store,assetId,room,config,payload,aborted)
     return {record:commitScene(store,assetId,roomId,state.previous,[],aborted), canRestore:false};
   }
   check((action === 'check' || action === 'activate') && (payload.scene || (payload.scene === null && state.record?.scene)));
-  const {record,files} = await prepareScene(store,assetId,roomId,payload);
+  const {record,files} = await prepareScene(store,assetId,roomId,{...payload,design:payload.design??state.record?.design});
   if (record.scene) checkDevices(room,config,record.scene,record.bindings);
   for (const id of new Set(state.files)) readSceneFile(store,assetId,id);
   const expected = hash(JSON.stringify([room,entry,revision,record.revision]));

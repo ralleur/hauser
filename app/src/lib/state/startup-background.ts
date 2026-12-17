@@ -126,7 +126,7 @@ function enterSetupRoom() {
   if (phone) setupRoomSheet.open = true;
   else {
     layoutManager.setAppliedRoom(layoutManager.applied.slots[0].id, room.id);
-    layoutManager.setHomeView('fullscreen');
+    layoutManager.setHomeView('image');
   }
   const lamp = room.lights.find(item => item.entityId === choice.entityId && item.entityId.startsWith('light.'));
   if (!lamp || !editMode.active || IS_DEMO) return;

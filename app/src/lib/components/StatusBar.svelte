@@ -9,6 +9,7 @@
   import { settingsValues } from '../state/settings.svelte.ts';
   import { nav, showScreen } from '../state/nav.svelte.ts';
   import ModeToggle from './ModeToggle.svelte';
+  import ArtButton from '../room-images/scene/ArtButton.svelte';
   import Icon from './Icon.svelte';
   import { m } from '../../paraglide/messages.js';
   import { openFeedback } from '../state/feedback.svelte.ts';
@@ -25,7 +26,7 @@
   const viewHint = $derived(m.layout_cycle_view({ view: viewLabel }));
 
   function cycleView(): void {
-    const views: HomeViewId[] = ['fullscreen', 'rooms', 'image'];
+    const views: HomeViewId[] = layoutManager.applied.sidebar ? ['fullscreen', 'rooms', 'image'] : ['rooms', 'image'];
     layoutManager.setHomeView(views[(views.indexOf(homeView) + 1) % views.length]);
     showScreen('home');
   }
@@ -63,10 +64,10 @@
     <ModeToggle bind:this={modeToggle} />
   </div>
 
-  <!-- Rechts nur noch Standby: der Erscheinungsbild-Umschalter ist entfallen
-       (Owner-Wunsch 2026-09-12), der Modus bleibt unter Oberfläche & Bedienung
-       einstellbar. -->
   <div class="status-group status-group-end">
+    {#if nav.screen==='home'}
+      <ArtButton />
+    {/if}
     <button class="standby-btn pressable" type="button" aria-label={viewHint}
             title={viewHint} onclick={cycleView}
             use:longpress={{ onLongPress: openConfiguration }}>

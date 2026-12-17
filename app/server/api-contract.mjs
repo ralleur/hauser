@@ -111,6 +111,8 @@ export const API_ROUTES = [
   { id: 'roomSceneLightMap', methods: ['POST'], path: '/api/room-image-assets/:assetId/light-map', area: 'room-images', access: 'admin', purpose: 'Lichtkarte für eine markierte Lampe lokal berechnen, ohne den Raum zu ändern.' },
   { id: 'roomSceneSave', methods: ['PUT'], path: '/api/room-image-assets/:assetId/scenes/:roomId', area: 'room-images', access: 'admin', purpose: 'Bildszene vor der Zuweisung eines neuen Bildsets speichern.' },
   { id: 'roomSceneTransition', methods: ['POST'], path: '/api/room-image-assets/:assetId/scenes/:roomId/transition', area: 'room-images', access: 'admin', purpose: 'Entwurf prüfen, nach Bestätigung für genau diesen Raum aktivieren oder die vorige Fassung wiederherstellen.' },
+  { id: 'roomDesigns', methods: ['GET','POST'], path: '/api/room-images/designs', area: 'room-images', access: 'admin', purpose: 'Verfügbare Kunststile lesen oder bestätigte Neuzeichnungen für ausgewählte Raumbilder starten.' },
+  { id: 'roomSceneDesign', methods: ['GET'], path: '/api/room-image-assets/:assetId/designs/:style', area: 'room-images', access: 'admin', purpose: 'Fertige Neuzeichnung aus der Bildbibliothek, optional als Kachel.' },
   { id: 'roomSceneMap', methods: ['GET'], path: '/api/room-image-assets/:assetId/maps/:digest', area: 'room-images', access: 'admin', purpose: 'Geprüfte Bilddatei einer Szene oder Kachel.' },
   { id: 'roomImageAssets', methods: ['GET'], path: '/api/room-image-assets', area: 'room-images', access: 'origin', purpose: 'Bibliothek der Bildsets.', cacheable: true },
   { id: 'roomImageOvercast', methods: ['POST'], path: '/api/room-image-assets/:assetId/overcast', area: 'room-images', access: 'admin', purpose: 'Trübe Bildvariante eines Bildsets erzeugen und dazulegen.' },

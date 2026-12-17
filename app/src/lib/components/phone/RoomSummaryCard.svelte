@@ -2,12 +2,16 @@
   let scenes = $state.raw<typeof import('../../room-images/scene/state.svelte.ts')>();
   // An import() on every return would paint an empty grid before the tiles.
   let sceneTile: typeof import('../../room-images/scene/SceneTile.svelte') | undefined;
+  function loadTap() {
+    return import('./room-card-tap.ts').catch(() => undefined);
+  }
   function loadTile() {
     return sceneTile ?? import('../../room-images/scene/SceneTile.svelte').then(module => sceneTile = module);
   }
 </script>
 
 <script lang="ts">
+  import type { Scene } from '../../room-images/scene/model.ts';
   import { longpress } from '../../actions/longpress.ts';
   import { untrack, type Snippet } from 'svelte';
   import { fmtTemp } from '../../format.ts';
@@ -61,6 +65,7 @@
   const hero=$derived(roomHeroConfig(roomId));
   const assetId=$derived(hero?.assetId);
   const activeScene=$derived(visible ? scenes?.selection(roomId) : null);
+  let paintedTile:{revision:string|undefined;scene:Scene}|undefined;
   const tile=$derived(activeScene?.tiles && activeScene.revision!==failed ? activeScene : null);
   $effect(()=>{
     if(suspended)return;
@@ -94,6 +99,19 @@
     const raf=requestAnimationFrame(()=>{timer=setTimeout(()=>{stop=follow();},0);});
     return ()=>{cancelAnimationFrame(raf);clearTimeout(timer);stop?.();};
   });
+  // Load hit testing with the first interaction, not with every phone start.
+  async function tapCard(event: MouseEvent) {
+    if (event.detail && (tile || shownHero)) {
+      const room = roomId, displayed = tile, hero = shownHero;
+      const painted = displayed && paintedTile?.revision === displayed.revision ? paintedTile?.scene : undefined;
+      const handler = await loadTap();
+      if (!card?.isConnected || suspended || roomId !== room) return;
+      if (handler && tile === displayed && (tile || shownHero === hero) &&
+        handler.tapRoomLamp(event, card, room, displayed, painted, hero)) return;
+    }
+    onopen(summary, card);
+  }
+
   let request = 0;
   let requested = '';
 
@@ -161,13 +179,14 @@
   aria-label={accessibleRoomSummary(summary)}
   aria-pressed={active}
   use:longpress={{ onLongPress: whenEditable(() => openRoomEdit(summary.id)) }}
-  onclick={(event) => onopen(summary, event.currentTarget)}
+  onpointerdown={loadTap}
+  onclick={tapCard}
 >
   <span class="phone-room-morph-image" style:view-transition-name={transitionName} aria-hidden="true">
   {#if tile}
     {#await loadTile() then loaded}
       <loaded.default room={roomId} active={tile} {suspended} focus={roomImageFocus(roomId,'phone')??hero?.focus.phone??{x:0.5,y:0.5}}
-        failed={()=>{failed=tile?.revision??'';}} />
+        onlayout={scene=>{paintedTile={revision:tile?.revision,scene};}} failed={()=>{failed=tile?.revision??'';}} />
     {/await}
   {:else}
   <span class="phone-room-hero-layer" class:is-front={front === 'a'} aria-hidden="true"

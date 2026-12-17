@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+  import type { ArtStyle } from './art.svelte.ts';
   import { onMount, untrack } from 'svelte';
   import { m } from '../../../paraglide/messages.js';
   import Icon from '../../components/Icon.svelte';
@@ -16,8 +17,8 @@
   import SceneEditor from './SceneEditor.svelte';
   import SceneView from './SceneView.svelte';
 
-  let { roomId, roomName, analyzeCurrent=false, original=null, prepared, onapply, onpreview, onchanged, changing=$bindable(false), single=false, correct=false, start='light', oncancel }: {
-    roomName?:string; onchanged?:()=>void; changing?:boolean;
+  let { roomId, roomName, upgrade=false, previewStyle, analyzeCurrent=false, original=null, prepared, onapply, onpreview, onchanged, changing=$bindable(false), single=false, correct=false, start='light', oncancel }: {
+    roomName?:string; upgrade?:boolean; previewStyle?:ArtStyle; onchanged?:(restored:boolean)=>void; changing?:boolean;
     onpreview?:(value:Prepared)=>void;
     start?:'light'|'devices';oncancel?:()=>void;
     roomId:string;analyzeCurrent?:boolean;original?:File|null;prepared?:Prepared;single?:boolean;correct?:boolean;onapply?:(value:Prepared)=>void;
@@ -35,6 +36,14 @@
   let confirm=$state.raw<((signal:AbortSignal)=>Promise<void>|void)>();
   let restoring=$state(false), closed=$state(0);
   let confirmation=$state<HTMLDivElement>();
+  let painted=$state<ArtStyle>();
+  let paintFailed=$state(false);
+  let workshopReview=$state(false);
+  const activation=$derived(upgrade && (workshopReview || (!!confirm && !restoring)));
+  function focusStep(node:HTMLElement) {
+    node.closest('.room-image-wizard')?.scrollTo({top:0});
+    node.focus({preventScroll:true});
+  }
   $effect(()=>{if(confirm)confirmation?.scrollIntoView({block:'nearest'});});
   let draftBindings=$state.raw<Bindings>();
   const modes={day:m.rimg_manual_v_light,off:m.rimg_manual_v_dark_off,on:m.rimg_manual_v_dark,live:m.studio_live};
@@ -57,11 +66,12 @@
   const localWorker=location.hostname==='127.0.0.1' || !!document.querySelector('meta[name=hauser-local-scene]');
   const issues=$derived(scene && bindingIssues(scene,bindings,devices));
   const conflicts=$derived(issues?.conflicts);
-  const canActivate=$derived(!!scene && !!scene.lights.length && !conflicts?.size &&
+  const linked=$derived(devices.filter(d=>!d.cover && scene?.lights.some(l=>bindings[l.id]?.entityId===d.id)));
+  const assigned=$derived(!!scene && !!scene.lights.length && !conflicts?.size &&
     scene.lights.every(l=>devices.some(d=>!d.cover && d.id===bindings[l.id]?.entityId)) &&
     scene.windows.every(w=>bindings[w.id]?.type==='none' ? !bindings[w.id]?.entityId :
-      devices.some(d=>d.cover && d.id===bindings[w.id]?.entityId)) &&
-    (!local?.before || JSON.stringify(scene)!==JSON.stringify(local.before.scene) ||
+      devices.some(d=>d.cover && d.id===bindings[w.id]?.entityId)));
+  const canActivate=$derived(assigned && !!scene && (!local?.before || JSON.stringify(scene)!==JSON.stringify(local.before.scene) ||
       [...scene.lights,...scene.windows].some(o=>bindings[o.id]?.entityId!==local.before?.bindings[o.id]?.entityId ||
         bindings[o.id]?.type!==local.before?.bindings[o.id]?.type)));
   function show(next:Scene) {
@@ -69,7 +79,7 @@
     draftBindings=undefined;
     const map=bindingsFor(roomId,next,old,false,!!local);
     solo='';
-    ready=false;failed=false;saved=false;bindings=map;draft=undefined;
+    ready=false;painted=undefined;failed=false;saved=false;bindings=map;draft=undefined;
     scene=next;
   }
   async function job(action:(signal:AbortSignal)=>Promise<void>) {
@@ -125,7 +135,9 @@
     });
   }
   function preflight() {
-    if(!local || !ready || !canActivate || !scene)return;
+    if(!ready || !(canActivate || previewStyle && assigned) || !scene || progress)return;
+    if(previewStyle){save();return;}
+    if(!local) { workshopReview=upgrade;return; }
     const source=local, next=scene;
     void job(async signal=>{
       confirm=await publishScene(roomId,next,$state.snapshot(bindings),signal,source.assetId,source);
@@ -139,7 +151,7 @@
     void job(async signal=>{
       try {
         await action(signal);
-        onchanged?.();
+        onchanged?.(restoring);
       } finally {changing=false;restoring=false;}
     });
   }
@@ -160,6 +172,8 @@
     if(prepared) {
       warning=prepared.warning;
       show($state.snapshot(prepared.scene));
+      // Without a marked source the two preview panes would be identical.
+      if(upgrade && !prepared.scene.lights.length)editing=true;
       view='on';
     } else if(active && !analyzeCurrent)show(active.scene);
     else process();
@@ -168,9 +182,9 @@
   });
 </script>
 
-<section class="scene-setup">
+<section class="scene-setup" class:upgrade>
   {#if local && !editing && !progress}
-    {#if confirm}
+    {#if confirm && !activation}
       <div class="confirmation" bind:this={confirmation} role="group" aria-label={roomName}>
         <strong>{roomName} · {restoring?m.scene_restore_previous():m.studio_save()}</strong>
         <small>{restoring?m.scene_restore_hint():m.scene_confirm_hint()}</small>
@@ -179,7 +193,7 @@
           <button class="primary-btn" disabled={!restoring&&!canActivate} onclick={commitChange}>{restoring?m.scene_restore_previous():m.studio_save()}</button>
         </div>
       </div>
-    {:else if local.canRestore}
+    {:else if !upgrade && local.canRestore}
       <button class="secondary-btn" onclick={()=>{
         const source=local!;
         restoring=true;
@@ -190,30 +204,62 @@
   {#if editing && (draft||scene)}
     <SceneEditor scene={(draft??scene)!} {roomId} local={!!local} bindings={draftBindings??bindings} start={editor}
       apply={(s,b)=>{draftBindings=b;void job(signal=>render(s,signal));}} close={()=>{if(oncancel)oncancel();else {editing=false;draft=undefined;draftBindings=undefined;failed=false;}}} />
-  {:else if scene && !draft}
-    <div class="line preview-modes" role="group" aria-label={m.sys_preview()}>
-      {#each Object.entries(modes).filter(([key])=>!local || key!=='live') as [key,title]}
-        <button class="secondary-btn" aria-pressed={view===key&&!solo} onclick={()=>{solo='';view=key as keyof typeof modes;}}>{title()}</button>
-      {/each}
-    </div>
-    <div class:pair={!!local}>
-    {#if local}
+  {:else if scene && !draft && !(upgrade && restoring)}
+    {#if upgrade}
+      <div class="line step-head">
+        {#key activation}
+          <h3 tabindex="-1" use:focusStep>{#if !previewStyle}<span>{activation?2:1} / 2</span>{/if} {activation?m.scene_activate():m.sys_preview()}</h3>
+        {/key}
+        {#if !activation && scene.lights.length}
+          <select aria-label={m.sys_preview()} disabled={!!progress} value={solo||view} onchange={event=>{
+            const value=event.currentTarget.value;
+            solo=value in modes?'':value;
+            view=solo?'on':value as keyof typeof modes;
+          }}>
+            {#each Object.entries(modes).filter(([key])=>!local || key!=='live') as [key,title]}
+              <option value={key}>{title()}</option>
+            {/each}
+            {#if !conflicts?.size && linked.length>1}
+              <optgroup label={m.studio_pins()}>
+                {#each linked as d}<option value={d.id}>{d.name}</option>{/each}
+              </optgroup>
+            {/if}
+          </select>
+        {/if}
+      </div>
+    {:else}
+      <div class="line preview-modes" role="group" aria-label={m.sys_preview()}>
+        {#each Object.entries(modes).filter(([key])=>!local || key!=='live') as [key,title]}
+          <button class="secondary-btn" aria-pressed={view===key&&!solo} onclick={()=>{solo='';view=key as keyof typeof modes;}}>{title()}</button>
+        {/each}
+      </div>
+    {/if}
+    <div class:pair={!!local || upgrade} class:activation style:--ratio={scene.width/scene.height}>
+    {#if (local || upgrade) && !activation}
       <div class="picture">
         <strong>{m.studio_current()}</strong>
         <div class="preview" style:aspect-ratio={scene.width/scene.height}>
-          {#if local.before}
+          {#if local?.before}
             <SceneView scene={local.before.scene} frame={preview(local.before.scene,local.before.bindings)} />
-          {:else}
+          {:else if !local && active}
+            <SceneView scene={active.scene} frame={preview(active.scene,active.bindings)} />
+          {:else if local}
             <img src={roomImageAssetUrl(local.assetId,view==='day'?'light.avif':view==='off'?'dark-off.avif':'dark.avif')} alt={m.studio_current()} />
+          {:else}
+            <img src={import.meta.env.BASE_URL+'hero/'+roomId+'-'+(view==='day'?'light':view==='off'?'dark-off':'dark')+'.avif'} alt={m.studio_current()} />
           {/if}
         </div>
       </div>
     {/if}
     <div class="picture">
-    {#if local}<strong>{m.scene_draft()}</strong>{/if}
+    {#if upgrade}
+      {#if !activation}<strong>{m.scene_new_light()}</strong>{/if}
+    {:else if local}<strong>{m.scene_draft()}</strong>{/if}
     <div class="preview" style:aspect-ratio={scene.width/scene.height}>
       {#key scene}
-        <SceneView {scene} frame={preview(scene)} onready={ok=>{
+        <SceneView {scene} frame={preview(scene)} {previewStyle} asset={local?.assetId}
+          artMaster={previewStyle?scene.master:undefined}
+          onstyle={ok=>{painted=ok?previewStyle:undefined;paintFailed=!ok;}} onready={ok=>{
           ready=ok;failed=!ok;
           if(ok && local && scene)onpreview?.({scene,bindings:$state.snapshot(bindings),warning,local});
         }} />
@@ -221,15 +267,32 @@
     </div>
     </div>
     </div>
-    {#if local && view!=='live' && scene.windows.some(w=>bindings[w.id]?.type!=='none')}
+    {#if local && !activation && view!=='live' && scene.windows.some(w=>bindings[w.id]?.type!=='none')}
       <label class="line">{m.studio_shades()}
         <input type="range" min="0" max="100" bind:value={closed} />{closed} %
       </label>
     {/if}
-    {#if !correct}<small>{m.studio_local()}</small>{/if}
-    {#if !conflicts?.size}
+    {#if upgrade}
+      {#if activation}
+        {#if linked.length}<strong class="lamp-names">{linked.map(d=>d.name).join(' · ')}</strong>{/if}
+        <p>{m.scene_confirm_hint()}</p>
+      {:else}
+        <small>{m.scene_upgrade_hint()}</small>
+        {#if previewStyle && painted!==previewStyle}
+          <small role="status">{paintFailed?m.img_style_unavailable():m.shell_loading()}</small>
+        {/if}
+        {#if warning}<small class="warning">{m.studio_check()}</small>{/if}
+        {#if issues?.missing.length}<small class="warning">{m.scene_no_point()} · {issues.missing.map(d=>d.name).join(', ')}</small>{/if}
+        {#if conflicts?.size}
+          <p role="alert">{m.studio_conflict()} {devices.filter(d=>conflicts?.has(d.id)).map(d=>d.name).join(', ')}</p>
+        {:else if !assigned && scene.lights.length}
+          <small class="warning">{m.scene_no_device()} · {issues?.open.map(o=>name(o.id,'frame' in o?scene!.windows.indexOf(o):scene!.lights.indexOf(o),'frame' in o)).join(', ')}</small>
+        {/if}
+      {/if}
+    {:else if !correct}<small>{m.studio_local()}</small>{/if}
+    {#if !upgrade && !conflicts?.size}
       <div class="line preview-modes">
-        {#each devices.filter(d=>!d.cover && scene!.lights.some(l=>bindings[l.id]?.entityId===d.id)) as d}
+        {#each linked as d}
           <button class="secondary-btn" aria-pressed={solo===d.id} onclick={()=>{solo=d.id;view='on';}}>{d.name}</button>
         {/each}
       </div>
@@ -237,7 +300,32 @@
   {/if}
     {#if progress}<p role="status">{progress} {#if !changing}<button onclick={cancel}>{m.setup_cancel()}</button>{/if}</p>{/if}
     {#if failed}<p role="alert">{m.studio_fail()}</p>{/if}
-    {#if !editing && !confirm}
+    {#if upgrade && !editing && !restoring && scene && !progress}
+      <footer class="line step-actions">
+        {#if activation}
+          <button class="text-btn" onclick={()=>{confirm=undefined;workshopReview=false;}}>{m.rimg_way_back()}</button>
+          <button class="primary-btn" disabled={!ready||!canActivate} onclick={()=>local?commitChange():save()}>{m.studio_save()}</button>
+        {:else if draft}
+          <button class="text-btn" onclick={()=>{editor='light';editing=true;}}>{m.img_adjust()}</button>
+          <button class="primary-btn" onclick={()=>job(signal=>render(draft!,signal))}>{m.weather_ui_retry()}</button>
+        {:else}
+          {#if local?.canRestore}
+            <button class="text-btn" onclick={()=>{
+              const source=local!;
+              restoring=true;
+              confirm=signal=>restoreScene(roomId,source,signal);
+            }}>{m.scene_restore_previous()}</button>
+          {/if}
+          <button class:primary-btn={!canActivate} class:text-btn={canActivate}
+            onclick={()=>{editor=scene!.lights.length&&!assigned?'devices':'light';editing=true;}}>
+            {!scene.lights.length?m.scene_mark_lamps():!assigned?m.room_assign_lamps():m.img_adjust()}
+          </button>
+          {#if canActivate || previewStyle && assigned}
+            <button class="primary-btn" disabled={!ready||!!previewStyle && painted!==previewStyle} onclick={preflight}>{previewStyle?m.abl_next():m.scene_continue()}</button>
+          {/if}
+        {/if}
+      </footer>
+    {:else if !upgrade && !editing && !confirm}
       <section class="config">
         <div class="line">
           {#if localWorker && !prepared && !correct}
@@ -329,6 +417,26 @@
   .picture,.confirmation {display:grid;gap:var(--space-2);min-width:0;text-align:center}
   .confirmation {padding:var(--space-3);background:var(--image-workspace-selected);border-radius:var(--radius-lg);justify-items:center}
   .line,.comparison {display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
+  .step-head {justify-content:space-between}
+  .step-head h3,.upgrade p {margin:0}
+  .step-head h3 {display:flex;align-items:baseline;gap:var(--space-3);font-size:var(--text-lg)}
+  .step-head h3 span {color:var(--color-accent-warm);font-size:var(--text-sm)}
+  .step-head select {max-width:100%;min-height:var(--touch-min);width:auto}
+  .upgrade .pair {align-items:center}
+  .upgrade .preview {width:min(100%,calc(46dvh * var(--ratio)))}
+  .upgrade .picture {align-content:center}
+  .upgrade p,.lamp-names {text-align:center;overflow-wrap:anywhere}
+  .step-actions {
+    position:sticky;bottom:0;z-index:1;justify-content:flex-end;
+    padding-block:var(--space-2);background:var(--image-workspace-panel);
+  }
+  .step-actions .text-btn {padding-inline:var(--space-3);color:var(--image-workspace-secondary);cursor:pointer}
+  .step-actions .primary-btn {min-height:var(--touch-preferred);padding-inline:var(--space-5)}
+  @media(max-width:760px) {
+    .upgrade .pair:not(.activation) .preview {width:min(100%,calc(25dvh * var(--ratio)))}
+    .step-actions .primary-btn {flex:1}
+    .step-actions .text-btn {padding-inline:var(--space-1)}
+  }
   .mapping strong {flex:1}
   .preview-modes {justify-content:center}
   .preview-modes [aria-pressed=true] {color:var(--color-accent-warm);background:var(--image-workspace-selected)}

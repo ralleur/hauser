@@ -79,6 +79,8 @@ export const API_ROUTES = {
   roomSceneLightMap: { methods: ['POST'], path: '/api/room-image-assets/:assetId/light-map', area: 'room-images', access: 'admin' },
   roomSceneSave: { methods: ['PUT'], path: '/api/room-image-assets/:assetId/scenes/:roomId', area: 'room-images', access: 'admin' },
   roomSceneTransition: { methods: ['POST'], path: '/api/room-image-assets/:assetId/scenes/:roomId/transition', area: 'room-images', access: 'admin' },
+  roomDesigns: { methods: ['GET', 'POST'], path: '/api/room-images/designs', area: 'room-images', access: 'admin' },
+  roomSceneDesign: { methods: ['GET'], path: '/api/room-image-assets/:assetId/designs/:style', area: 'room-images', access: 'admin' },
   roomSceneMap: { methods: ['GET'], path: '/api/room-image-assets/:assetId/maps/:digest', area: 'room-images', access: 'admin' },
   roomImageAssets: { methods: ['GET'], path: '/api/room-image-assets', area: 'room-images', access: 'origin' },
   roomImageOvercast: { methods: ['POST'], path: '/api/room-image-assets/:assetId/overcast', area: 'room-images', access: 'admin' },

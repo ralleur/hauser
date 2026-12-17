@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-  import { onDestroy, tick, untrack } from 'svelte';
+  import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { m } from '../../../paraglide/messages.js';
   import Icon from '../../components/Icon.svelte';
   import { IS_DEMO } from '../../demo/recording-mode.ts';
@@ -11,14 +11,15 @@
   import { assignRoomImage, loadRoomImageLibrary } from '../../state/room-image-library-client.ts';
   import { activate, devicesIn, selection, publishScene } from './state.svelte.ts';
   import { bake, LocalPreview } from './client.ts';
-  import { initialFrame, type Scene } from './model.ts';
+  import { initialFrame, needsLighting, type Scene } from './model.ts';
   import { bindingIssues, overlaps } from './link.ts';
   import { assetURL, loadRenderer } from './render.ts';
-  import { bindingsFor, openBindings, inspectImage, type Prepared } from './prepare.ts';
+  import { bindingsFor, openBindings, inspectImage, lightingDraft, type Prepared } from './prepare.ts';
   import { illustrate, remaining, matchRooms, type Illustration, type SceneStyle } from './batch.ts';
   import SceneSetup from './SceneSetup.svelte';
 
-  let { roomId, provider, astra=false, connected, connect, onclose, guided, busy=$bindable(false), changing=$bindable(false), localOnly=false, back }:{
+  let { roomId, roomIds, provider, astra=false, connected, connect, onclose, guided, busy=$bindable(false), changing=$bindable(false), localOnly=false, upgrade=false, editScene, back }:{
+    upgrade?:boolean;editScene?:'light'|'devices';roomIds?:string[];
     changing?:boolean;
     back?:()=>void;
     localOnly?:boolean;
@@ -43,7 +44,7 @@
     });
   }
   const api=createRoomImageClient();
-  let rows=$state<Row[]>(untrack(()=>inputs().filter(r=>!localOnly || r.existing)));
+  let rows=$state<Row[]>(untrack(()=>inputs().filter(r=>(!localOnly || r.existing) && (!roomIds?.length || roomIds.includes(r.id)))));
   let all=$state(untrack(()=>!roomId));
   let loose=$state<Photo[]>([]);
   let fileError=$state(''), status=$state(''), working=$state(''), detail=$state('');
@@ -135,9 +136,17 @@
     finally {busy=false;detail='';void scrollUp();}
   }
   async function accept(row:Row,value:Prepared) {
+    if(upgrade) {
+      // The single-room preview is already rendered. No gallery or second render.
+      row.result=value;
+      await save();
+      if(row.applied)detail='';
+      return;
+    }
     await correct(row,value);
     if(!localOnly && !all && !row.error)await save();
   }
+  onMount(()=>{ if(upgrade)void run(); });
   async function prepare(row:Row,signal:AbortSignal) {
     if(localOnly) {
       const asset=roomHeroConfig(row.id)?.assetId;
@@ -145,7 +154,14 @@
       const local=new LocalPreview(asset);
       status=m.img_manual_checking();
       try {
-        const {scene,bindings}=await local.open(row.id,signal);
+        let {scene,bindings}=await local.open(row.id,signal);
+        if(upgrade && !editScene && (needsLighting(scene) || !local.before)) {
+          const draft=lightingDraft(row.id,scene,bindings);
+          if(draft.scene.lights.length) {
+            scene=await local.render(draft.scene,scene,signal,i=>status=m.studio_render()+' · '+(i+1)+' / '+draft.scene.lights.length);
+            bindings=draft.bindings;
+          }
+        }
         // A damaged active map must not hide the restore action.
         if(all)row.evening=await previewEvening(scene,signal).catch(()=>undefined);
         signal.throwIfAborted();
@@ -162,6 +178,12 @@
     const previous=!source?selection(row.id):null;
     const inspected=previous?{scene:previous.scene,closed:false}:row.generated.built??await inspectImage(row.id,signal,source);
     const known=source ? null : previous??selection(row.id,inspected.scene.master);
+    if(upgrade && needsLighting(inspected.scene)) {
+      const draft=lightingDraft(row.id,inspected.scene,known?.bindings);
+      const scene=await bake(draft.scene,signal,i=>status=m.studio_render()+' · '+(i+1)+' / '+draft.scene.lights.length,known?.scene);
+      row.result={scene,bindings:draft.bindings,warning:inspected.closed};
+      return;
+    }
     const scene=known?.scene??(row.generated.built||inspected.scene.source==='hauser'?$state.snapshot(inspected.scene):
       await bake(inspected.scene,signal,i=>status=m.studio_render()+' · '+(i+1)+' / '+inspected.scene.lights.length));
     status=m.img_manual_checking();
@@ -230,7 +252,7 @@
           await assignRoomImage(row.id,{assetId:row.asset.assetId,focus:row.asset.focus},householdEtag);
         }
         if(commit)await commit(controller.signal);
-        else activate(row.id,prepared.scene,prepared.bindings,!row.photo&&row.sample);
+        else activate(row.id,prepared.scene,prepared.bindings,!row.photo&&row.sample,upgrade);
         row.applied=true;
       } catch {row.error=m.rimg_err_assign();}
     }
@@ -250,12 +272,30 @@
 
 <section class="room-batch">
   <input hidden type="file" accept={IS_DEMO?'image/jpeg,image/png,image/webp,image/avif':'image/jpeg,image/png,image/webp'} multiple={all} bind:this={picker} onchange={readFiles} />
-  {#if current && current.result}
-    {@const row=current}
-    <div class="line">
-      <button class="secondary-btn" disabled={busy||changing} onclick={()=>{detail='';if(!all)review=false;void scrollUp();}}>{m.rimg_way_back()}</button>
-      <h3>{row.name}</h3>
+  {#if upgrade && (busy || !current)}
+    <div class="lighting-status">
+      {#if busy}
+        <p role="status">{saving?m.room_background_saving():m.scene_preparing()}</p>
+        {#if !saving}<button class="text-btn" onclick={()=>controller.abort()}>{m.setup_cancel()}</button>{/if}
+      {:else if finished.length}
+        <h3 role="status">{m.scene_active()}</h3>
+        <button class="primary-btn" onclick={onclose}>{m.rimg_done()}</button>
+        {#if IS_DEMO && roomId && selection(roomId)?.upgraded}
+          <button class="text-btn" onclick={()=>{activate(finished[0].id,null);onclose();}}>{m.scene_restore_previous()}</button>
+        {/if}
+      {:else if review}
+        {#if !stopped}<p role="alert">{shown[0]?.error || m.studio_fail()}</p>{/if}
+        <button class="primary-btn" disabled={!canStart} onclick={run}>{stopped?m.dev_timer_resume():m.weather_ui_retry()}</button>
+      {/if}
     </div>
+  {:else if current && current.result}
+    {@const row=current}
+    {#if !upgrade}
+      <div class="line">
+        <button class="secondary-btn" disabled={busy||changing} onclick={()=>{detail='';if(!all)review=false;void scrollUp();}}>{m.rimg_way_back()}</button>
+        <h3>{row.name}</h3>
+      </div>
+    {/if}
     {#if row.generated.composition}
       <details>
         <summary>{#if current.result.warning}{m.sys_check()} · {/if} {m.rimg_before()} · {m.rimg_variant_realistic_alt()}</summary>
@@ -280,10 +320,15 @@
         </div>
       </details>
     {/if}
+    {#if upgrade && row.error}<p role="alert">{row.error}</p>{/if}
     {#if changed===row.id}<p role="status">{m.img_setup_saved()} {row.name}</p>{/if}
     {#if busy}<p role="status">{m.img_manual_checking()}</p>
-    {:else}<SceneSetup roomId={row.id} roomName={row.name} prepared={current.result} single={!all}
-      onchanged={()=>void reloadRoom(row)} bind:changing
+    {:else}<SceneSetup roomId={row.id} roomName={row.name} prepared={current.result} single={!all} {upgrade} correct={!!editScene} start={editScene}
+      onchanged={restored=>{
+        if(!upgrade)void reloadRoom(row);
+        else if(restored)void tick().then(onclose);
+        else {row.applied=true;detail='';void scrollUp();}
+      }} bind:changing
       onpreview={value=>{
         value.local?.files.release(value.scene);
         row.result=value;row.evening=undefined;
@@ -424,7 +469,7 @@
           <button class="primary-btn" disabled={!!loose.length} onclick={()=>{review=true;if(!all)detail=ready[0].id;void scrollUp();}}>{m.sys_preview()}</button>
         {:else if !review || todo.length}
           <button class:primary-btn={!review || !ready.length} class:secondary-btn={review && !!ready.length} disabled={!canStart} onclick={run}>
-            {review?(stopped?m.dev_timer_resume():m.weather_ui_retry()):all&&!localOnly?m.batch_create():m.sys_preview()}{all?' · '+todo.length:''}
+            {review?(stopped?m.dev_timer_resume():m.weather_ui_retry()):all&&!localOnly&&!roomIds?.length?m.batch_create():m.sys_preview()}{all?' · '+todo.length:''}
           </button>
         {/if}
         {#if localOnly && review && ready.length}
@@ -440,6 +485,9 @@
 </section>
 
 <style>
+  .lighting-status {display:grid;justify-items:center;gap:var(--space-3);padding-block:var(--space-6)}
+  .lighting-status h3 {margin:0}
+  .lighting-status .primary-btn {background:var(--color-accent-warm);color:var(--color-text-on-accent)}
   .room-batch,.info {display:grid;min-width:0;gap:var(--space-3)}
   .line {display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
   .grow {flex:1;min-width:min(100%,calc(var(--space-8)*4));overflow-wrap:anywhere}

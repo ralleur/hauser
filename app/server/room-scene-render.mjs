@@ -76,8 +76,32 @@ export function emitter(scene,lamp) {
   const position=(p,z)=>[p.x*span,-p.y*h,z*span];
   const light={id:lamp.id,position:position(lamp,a.depth),energy:a.watts,radius:Math.max(.13,lamp.radius*span*.8)};
   if(a.target)light.target=position(a.target,a.target.z);
-  if(['strip','under'].includes(a.type))light.end=position(a.end,a.depth);
+  if(['strip','under'].includes(a.type)) {
+    light.end=position(a.end,a.depth);
+    if(a.corner)light.corner=position(a.corner,a.depth);
+  } else if(a.type==='backlight') {
+    // The opaque front blocks the LEDs. Only their bounce from the wall
+    // should be visible, with the whole perimeter on one dimmer.
+    light.perimeter=[...a.shade,a.shade[0]].map(p=>position(p,a.depth));
+  }
   return light;
+}
+
+// Sample both open rails and closed frames at uniform power per metre.
+function lightPositions(lamp) {
+  if(!lamp)return [];
+  if(!lamp.end && !lamp.perimeter)return [lamp.position];
+  const path=lamp.perimeter ?? [lamp.position,lamp.corner,lamp.end].filter(Boolean);
+  const lengths=path.slice(1).map((b,i)=>Math.hypot(path[i][0]-b[0],path[i][1]-b[1]));
+  const length=lengths.reduce((sum,n)=>sum+n,0);
+  const count=Math.min(64,Math.max(8,Math.ceil(length/lamp.radius)));
+  let segment=0, offset=0;
+  return Array.from({length:count},(_,i)=>{
+    const along=length*(i+.5)/count;
+    while(along>offset+lengths[segment])offset+=lengths[segment++];
+    const fraction=(along-offset)/lengths[segment];
+    return path[segment].map((p,j)=>p+(path[segment+1][j]-p)*fraction);
+  });
 }
 
 export async function prepareRoom(cwd, source, spec, signal, {sharp, sculta, jolteon}) {
@@ -128,19 +152,17 @@ export async function prepareRoom(cwd, source, spec, signal, {sharp, sculta, jol
     const id = lamp ? lamp.id : 'dark';
     if (!/^[a-z][a-z0-9_-]*$/.test(id) || lamp && id==='dark') throw Error('lamp');
     const frame = structuredClone(doc);
-    // Sample a strip in one pass. Each segment has a share of the total power.
-    const count=lamp?.end ? 8 : 1;
+    const positions=lightPositions(lamp);
     const parent=frame.nodes.at(-1);
     if(lamp) {
       frame.extensionsUsed.push('KHR_lights_punctual');
       frame.extensions = { KHR_lights_punctual: { lights: [] } };
     }
-    for(let i=0; lamp && i<count; i++) {
-      const offset=lamp.position.map((p,j)=>lamp.end ? (lamp.end[j]-p)*((i+.5)/count) : 0);
+    for(const [i,translation] of positions.entries()) {
       const light = { name: id, type: lamp.target ? 'spot' : 'point', color: [1,1,1] };
-      const node = { translation: lamp.position.map((p,j)=>p+offset[j]),
+      const node = { translation,
         extensions: { KHR_lights_punctual: { light: i } },
-        extras: { jolteon_light_power: lamp.energy/count, jolteon_light_radius: lamp.radius } };
+        extras: { jolteon_light_power: lamp.energy/positions.length, jolteon_light_radius: lamp.radius } };
       if (lamp.target) {
         const d = lamp.target.map((v, i) => v - lamp.position[i]);
         const q = [d[1], -d[0], 0, Math.hypot(...d) - d[2]];

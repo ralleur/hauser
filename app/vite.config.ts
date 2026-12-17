@@ -321,7 +321,7 @@ export default defineConfig({
           groups: [
             {
               name: 'shell-labels',
-              test: /\/src\/paraglide\/messages\/(?:cat_|nav_|conn_|shell_load|pwa_update_|phone_(?:home|presence_|view_)|common_close|ha_device_name_empty)/,
+              test: /\/src\/paraglide\/messages\/(?:cat_|nav_|conn_|shell_load|pwa_update_|status_(?:window|door)_open_|phone_(?:home|presence_|view_|lights_(?:summary_|none|unknown_extra)|temp_|window_closed|room_(?:window|door)_open)|common_close|ha_device_name_empty)/,
             },
             {
               // Auch auf eingeschränkten Displays verwendet.
@@ -329,8 +329,18 @@ export default defineConfig({
               test: /\/src\/paraglide\/messages\/(?:shell_retry|media_unavailable|phone_lights_unavailable)\.js$/,
             },
             {
+              // These data modules are already required for the initial household.
+              name: 'household-data',
+              test: /\/src\/lib\/config\/(?:household-runtime-data|household-config(?:-runtime|-shadow|-compiler)?|legacy-household-(?:config|data))\.ts$/,
+            },
+            {
               name: 'app-controls',
-              test: /\/src\/lib\/state\/(?:(?:climate-central-config|phone-action|device-manager|theme|simulation)\.svelte|commands|dusk)\.ts$/,
+              test: /\/src\/lib\/state\/(?:(?:climate-central-config|phone-action|device-manager|theme|simulation)\.svelte|commands|dusk|open-label|connection\.svelte)\.ts$/,
+            },
+            {
+              // Small controls used together on the first frame of both shells.
+              name: 'shell-state',
+              test: /\/src\/lib\/(?:format|state\/(?:card-style|clock|edit-mode|overlay|room-hero-config|pwa-update-prompt|undo)\.svelte)\.ts$/,
             },
             {
               name: 'shell-gestures',

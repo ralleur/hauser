@@ -15,6 +15,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { isIP } from 'node:net';
+import { roomDesign } from './room-art.mjs';
 import { readSceneState, readSceneFile, saveScene, transitionScene, collectScenes } from './room-scenes.mjs';
 import { regionsRecord, validRegionsRecord } from './room-image-regions.mjs';
 import { CLOUDFLARE_ROOM_IMAGE_MODEL, createCloudflareRoomImageProvider, validCloudflareAccountId } from './room-image-cloudflare-provider.mjs';
@@ -5404,6 +5405,7 @@ function serveRoomImagePublicAsset(req, res, assetId, file, assetStore) {
 }
 
 export function serveRoomImages(req, res, {
+  roomArt,
   authConfig,
   allowedOrigins,
   uploadStore,
@@ -5459,18 +5461,40 @@ export function serveRoomImages(req, res, {
     else serveRoomImagePublicAsset(req, res, match[1], match[2], assetStore);
     return true;
   }
+  if (pathname === '/api/room-images/designs') {
+    if (!['GET','POST'].includes(req.method)) {
+      roomImageError(req,res,405,'METHOD_NOT_ALLOWED','Ungültige Methode.'); return true;
+    }
+    const start = req.method === 'POST';
+    if (!authorizeRoomImage(req,res,authConfig,allowedOrigins,start)) return true;
+    void (async () => {
+      if (!roomArt || !assetStore || !householdConfigPath) throw new RoomImageRequestError(503,'ROOM_IMAGE_STORE_INVALID','Die Bildbibliothek fehlt.');
+      const result = start ? roomArt.start(await readRoomImageJsonBody(req,{maxBytes:65536})) : roomArt.status();
+      roomImageJsonResponse(req,res,start ? 202 : 200,result);
+    })().catch(error => roomImageHandleAsyncError(req,res,error));
+    return true;
+  }
+  const design = pathname.match(/^\/api\/room-image-assets\/([a-z0-9_-]+)\/designs\/([a-z]+)$/);
   const currentScene = pathname.match(/^\/api\/room-images\/scenes\/([a-z0-9_-]+)$/);
   const sceneFile = pathname.match(/^\/api\/room-image-assets\/([a-z0-9_-]+)\/maps\/([a-f0-9]{64})$/);
   const lightMap = pathname.match(/^\/api\/room-image-assets\/([a-z0-9_-]+)\/light-map$/);
   const sceneWrite = pathname.match(/^\/api\/room-image-assets\/([a-z0-9_-]+)\/scenes\/([a-z0-9_-]+)(\/transition)?$/);
   const transition = sceneWrite?.[3];
-  if (currentScene || sceneFile || sceneWrite || lightMap) {
+  if (currentScene || design || sceneFile || sceneWrite || lightMap) {
     if (req.method !== (lightMap || transition ? 'POST' : sceneWrite ? 'PUT' : 'GET')) {
       roomImageError(req,res,405,'METHOD_NOT_ALLOWED','Ungültige Methode.'); return true;
     }
     if (!authorizeRoomImage(req,res,authConfig,allowedOrigins,!!(sceneWrite || lightMap))) return true;
     void (async () => {
       if (!assetStore || !householdConfigPath) throw new RoomImageRequestError(503,'ROOM_IMAGE_STORE_INVALID','Die Bildbibliothek fehlt.');
+      if (design) {
+        const bytes = await roomDesign(assetStore,design[1],design[2],parsed.searchParams.get('size')==='tile');
+        if (res.destroyed) return;
+        res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'private, no-store',
+          'Cross-Origin-Resource-Policy':'same-origin'});
+        res.end(bytes);
+        return;
+      }
       if (lightMap) {
         const data = await readRoomImageJsonBody(req,{maxBytes:4096});
         if (res.destroyed) return;

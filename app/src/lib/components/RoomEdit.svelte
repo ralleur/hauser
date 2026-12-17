@@ -270,7 +270,9 @@
     adding = false;
     releaseSearchLift();
     view = requestedView === 'correct' ? 'background' : requestedView;
-    imagePage = requestedView === 'correct' ? 'correct' : 'overview';
+    imagePage = requestedView === 'correct'
+      ? studioEnabled && new URLSearchParams(location.search).has('geraete') ? 'devices' : 'correct'
+      : 'overview';
     immersionBack = 'background';
     selectedLightId = untrack(() => requestedView === 'immersion'
       ? (roomImageDevices(room).find(device => !roomLightPlacements(room?.id)[device.entityId]) ?? roomImageDevices(room)[0])?.entityId ?? ''
@@ -715,7 +717,7 @@
   {#if panelMirror && !adding}
     <!-- Oben in der Mitte, wo sonst das h steht: welche Ansicht die Startseite zeigt. -->
     <div class="re-view-toggle choice-pill on-image" role="radiogroup" aria-label={m.layout_home_view()}>
-      {#each HOME_VIEWS as option (option.id)}
+      {#each HOME_VIEWS.filter(view => layout.sidebar || view.id !== 'fullscreen') as option (option.id)}
         <button class="choice-seg pressable" type="button" role="radio" aria-checked={homeView === option.id}
                 onclick={() => layoutManager.setHomeView(option.id)}>{option.label()}</button>
       {/each}
@@ -1153,6 +1155,16 @@
         <!-- Aus der alten Leiste von rechts: was nicht an einer Stelle im Bild
              hängt, steht hier — Ausblenden, zweite Fläche, Zurücksetzen. -->
         <section class="ld-section re-view-section">
+          <div class="re-row re-metric-head">
+            <span class="re-icon" aria-hidden="true"><Icon name="i-view-dashboard-outline" /></span>
+            <span class="re-label"><span class="re-name">{m.layout_sidebar()}</span></span>
+            <button class="re-toggle pressable" type="button" role="switch" aria-checked={layout.sidebar}
+                    class:is-on={layout.sidebar} aria-label={m.layout_sidebar()}
+                    onclick={() => layoutManager.setSidebar(!layout.sidebar)}>
+              <span class="re-toggle-knob"></span>
+            </button>
+          </div>
+          {#if layout.sidebar}
           <div class="re-metric-box">
             <div class="re-row re-metric-head">
               <span class="re-icon" aria-hidden="true"><Icon name="i-eye-off" /></span>
@@ -1193,6 +1205,7 @@
                       onclick={() => layoutManager.addSlot(roomForNewSlot())}>{m.layout_add_second()}</button>
             {/if}
           </div>
+          {/if}
           <button class="text-btn pressable re-layout-reset" type="button"
                   onclick={() => layoutManager.reset()}>{m.layout_reset()}</button>
         </section>

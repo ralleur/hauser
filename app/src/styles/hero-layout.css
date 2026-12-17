@@ -20,7 +20,8 @@
   touch-action: pan-y;
 }
 
-.home-stage > .room-hero { view-transition-name: home-room; }
+.home-stage > .room-hero.primary { view-transition-name: home-room; }
+.room-hero.following, .room-hero.initial > .hero-layer { transition: none; }
 /* Name the glass itself: naming its parent cuts off the image backdrop. */
 .home-stage .home-panel:first-child { view-transition-name: home-control-primary; }
 .home-stage .home-panel:nth-child(2) { view-transition-name: home-control-secondary; }
@@ -52,6 +53,8 @@
 
 /* ── Hero-Bildebenen ── */
 .room-hero {
+  overflow: hidden;
+  transition: translate var(--duration-enter) var(--ease-out);
   position: absolute;
   inset: 0;
   z-index: 0;
@@ -104,8 +107,8 @@
 }
 .hero-layer.is-front { opacity: 1; }
 
-/* Weicher Wechsel: Nachdimmen (letztes Licht im Raum geht aus) und Raumwechsel
-   sinken langsam ineinander, statt umzuklappen. Gilt für beide Puffer-Ebenen,
+/* Weicher Wechsel: Nachdimmen (letztes Licht im Raum geht aus)
+   sinkt langsam ineinander, statt umzuklappen. Gilt für beide Puffer-Ebenen,
    weil ein- und ausgehendes Bild dieselbe Bewegung machen müssen. */
 .room-hero.is-soft-swap .hero-layer {
   transition: opacity var(--duration-dusk) var(--ease-in-out);
@@ -197,6 +200,25 @@
 .status-bar { view-transition-name: status-bar; }
 .tab-bar { view-transition-name: none; }
 [data-shell="panel"] .tab-nav { view-transition-name: bottom-navigation; }
+[data-shell="panel"] .room-navigation {
+  view-transition-name: bottom-rooms;
+  min-width: 0;
+  max-width: 56vw;
+}
+::view-transition-group(bottom-rooms) { z-index: 30; }
+::view-transition-new(bottom-rooms):only-child,
+::view-transition-new(bottom-navigation):only-child {
+  animation: room-bar-unfold var(--duration-enter) var(--ease-out) both;
+}
+::view-transition-old(bottom-rooms):only-child,
+::view-transition-old(bottom-navigation):only-child {
+  display: block;
+  animation: room-bar-unfold var(--duration-normal) var(--ease-in) reverse both;
+}
+@keyframes room-bar-unfold {
+  from { opacity: 0; transform: translateY(var(--space-3)) scaleX(0.82); }
+  to { opacity: 1; transform: none; }
+}
 [data-shell="panel"] .tab-edge-start .climate-dock { view-transition-name: bottom-climate; }
 [data-shell="panel"] .security-bar { view-transition-name: bottom-status; }
 

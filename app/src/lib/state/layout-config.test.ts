@@ -63,7 +63,8 @@ describe('layout config persistence', () => {
       roomsPerPageMax: 8,
       panelAutoHide: false,
       panelAutoHideSeconds: 30,
-      homeView: 'fullscreen',
+      sidebar: false,
+      homeView: 'image',
       slots: [{ id: 'slot-1', roomId: 'wohnzimmer' }, { id: 'slot-2', roomId: 'buero' }],
     });
   });
@@ -144,6 +145,7 @@ describe('layout config updates', () => {
       roomsPerPageMax: 8,
       panelAutoHide: false,
       panelAutoHideSeconds: 30,
+      sidebar: true,
       homeView: 'fullscreen' as const,
       slots: [
         { id: 'slot-1' as const, roomId: 'geloescht' },
@@ -166,10 +168,13 @@ describe('layout config updates', () => {
 });
 
 describe('Bildsteuerung und Breiten-Pille (Owner 2026-10-19)', () => {
-  it('kennt die Ansicht „image“ und fällt bei Unbekanntem auf Vollbild zurück', () => {
+  it('zeigt die Seitenleiste nur bei ausdrücklicher Auswahl', () => {
     expect(setHomeView(DEFAULT_LAYOUT_CONFIG, 'image').homeView).toBe('image');
     const raw = JSON.stringify({ ...DEFAULT_LAYOUT_CONFIG, homeView: 'kino' });
-    expect(parseLayoutConfig(raw).homeView).toBe('fullscreen');
+    expect(parseLayoutConfig(raw).homeView).toBe('image');
+    const old = { ...DEFAULT_LAYOUT_CONFIG, homeView: 'fullscreen' };
+    expect(parseLayoutConfig(JSON.stringify(old)).homeView).toBe('image');
+    expect(parseLayoutConfig(JSON.stringify({ ...old, sidebar: true })).homeView).toBe('fullscreen');
   });
 
   it('rechnet den Anteil der Breite in die Größe zurück, mit Grenzen', () => {

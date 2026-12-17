@@ -106,7 +106,7 @@ and [updates and backups](https://hauserhome.app/docs/getting-started/updates-an
 
 ## Status and expectations
 
-Server version in this tree **v0.100.0**. Check [published releases](https://github.com/ralleur/hauser/releases) before installing.
+Server version in this tree **v0.101.0**. Check [published releases](https://github.com/ralleur/hauser/releases) before installing.
 [Room lighting](docs/08-installation.md#room-lighting-beta) is an opt-in beta for one room at a time. Back up before updating. Local light maps use the server CPU. Only an optional external illustration sends image data to a provider with your consent and may use paid quota.
 The native iOS app has its own TestFlight releases.
 

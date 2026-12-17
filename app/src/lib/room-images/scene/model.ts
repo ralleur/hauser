@@ -26,12 +26,13 @@ export interface Lamp extends Point {
 // XY are fractions of the image, Z a fraction of camera span towards the viewer.
 export interface SpatialPoint extends Point { z: number }
 export interface LightAnchor {
-  type: 'ceiling' | 'standing' | 'table' | 'wall' | 'outside' | 'strip' | 'under' | 'tv';
+  type: 'ceiling' | 'standing' | 'table' | 'wall' | 'outside' | 'strip' | 'under' | 'tv' | 'backlight';
   surface: string;
   depth: number;
   shade: Point[];
   target: SpatialPoint | null;
   end?: Point;
+  corner?: Point;
   watts: number;
   confidence: number;
 }
@@ -124,7 +125,13 @@ export function validHoles(outer: Point[], holes: Point[][]) {
     && inside(hole[0],outer) && !intersects(hole,outer)
     && holes.slice(0,i).every(other=>!intersects(hole,other) && !inside(other[0],hole) && !inside(hole[0],other)));
 }
-export const indirect = (l: Lamp) => !!l.anchor && ['outside','strip','under','tv'].includes(l.anchor.type);
+export const indirect = (l: Lamp) => !!l.anchor && ['outside','strip','under','tv','backlight'].includes(l.anchor.type);
+// Early spatial scenes already had anchors but no visible emitter profile.
+// Indirect sources (e.g. strips) intentionally have no opening.
+export function needsLighting(scene?: Scene | null) {
+  return !scene || scene.version === 1 || (!scene.lights.length && !scene.windows.length) || scene.lights.some(l => !indirect(l) && !l.glow);
+}
+
 function validGeometry(s: Scene) {
   const g=s.geometry, c=g?.camera;
   if (!g || g.version!==1 || g.master!==s.master || typeof g.planner!=='string' || !g.planner.length
@@ -141,10 +148,14 @@ function validGeometry(s: Scene) {
       if (t!==null && (!t || !depth(t.x) || !depth(t.y) || !depth(t.z)
         || Math.hypot(t.x-l.x,t.y-l.y,t.z-a.depth)<.001)) return false;
       if(!indirect(l)) return ['ceiling','standing','table','wall'].includes(a.type) && contour(a.shade);
+      if(a.type==='backlight')return !!t && !l.glow && contour(a.shade) && inside(l,a.shade);
       if(a.shade.length || l.glow || !t) return false;
       if(a.type==='outside')return l.x<0 || l.x>1 || l.y<0 || l.y>1;
       return a.type==='tv' || (!!a.end && depth(a.end.x) && depth(a.end.y)
-        && Math.hypot(a.end.x-l.x,a.end.y-l.y)>.001);
+        && Math.hypot(a.end.x-l.x,a.end.y-l.y)>.001
+        && (a.corner===undefined || !!a.corner && depth(a.corner.x) && depth(a.corner.y)
+          && Math.hypot(a.corner.x-l.x,a.corner.y-l.y)>.001
+          && Math.hypot(a.corner.x-a.end.x,a.corner.y-a.end.y)>.001));
     });
 }
 export function validScene(value: unknown, draft = false): value is Scene {
@@ -179,6 +190,23 @@ export function validScene(value: unknown, draft = false): value is Scene {
       && l.glow[0]>0 && l.glow[1]>0 && l.glow[4]>0 && l.glow[5]>0)))
     && (spatial || s.surfaces.every(o => o && !o.id && !o.holes && !o.depth
       && ['floor','wall','table','seating','foreground','shade'].includes(o.kind) && polygon(o.points)));
+}
+
+// Keep one device and one hit zone for both legs of a bent strip.
+export function stripPath(lamp:Lamp):Point[]|undefined {
+  const a=lamp.anchor;
+  if(!a?.end || (a.type!=='under' && a.type!=='strip'))return;
+  return a.corner?[lamp,a.corner,a.end]:[lamp,a.end];
+}
+export function lampPlacement(lamp:Lamp) {
+  const path=stripPath(lamp);
+  const radius=Math.max(.024,lamp.radius);
+  if(lamp.anchor?.type==='backlight')return {x:lamp.x,y:lamp.y,radius,points:lamp.anchor.shade};
+  if(!path)return {x:lamp.x,y:lamp.y,radius,points:undefined};
+  const width=radius*1.35;
+  const edge=(sign:number)=>path.map(({x,y})=>({x,y:Math.max(0,Math.min(1,y+sign*width))}));
+  const mid=path[1];
+  return {x:(lamp.x+mid.x)/2,y:(lamp.y+mid.y)/2,radius,points:[...edge(-1),...edge(1).reverse()]};
 }
 
 export function initialFrame(scene: Scene, example: boolean): Frame {

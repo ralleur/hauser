@@ -31,8 +31,8 @@
 
   /* `roomId` kommt aus dem Raum-Overlay: Wer den Assistenten dort öffnet, hat
      den Raum längst gewählt — dann steht er hier schon in der Auswahl. */
-  let { open, roomId = null, batch = false, chooseOnOpen = false, initialWay = null, onclose, onassigned }:
-    { open: boolean; batch?: boolean; roomId?: string | null; chooseOnOpen?: boolean; initialWay?: 'auto' | 'manual' | null; onclose: () => void; onassigned?: () => void } = $props();
+  let { open, roomId = null, roomIds, editScene, singlePhoto=false, batch = false, upgrade = false, chooseOnOpen = false, initialWay = null, onclose, onassigned }:
+    { open: boolean; editScene?:'light'|'devices'; singlePhoto?:boolean; roomIds?:string[]; batch?: boolean; upgrade?: boolean; roomId?: string | null; chooseOnOpen?: boolean; initialWay?: 'auto' | 'manual' | null; onclose: () => void; onassigned?: () => void } = $props();
 
   const controller = createRoomImageWizardController({ api: createRoomImageClient() });
   let wizardState = $state<RoomImageWizardState>(controller.state());
@@ -118,18 +118,12 @@
   let accessLoaded = false;
   /* Der Weg (R55): Wer selbst zeichnet, braucht keinen Zugang — die Wahl
      überlebt das Schließen, bis sie im Kopf über „Weg ändern" fällt. */
-  const WAY_KEY = 'hmi:room-image-way';
-  function restoreWay(): 'auto' | 'manual' {
-    try { return localStorage.getItem(WAY_KEY) === 'manual' ? 'manual' : 'auto'; } catch { return 'auto'; }
-  }
-  let way = $state<'auto' | 'manual'>(restoreWay());
+  import { pictureAccess, setPictureAccess, useManualPictures, refreshDesigns } from '../../room-images/scene/art.svelte.ts';
+  let way = $state<'auto' | 'manual'>(pictureAccess.manual ? 'manual' : 'auto');
   function chooseWay(next: 'auto' | 'manual') {
     way = next;
     accessOpen = false;
-    try {
-      if (next === 'manual') localStorage.setItem(WAY_KEY, 'manual');
-      else localStorage.removeItem(WAY_KEY);
-    } catch { /* best-effort */ }
+    useManualPictures(next==='manual');
   }
   const manualWay = $derived(way === 'manual');
   let batchBusy=$state(false);
@@ -165,7 +159,7 @@
       if (initialWay) way = initialWay;
       if (onassigned) studioStyle = 'hauser-room-v1';
       if (chooseOnOpen && !IS_DEMO && initialWay !== 'manual') { way = 'auto'; accessOpen = true; }
-      localPreview=batch && manualWay && !IS_DEMO;
+      localPreview=upgrade || (batch && manualWay && !IS_DEMO);
       if(!manualWay) {
         void Promise.all([controller.loadCapability(), controller.loadCapabilityDetails()]);
         if (!IS_DEMO) void loadAccess();
@@ -449,11 +443,11 @@
 {#if open}
   <div use:bodyPortal class="room-image-wizard-layer image-workspace-layer on-image" role="presentation" onclick={closeOnScrim}>
     <ImageWorkspaceBackground roomId={roomId ?? assignRoomId} />
-    <div class="room-image-wizard" role="dialog" aria-modal="true" aria-labelledby="room-image-wizard-title" tabindex="-1" bind:this={dialog}>
+    <div class="room-image-wizard" class:is-upgrade={upgrade} role="dialog" aria-modal="true" aria-labelledby="room-image-wizard-title" tabindex="-1" bind:this={dialog}>
       <header class="room-image-wizard-head" class:is-manual={manualWay}>
         <div>
-          <span class="caps-label">{batchMode ? m.img_manual_title() : manualWay ? m.img_use_photo() : m.rimg_eyebrow()}</span>
-          <h2 id="room-image-wizard-title">{localPreview?m.scene_try_local():batchMode ? (roomId?roomOptions.find(option=>option.id===roomId)?.name:m.batch_create()) : manualWay ? (roomOptions.find(option => option.id === assignRoomId)?.name ?? m.img_manual_title()) : m.rimg_title()}</h2>
+          <span class="caps-label">{upgrade ? m.scene_new_light() : batchMode ? m.img_manual_title() : manualWay ? m.img_use_photo() : m.rimg_eyebrow()}</span>
+          <h2 id="room-image-wizard-title">{upgrade ? roomOptions.find(option=>option.id===roomId)?.name : localPreview?m.scene_try_local():batchMode ? (roomId?roomOptions.find(option=>option.id===roomId)?.name:roomIds?.length?m.pictures_setup():m.batch_create()) : manualWay ? (roomOptions.find(option => option.id === assignRoomId)?.name ?? m.img_manual_title()) : m.rimg_title()}</h2>
           {#if !manualWay && !batchMode}<p>{m.rimg_subtitle()}</p>{/if}
         </div>
         <div class="room-image-head-actions">
@@ -484,6 +478,9 @@
           const wasMode = accessStatus?.mode ?? null;
           if(accessStatus?.mode!==status.mode)consentConfirmed=finalCostConfirmed=finishingConfirmed=retryConfirmed=false;
           accessStatus = status;
+          setPictureAccess(status);
+          if(status.configured && status.valid!==false && (!wasReady || wasMode!==status.mode))useManualPictures(false);
+          void refreshDesigns();
           if (accessLoaded && status.configured && status.valid !== false && (!wasReady || wasMode !== status.mode)) accessOpen = false;
           accessLoaded = true;
           void Promise.all([controller.loadCapability(), controller.loadCapabilityDetails()]);
@@ -505,13 +502,13 @@
       {/if}
       {#if localPreview}
         {#await import('../../room-images/scene/RoomBatch.svelte') then loaded}
-          <loaded.default roomId={roomId || (batch?null:assignRoomId)} bind:busy={batchBusy} bind:changing={sceneChanging} localOnly onclose={requestClose}
-            back={roomId || !batch ? ()=>localPreview=false : undefined}
+          <loaded.default roomId={roomId || (batch?null:assignRoomId)} bind:busy={batchBusy} bind:changing={sceneChanging} {upgrade} {editScene} localOnly={!IS_DEMO} onclose={requestClose}
+            back={!upgrade && (roomId || !batch) ? ()=>localPreview=false : undefined}
             connected={false} provider="" connect={()=>{}}/>
         {/await}
       {:else if manualWay}
         {#if assignRoomId}
-          <RoomImageManual roomId={assignRoomId} onapplied={onassigned ?? requestClose} />
+          <RoomImageManual {singlePhoto} roomId={assignRoomId} onapplied={onassigned ?? requestClose} />
         {:else}
           <div class="room-image-final-confirm">
             <label>{m.rimg_room()}
@@ -532,7 +529,7 @@
           {#await import('../../room-images/scene/RoomBatch.svelte')}
             <p role="status">{m.shell_loading()}</p>
           {:then loaded}
-            <loaded.default {roomId} bind:busy={batchBusy} onclose={requestClose}
+            <loaded.default {roomId} {roomIds} bind:busy={batchBusy} onclose={requestClose}
               connected={accessConfigured && capabilityEnabled} astra={accessStatus?.mode==='chatgpt'}
               {provider}
               connect={()=>{accessOpen=true;dialog?.scrollTo({top:0});}}

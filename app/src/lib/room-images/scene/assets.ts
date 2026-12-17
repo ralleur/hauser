@@ -10,10 +10,10 @@ export function studioURL(path:string):string {
 export const assetURL = (id:string) => previews.get(id)?.url ?? locations.get(id) ?? studioURL(id);
 
 // The presentation also serves its files from /demo/. Both entries use
-// the same immutable maps and the existing full-size project illustration.
-export function registerExample(room:string, scene:Scene, tiles:Record<string,string>) {
+// the same immutable maps and the neutral plate named in the manifest.
+export function registerExample(file:string, scene:Scene, tiles:Record<string,string>) {
   const base=import.meta.env.BASE_URL+'hero/';
-  locations.set(scene.master,base+room+'-light.avif');
+  locations.set(scene.master,base+file);
   const small=tiles[scene.master];
   locations.set(small,base+'scene-'+small+'.avif');
   for(const {pass} of scene.lights)locations.set(pass,base+'scene-'+pass+'.png');

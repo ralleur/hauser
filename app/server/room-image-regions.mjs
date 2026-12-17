@@ -77,8 +77,9 @@ export const REGION_DETECTION_PROMPT = [
   /* Fensterfronten sind der wunde Punkt: Ein Lauf am selben Bild lieferte drei
      Scheiben, der nächste nur eine. Deshalb steht das Fenster hier zweimal —
      einmal als Regel, einmal als letzte Prüfung vor der Antwort. */
-  'Window fronts and balcony doors usually consist of several panes side by side:',
-  'mark every single pane as its own area — never merge them into one, and never mark just one of them.',
+  'Separate adjacent panes only at a physical frame or mullion continuing from the header to the sill.',
+  'Look for both frame joints. A post ending in the view, garden fence, wall, tree or reflection behind the glass does not divide it.',
+  'Trace one continuous glass area across these outdoor objects. Keep every genuinely framed pane separate.',
   'The floor is the exception: mark it as one area that follows the outline of the free floor.',
   'Before you answer, go over the picture once more and check that no pane of glass is missing.',
   'If the room contains none of these, return {"regions":[]}.',

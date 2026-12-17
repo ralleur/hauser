@@ -11,7 +11,7 @@
   import { m } from '../../paraglide/messages.js';
 
   /* Ansicht „Alle Räume" (R30): dieselben Kacheln wie auf dem Telefon, nur
-     nebeneinander. Ein Tipp holt den Raum in die Kontrollfläche. Das Raster
+     nebeneinander. Ein Tipp öffnet den Raum in der Bildsteuerung. Das Raster
      lässt Zeiger durch (CSS), nur die Kacheln fangen sie — die Lücken bleiben
      die freie Fläche für den Layout-Long-Press darunter. */
   let {

@@ -17,6 +17,8 @@ import {sharp} from '../../../../server/runtime-env.mjs';
 // @ts-expect-error Server modules are native ESM.
 import {fitApertures} from '../../../../server/room-scene-apertures.mjs';
 // @ts-expect-error Server modules are native ESM.
+import {roomArtService,roomDesign} from '../../../../server/room-art.mjs';
+// @ts-expect-error Server modules are native ESM.
 import {readScene,renderLightMap,saveScene,transitionScene} from '../../../../server/room-scenes.mjs';
 import {LocalPreview} from './client.ts';
 import {lightProfile,localScene,place} from './mounting.ts';
@@ -42,14 +44,17 @@ const marker=(id:string,x:number,y:number,radius=.018):Lamp=>({id,x,y,radius,kel
 describe('Local aperture measurement',()=>{
   it('distinguishes tilted dark and bright ellipses from weak, rectangular, circular and open contours',async()=>{
     const w=256,h=160;
-    for(const shape of ['dark','bright','weak','box','globe','open']) {
+    for(const shape of ['dark','bright','ink','weak','box','globe','open']) {
       const buffer=Buffer.alloc(w*h,120);
       for(let i=0;i<buffer.length;i++) {
         const x=i%w+.5-128,y=Math.floor(i/w)+.5-80;
         const v=y-x*.32;
         const filled=shape==='box'?Math.abs(x)<27 && Math.abs(v)<8 :
           shape==='globe'?Math.hypot(x,y)<27 : shape==='open'?Math.abs(v)<8 : (x/27)**2+(v/8)**2<1;
-        if(filled)buffer[i]=shape==='weak'?131:shape==='dark'?32:228;
+        // A shaded lip above and a bright wall below both touch the face.
+        // A one-sided flood escapes through one of them at every threshold.
+        if(shape==='ink')buffer[i]=filled?65:v<0?15:180;
+        else if(filled)buffer[i]=shape==='weak'?131:shape==='dark'?32:228;
       }
       const master=await sharp(buffer,{raw:{width:w,height:h,channels:1}}).png().toBuffer();
       const scene=localScene(digest(master),w,h);
@@ -57,7 +62,7 @@ describe('Local aperture measurement',()=>{
       lamp.glow=lightProfile(lamp,w/h);
       scene.lights=[lamp];
       await fitApertures(scene,master,sharp,true);
-      if(shape==='dark'||shape==='bright') {
+      if(shape==='dark'||shape==='bright'||shape==='ink') {
         expect(lamp.direction).toBe(0);
         expect(lamp.x*w).toBeCloseTo(128);
         expect(lamp.glow[0]*w).toBeCloseTo(27,0);
@@ -125,12 +130,47 @@ describe('Local aperture measurement',()=>{
       }
       expect(scene.lights[0].pass).not.toBe(scene.lights[1].pass);
       const bindings={table:{entityId:'light.table'},read:{entityId:'light.read'},pane:{entityId:'cover.blind',type:'screen'}};
-      async function activate(preview:LocalPreview,scene:Scene) {
-        const payload={scene,bindings,passes};
+      async function activate(preview:LocalPreview,scene:Scene,design?:string) {
+        const payload={scene,bindings,passes,design};
         const {candidate}=await preview.transition(roomId,signal,'check',payload);
         await preview.transition(roomId,signal,'activate',{...payload,candidate});
       }
-      await activate(main,scene);
+      // Preparing styles must neither publish the scene nor move any
+      // openings. The checked candidate binds the chosen design too.
+      const edit=vi.fn(async ({prompt,input}:{prompt:string;input:Uint8Array})=>{
+        expect((await sharp(input).metadata()).format).toBe('jpeg');
+        if(!prompt.includes('high-fantasy'))return {status:429};
+        const name='public/hero/designs/art-previewfantasy.png';
+        return {image:await sharp(readFileSync(name)).resize(960).png().toBuffer()};
+      });
+      const provider={available:false,edit};
+      const designs=roomArtService({store,provider,mode:()=>'chatgpt',rooms:()=>[room],scene:()=>scene});
+      const request={confirmed:true,provider:'chatgpt',assets:[{roomId,assetId:asset,source:sourceSha256}],styles:['fantasy','paper']};
+      expect(designs.status().provider).toBeNull();
+      expect(()=>designs.start(request)).toThrow();
+      await expect(roomDesign(store,asset,'fantasy',false)).rejects.toMatchObject({status:404});
+      provider.available=true;
+      expect(()=>designs.start({...request,confirmed:false})).toThrow();
+      expect(()=>designs.start({...request,assets:[{...request.assets[0],source:'old'}]})).toThrow();
+      expect(edit).not.toHaveBeenCalled();
+      expect(designs.start(request).assets[0].pending).toEqual(['paper','fantasy']);
+      designs.start(request);
+      await designs.idle();
+      expect(designs.status().assets[0]).toMatchObject({ready:['fantasy'],pending:[],failed:['paper']});
+      expect(edit).toHaveBeenCalledTimes(2);
+      expect(edit.mock.calls[0][0].prompt).toContain('Corners of each glass pane');
+      designs.start({...request,styles:['fantasy']});
+      await designs.idle();
+      provider.available=false;
+      expect(await sharp(await roomDesign(store,asset,'fantasy',false)).metadata()).toMatchObject({width:scene.width,height:scene.height});
+      expect(await sharp(await roomDesign(store,asset,'fantasy',true)).metadata()).toMatchObject({width:384});
+      await expect(roomDesign(store,asset,'paper',true)).rejects.toMatchObject({status:404});
+      expect(edit).toHaveBeenCalledTimes(2);
+      const check={scene,bindings,passes,design:'fantasy'};
+      const {candidate}=await main.transition(roomId,signal,'check',check);
+      await expect(main.transition(roomId,signal,'activate',{...check,design:'paper',candidate})).rejects.toThrow();
+      expect(readScene(store,asset,roomId)).toBeNull();
+      await activate(main,scene,'fantasy');
       const loaded=await reopened.open(roomId,signal);
       expect(loaded.scene).toEqual(scene);
       expect(loaded.bindings).toEqual(bindings);
@@ -143,7 +183,12 @@ describe('Local aperture measurement',()=>{
       expect(fixed.lights[0].anchor?.target).toBeTruthy();
       expect(fixed.lights[1]).toEqual(scene.lights[1]);
       await activate(reopened,fixed);
-      expect(readScene(store,asset,roomId)).toMatchObject({scene:fixed,bindings});
+      expect(readScene(store,asset,roomId)).toMatchObject({scene:fixed,bindings,design:'fantasy'});
+      const latest=new LocalPreview(asset);
+      await latest.open(roomId,signal);
+      await latest.transition(roomId,signal,'restore');
+      expect(readScene(store,asset,roomId)).toMatchObject({scene,bindings,design:'fantasy'});
+      latest.files.release();
       const light=marker('table',point.x,point.y);
       const mark={id:light.id,x:light.x,y:light.y,radius:light.radius};
       const diffuse=await run({version:2,light:{...mark,opening:[.02,.028,0],direction:null}});
@@ -158,6 +203,10 @@ describe('Local aperture measurement',()=>{
       expect(legacy.scene.version).toBe(1);
       expect(legacy.anchor).toBeTruthy();
       await saveScene(store,asset,'legacy',{scene:legacy.scene,bindings:{table:bindings.table},passes:legacy.passes},aborted);
+      const upgraded=await run({version:2,roomId:'legacy',light:mark});
+      expect(upgraded.scene.version).toBe(2);
+      expect(upgraded.scene.lights[0].id).toBe(mark.id);
+      expect(upgraded.scene.lights[0].anchor).toBeTruthy();
       expect(readScene(store,asset,'legacy').scene).toEqual(legacy.scene);
     } finally {
       main.files.release();reopened.files.release();vi.unstubAllGlobals();

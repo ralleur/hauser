@@ -1,8 +1,8 @@
 # Installation and operation
 
-This tree targets the Hauser `v0.100.0` beta. Once its tag passes
+This tree targets the Hauser `v0.101.0` beta. Once its tag passes
 the release workflow, the release package uses
-`ghcr.io/ralleur/hauser:v0.100.0`. An explicit source-build overlay remains
+`ghcr.io/ralleur/hauser:v0.101.0`. An explicit source-build overlay remains
 available for development and source-level verification. Neither path comes with
 a support promise.
 
@@ -36,14 +36,15 @@ retain the previous App version. Protect backups like the original household.
    controls stay in place. Check the classic room first. A bundled picture
    or a photo on your own server works for the first light. Only use the test
    button when you intend to switch the real lamp.
-2. In room picture settings, choose **Try lighting on the current picture**.
-   Select a room with an assigned daylight picture in the library. Reuse
+2. In Settings, open **Room and exterior pictures**. Choose **Set up now**
+   next to a room with an assigned daylight picture. Reuse
    a position or tap the lamp and assign its device. Resolve overlapping groups.
    Lights without a marker remain available on their tiles.
-3. Preview day and night. **Check draft** leaves the current room in place.
+3. Preview day and night. **Continue to activation** leaves the current room in place.
    Close the assistant to cancel. **Enable for this room** changes just that
    room after confirmation. The preview sends no device commands.
-4. To undo, reopen the same assistant and confirm **Restore previous picture**.
+4. To undo, open the room, choose **Try lighting on the current picture**
+   and confirm **Restore previous picture**.
    This restores one previous assignment, including its light maps and device
    bindings. The classic variants, focus, regions and control positions stay
    intact. Check a lamp and the other rooms after reloading. A failed preview
@@ -60,6 +61,14 @@ For an optional illustration the server sends the photo and, depending on
 the step, derived pictures to the selected service (OpenAI or Cloudflare).
 Check the image for people and private details. Review each consent prompt
 before starting or retrying. Calls may cost money or count against a quota.
+
+**Art styles.** Connecting your ChatGPT subscription is the recommended way
+to create new illustrations. An OpenAI API key works too. Choose rooms and
+styles, review the number of pictures and confirm before sending the selected
+daylight pictures to OpenAI. You can close the dialog and check progress in
+**Room and exterior pictures**. Hold the palette to choose your rotation.
+Switching to manual setup keeps existing pictures and styles. The update
+itself never requests a new illustration.
 
 **Scope.** Start with a current desktop or mobile browser and the packaged
 Linux server. The renderer runs one job at a time. The reference test used

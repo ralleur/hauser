@@ -15,9 +15,14 @@ function opening(gray,w,h,lamp,automatic) {
   const seen=new Uint8Array(length),queue=new Int32Array(length);
   const seed=gray[cy*w+cx];
   let trial=0,best;
-  for(const delta of [24,36,52,76,108,148])for(const sign of [1,-1]) {
+  // On a painted shade the inside can be lighter than the ink outline
+  // AND darker than the surrounding wall. Both one-sided floods then leak.
+  // Only retry a missed opening, keeping existing successful fits stable.
+  for(const delta of [24,36,52,76,108,148])for(const sign of [1,-1])measure(delta,sign);
+  if(!best)for(const delta of [18,24,32,40])measure(delta,0);
+  function measure(delta,sign) {
     const threshold=seed+sign*delta;
-    if(threshold<=0 || threshold>=255)continue;
+    if(threshold<=0 || threshold>=255)return;
     ++trial;
     let n=1,sx=0,sy=0,xx=0,yy=0,xy=0,open=false;
     queue[0]=cy*w+cx;
@@ -33,9 +38,9 @@ function opening(gray,w,h,lamp,automatic) {
     function visit(index,j) {
       if(seen[j]===trial)return;
       seen[j]=trial;
-      if(sign*(gray[index]-threshold)<=0)queue[n++]=index;
+      if(sign ? sign*(gray[index]-threshold)<=0 : Math.abs(gray[index]-seed)<=delta)queue[n++]=index;
     }
-    if(open||n<28)continue;
+    if(open||n<28)return;
     // The covariance of a filled ellipse is one quarter of its squared
     // radii. Factor the cross term into the renderer's vertical shear.
     const dx=sx/n,dy=sy/n,vx=xx/n-dx*dx,cov=xy/n-dx*dy;
@@ -43,7 +48,7 @@ function opening(gray,w,h,lamp,automatic) {
     if(!(a>Math.max(3,rx*(automatic?.25:.55)) && a<extent && b>1.3
       && b<a*.65 && b>a*.06 && Math.abs(shear)<.8 && n>Math.PI*a*b*.84
       && (automatic || b>ry*.4 && b<ry*1.8)
-      && Math.hypot((dx-.5)/a,(dy-.5-shear*(dx-.5))/b)<.8))continue;
+      && Math.hypot((dx-.5)/a,(dy-.5-shear*(dx-.5))/b)<.8))return;
     // Area alone also accepts rectangles. Count actual pixels outside the
     // fitted rim and penalise gaps caused by reflections or a broken edge.
     let outside=0;
@@ -65,7 +70,15 @@ export async function fitApertures(scene,master,sharp,automatic=false) {
   const {data:gray,info:{width,height}}=await sharp(master).removeAlpha().greyscale().raw().toBuffer({resolveWithObject:true});
   if(width!==scene.width || height!==scene.height)throw Error('master');
   for(const lamp of lamps) {
-    const fit=opening(gray,width,height,lamp,automatic);
+    let fit=opening(gray,width,height,lamp,automatic);
+    // A legacy ceiling pin often marked the shade centre. Check immediately
+    // below it for a shallow, centred opening before treating it as a globe.
+    if(!fit && automatic && lamp.direction===null && lamp.y<.2) {
+      const probe={...lamp,y:lamp.y+.85*lamp.radius*width/height};
+      const rim=opening(gray,width,height,probe,true);
+      if(rim && rim.b*height<rim.a*width*.4 && Math.abs(rim.x-lamp.x)<rim.a*.4 &&
+        rim.y>lamp.y && rim.y-lamp.y<1.6*lamp.radius*width/height)fit=rim;
+    }
     if(!fit)continue;
     lamp.x=fit.x;lamp.y=fit.y;
     lamp.glow[0]=fit.a;lamp.glow[1]=fit.b;lamp.glow[2]=fit.shear;

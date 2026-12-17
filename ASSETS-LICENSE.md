@@ -12,7 +12,7 @@ The following paths are licensed under
 
 | Path | Content |
 |---|---|
-| `app/public/hero/` | Room illustrations, `regions.json` with the areas detected in them, and `scene-*` thumbnails and precomputed light maps for the demo |
+| `app/public/hero/` | Room illustrations, `regions.json` with the areas detected in them, `designs/` with the room prints, textures, material sheets and transition masks, and `scene-*` thumbnails and precomputed light maps for the demo |
 | `app/public/rooms/` | Room thumbnails |
 | `app/public/energy/` | Energy background artwork |
 | `app/public/notes/` | Notes background artwork |
