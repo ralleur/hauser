@@ -2590,6 +2590,8 @@
   "design_review": "Revisar selección",
   "scene_upgrade": "Probar la nueva iluminación",
   "scene_upgrade_hint": "Hauser calcula la iluminación localmente a partir de la imagen de tu habitación. La vista previa no controla tus dispositivos.",
+  "scene_light_scale": "Resplandor en las imágenes de las habitaciones",
+  "scene_light_scale_hint": "Se aplica a todas las habitaciones de este dispositivo. Las luces reales no cambian.",
   "scene_new_light": "Nueva iluminación",
   "scene_preparing": "Preparando la vista previa de la iluminación…",
   "scene_continue": "Continuar a la activación",

@@ -13,7 +13,7 @@ import { simulation } from '../../state/simulation.svelte.ts';
 import { outdoor, sceneWeather } from '../../state/weather.svelte.ts';
 import { settingsValues } from '../../state/settings.svelte.ts';
 import { resolvedWeatherCondition } from '../../state/hero-weather.ts';
-import { validScene, type Scene, type Bindings, type Weather } from './model.ts';
+import { validScene, withWindowFrames, type Scene, type Bindings, type Weather } from './model.ts';
 import { overlaps, project, savedBindings, type Candidate } from './link.ts';
 
 export const studioEnabled=import.meta.env.DEV && import.meta.env.ROOM_SCENE===true;
@@ -70,6 +70,7 @@ function remember(record:RecordData) {
   if(record.version!==1)throw Error('invalid scene record');
   if(record.scene) {
     if(!validScene(record.scene))throw Error('invalid scene');
+    record.scene=withWindowFrames(record.scene);
     registerFiles(record.assetId,record.scene,record.tiles);
   }
   if(delivered.get(record.roomId)?.revision!==record.revision)delivered.set(record.roomId,record);
@@ -207,7 +208,7 @@ function localSelection(room:string,master?:string,revision?:string):Selection|n
     // A previous workshop sample must not mask a newly calibrated edition.
     // Keep uploaded rooms and their corrections independent of demo updates.
     if(saved.sample && sample && saved.baseRevision!==sample.revision)return fallback;
-    return {...saved,bindings:savedBindings(saved.scene,saved.bindings)};
+    return {...saved,scene:withWindowFrames(saved.scene),bindings:savedBindings(saved.scene,saved.bindings)};
   } catch {return fallback;}
 }
 export function activate(room:string, scene:Scene|null, draft:Bindings={},sample?:boolean,upgrade=false) {

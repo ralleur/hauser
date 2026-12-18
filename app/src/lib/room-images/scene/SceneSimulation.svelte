@@ -122,7 +122,7 @@
           <input class="sim-slider" type="range" aria-label={label+' '+m.dev_brightness()} value={power.level}
             oninput={e=>draft().lights[lamp.id]={...power,level:e.currentTarget.valueAsNumber}}/>
           <input class="sim-slider" type="range" aria-label={label+' '+m.dev_color_temp()} min="2000" max="6500" step="100" value={power.kelvin}
-            oninput={e=>draft().lights[lamp.id]={...power,kelvin:e.currentTarget.valueAsNumber}}/>
+            oninput={e=>draft().lights[lamp.id]={level:power.level,kelvin:e.currentTarget.valueAsNumber}}/>
         </div>
       {/each}
     </details>

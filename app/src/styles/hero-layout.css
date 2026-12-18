@@ -150,7 +150,7 @@
   transition: opacity var(--duration-dusk) var(--ease-in-out);
 }
 .immersion-light.is-on {
-  opacity: max(var(--lamp-glow-min-strength), var(--light-opacity));
+  opacity: calc(max(var(--lamp-glow-min-strength), var(--light-opacity)) * var(--room-light-scale, 1));
   transition: opacity var(--duration-enter) var(--ease-out);
 }
 

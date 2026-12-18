@@ -119,7 +119,9 @@ function loadStandbyMinutes(): number | null {
   return Number.isFinite(parsed) ? clampStandbyMinutes(parsed) : STANDBY_DEFAULT_MINUTES;
 }
 
+const storedRoomLight = Number(lsGet('hmi:room-light-scale') ?? 100);
 export const settingsValues = $state({
+  roomLightScale: Number.isFinite(storedRoomLight) ? Math.min(200, Math.max(0, storedRoomLight)) : 100,
   demoMode: IS_DEMO || lsGet('hmi:backend') === 'fake',
   haUrl: lsGet('hmi:ha-url') ?? '',
   jellyfinUrl: lsGet('hmi:jf-url') ?? '',
@@ -258,6 +260,11 @@ export function setPresenceGreeting(on: boolean): void {
    Das Wetter zieht über den Lockscreen und ist deshalb an — dort ist es eine
    Wandtafel, kein Innenraum. Das Mitdimmen mit dem Raumlicht braucht einen
    Sensor und bleibt aus, bis es jemand einschaltet. Beides gerätelokal. */
+export function setRoomLightScale(percent: number): void {
+  settingsValues.roomLightScale = Math.min(200, Math.max(0, percent));
+  lsSet('hmi:room-light-scale', String(settingsValues.roomLightScale));
+}
+
 export function setAmbientWeather(on: boolean): void {
   settingsValues.ambientWeather = on;
   lsSet('hmi:ambient-weather', on ? null : 'off');

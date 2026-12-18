@@ -198,7 +198,7 @@ const ALL_SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   ...(ROOM_IMAGE_WIZARD_ENABLED && !IS_DEMO ? [{
     id: 'room-image-wizard', needsServer: true, section: 'rooms-devices' as const,
     get label() { return m.settings_entry_room_image_wizard_label(); },
-    keywords: ['raumbild', 'raumfoto', 'openai', 'hintergrund', 'bild', 'wizard', 'generieren'],
+    keywords: ['raumbild', 'raumfoto', 'openai', 'hintergrund', 'bild', 'wizard', 'generieren', 'lichtschein', 'helligkeit', 'kalibrieren'],
   }] : []),
   { id: 'central-climate', section: 'rooms-devices', get label() { return m.central_climate_settings_title(); },
     keywords: ['temperatur', 'klima', 'räume', 'delta', 'thermostat', 'heizung'] },

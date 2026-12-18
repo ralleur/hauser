@@ -4,9 +4,9 @@
   import { m } from '../../../paraglide/messages.js';
   import { untrack } from 'svelte';
   import RoomObjectEditor from '../../components/settings/RoomObjectEditor.svelte';
-  import { rectangle, type Point } from '../object-shapes.ts';
+  import type { Point } from '../object-shapes.ts';
   import { assetURL } from './render.ts';
-  import { indirect, stripPath, lampPlacement, type Scene, type Lamp, type Surface, type Bindings } from './model.ts';
+  import { indirect, stripPath, lampPlacement, windowFrame, type Scene, type Lamp, type Surface, type Bindings } from './model.ts';
   import type { RoomImageRegion } from '../../state/room-image-library-client.ts';
   import { aim, clamp, lightProfile, mounts, place, type Mount } from './mounting.ts';
   import { devicesIn } from './state.svelte.ts';
@@ -81,10 +81,6 @@
     return lamp.x<neighbor.x || lamp.x===neighbor.x && lamp.id<neighbor.id ? 'left' : 'right';
   }
   type Region=RoomImageRegion & {id?:string};
-  const full=(points:Point[])=>{
-    const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
-    return rectangle({x:Math.min(...xs),y:Math.min(...ys)},{x:Math.max(...xs),y:Math.max(...ys)});
-  };
   const regions=$derived<Region[]>(mode==='surfaces'
     ? draft.surfaces.filter(o=>['seating','table','floor'].includes(o.kind)).map(o=>({kind:o.kind as Region['kind'],points:o.points,id:o.id}))
     : draft.windows.map(o=>({kind:'window',points:mode==='frame'?o.frame:o.visible[0],id:o.id})));
@@ -99,7 +95,7 @@
     } else {
       draft.windows=list.map(r=>{
         const prior=draft.windows.find(w=>w.id===r.id);
-        const frame=r.points.length===4?r.points:full(r.points);
+        const frame=r.points.length===4?r.points:windowFrame(r.points);
         if(!prior)return {id:'w-'+defaultUuid(),frame,visible:[r.points],holes:[]};
         return mode==='frame'?{...prior,frame}:{...prior,visible:[r.points,...prior.visible.slice(1)]};
       });

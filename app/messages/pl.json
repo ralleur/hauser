@@ -2590,6 +2590,8 @@
   "design_review": "Sprawdź wybór",
   "scene_upgrade": "Wypróbuj nowe oświetlenie",
   "scene_upgrade_hint": "Hauser oblicza oświetlenie lokalnie na podstawie obrazu pokoju. Podgląd nie steruje urządzeniami.",
+  "scene_light_scale": "Blask lamp na obrazach pokoi",
+  "scene_light_scale_hint": "Dotyczy wszystkich pokoi na tym urządzeniu. Nie zmienia ustawień samych lamp.",
   "scene_new_light": "Nowe oświetlenie",
   "scene_preparing": "Przygotowywanie podglądu oświetlenia…",
   "scene_continue": "Przejdź do aktywacji",

@@ -2590,6 +2590,8 @@
   "design_review": "Verifica selezione",
   "scene_upgrade": "Prova la nuova illuminazione",
   "scene_upgrade_hint": "Hauser calcola la luce localmente a partire dall’immagine della stanza. L’anteprima non aziona i dispositivi.",
+  "scene_light_scale": "Bagliore nelle immagini delle stanze",
+  "scene_light_scale_hint": "Vale per tutte le stanze su questo dispositivo. Le luci reali restano invariate.",
   "scene_new_light": "Nuova illuminazione",
   "scene_preparing": "Preparazione dell’anteprima della luce…",
   "scene_continue": "Prosegui con l’attivazione",

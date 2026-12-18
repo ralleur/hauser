@@ -4,6 +4,7 @@
   import type { Scene, Frame } from './model.ts';
   import { loadRenderer, type TileKey } from './render.ts';
   import { glass } from './glass.ts';
+  import { settingsValues } from '../../state/settings.svelte.ts';
   import { art, artPlayer, printedScene, readyStyles, type ArtStyle } from './art.svelte.ts';
   let { scene, frame, onready, onlayout, children, tile, artMaster, asset, design, previewStyle, onstyle, paused=false }: {
     asset?:string; design?:ArtStyle; previewStyle?:ArtStyle; onstyle?:(ok:boolean)=>void;
@@ -60,6 +61,9 @@
     // change before showing the tile again, including its window overlay.
     if(!frame){suspended=true;return;}
     const current=$state.snapshot(frame);
+    // Scale only the private render frame. The simulated and real dimmers keep their values.
+    const scale=settingsValues.roomLightScale/100;
+    if(scale!==1)for(const lamp of Object.values(current.lights))lamp.level*=scale;
     const renderer=painter, windows=paint, drawGlass=windows.draw;
     const first=suspended||!untrack(()=>ready);
     suspended=false;

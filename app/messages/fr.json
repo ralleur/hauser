@@ -2590,6 +2590,8 @@
   "design_review": "Vérifier la sélection",
   "scene_upgrade": "Essayer le nouvel éclairage",
   "scene_upgrade_hint": "Hauser calcule l’éclairage localement à partir de l’image de la pièce. L’aperçu ne commande aucun appareil.",
+  "scene_light_scale": "Éclat des lumières sur les images",
+  "scene_light_scale_hint": "Ce réglage s’applique à toutes les pièces sur cet appareil. Les lampes ne changent pas.",
   "scene_new_light": "Nouvel éclairage",
   "scene_preparing": "Préparation de l’aperçu de l’éclairage…",
   "scene_continue": "Passer à l’activation",

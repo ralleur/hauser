@@ -87,6 +87,7 @@ export function project(scene:Scene, bindings:Bindings, read:(id:string)=>unknow
     const id=bindings[l.id]?.entityId;
     const v=id ? value(id) as LightValue|undefined : undefined;
     result.lights[l.id]={level:v?.on ? v.brightness??100 : 0,kelvin:v?.colorTemp??l.kelvin};
+    if(v?.color && /^#[0-9a-f]{6}$/i.test(v.color))result.lights[l.id].color=v.color;
   }
   return result;
 }

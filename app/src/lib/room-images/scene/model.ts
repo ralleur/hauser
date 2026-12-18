@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { validShape, type Point } from '../object-shapes.ts';
+import { rectangle, validShape, type Point } from '../object-shapes.ts';
 import { polygonArea } from '../window-polygon.ts';
 
 export type Fabric = 'none' | 'roll' | 'screen';
@@ -61,7 +61,7 @@ export interface Scene {
 }
 export interface Binding { entityId: string; type?: Fabric }
 export type Bindings = Record<string, Binding>;
-export interface Power { level: number; kelvin: number }
+export interface Power { level: number; kelvin: number; color?: string }
 export interface Frame {
   sky: Weather;
   intensity: number;
@@ -92,6 +92,49 @@ export function hem([tl, tr, br, bl]: Point[], pct: number): Point[] {
     x: a.x + (b.x - a.x) * pct / 100, y: a.y + (b.y - a.y) * pct / 100,
   });
   return [edge(tl, bl), edge(tr, br)];
+}
+
+// Older weather regions supplied a silhouette and its axis-aligned bounds.
+// Recover the rails from long outer edges, extending them past occlusions
+// (e.g. a chair in front of the sill). The silhouette still clips the result.
+export function windowFrame(points: Point[], saved?: Point[]): Point[] {
+  const xs=points.map(p=>p.x), ys=points.map(p=>p.y);
+  const box=rectangle({x:Math.min(...xs),y:Math.min(...ys)},{x:Math.max(...xs),y:Math.max(...ys)});
+  if(saved && saved.some((p,i)=>p.x!==box[i].x || p.y!==box[i].y))return saved;
+  const fallback=saved??box;
+  const {x,y}=box[0], w=box[2].x-x, h=box[2].y-y;
+  if(points.length<4 || !w || !h)return fallback;
+  const unit=points.map(p=>({x:(p.x-x)/w,y:(p.y-y)/h}));
+  function side(u:'x'|'y',v:'x'|'y',far:boolean) {
+    let best={slope:0,offset:far?1:0};
+    let span=1/3;
+    for(const [i,a] of unit.entries()){
+      const b=unit[(i+1)%unit.length], distance=b[u]-a[u];
+      if(Math.abs(distance)<span)continue;
+      const slope=(b[v]-a[v])/distance;
+      if(Math.abs(slope)>.6)continue;
+      const offsets=unit.map(p=>p[v]-slope*p[u]);
+      const offset=far?Math.max(...offsets):Math.min(...offsets);
+      // Ignore interior cuts. Shift small tracing errors out to the glass edge.
+      if(Math.abs(offsets[i]-offset)>.02)continue;
+      best={slope,offset};span=Math.abs(distance);
+    }
+    return best;
+  }
+  const top=side('x','y',false),bottom=side('x','y',true);
+  const left=side('y','x',false),right=side('y','x',true);
+  function corner(a:typeof top,b:typeof left) {
+    const u=(b.offset+b.slope*a.offset)/(1-b.slope*a.slope);
+    return {x:x+w*u,y:y+h*(a.offset+a.slope*u)};
+  }
+  const frame=[corner(top,left),corner(top,right),corner(bottom,right),corner(bottom,left)];
+  const [tl,tr,br,bl]=frame;
+  return tl.x<tr.x && bl.x<br.x && tl.y<bl.y && tr.y<br.y && validShape(frame) ? frame : fallback;
+}
+
+export function withWindowFrames(scene:Scene):Scene {
+  return {...scene,windows:scene.windows.map(p=>p.visible.length===1
+    ? {...p,frame:windowFrame(p.visible[0],p.frame)} : p)};
 }
 
 const inRange = (x: number, min: number, max: number) => Number.isFinite(x) && x >= min && x <= max;
@@ -220,7 +263,11 @@ export function initialFrame(scene: Scene, example: boolean): Frame {
   };
 }
 
-export function color({level, kelvin}: Power, day = false) {
+export function color({level, kelvin, color}: Power, day = false) {
+  // HA reports sRGB separately from the dimmer. The light maps mix linear energy.
+  if (!day && color) {
+    return [1,3,5].map(i => (parseInt(color.slice(i,i+2),16)/255)**2.2 * level/100);
+  }
   const k = (Math.max(2000,Math.min(6500,kelvin))-2000)/4500;
   return [1.38-.50*k,.47+.51*k,.105+.965*k*k].map(x => (day ? .64+.36*x : x)*level/100);
 }

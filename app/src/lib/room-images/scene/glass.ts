@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ArtStyle } from './art.svelte.ts';
 import { lampStamp, stampLight } from './art-light.ts';
-import { color, daylight, hem, stripPath, type Frame, type Scene } from './model.ts';
+import { color, daylight, hem, stripPath, type Frame, type Power, type Scene } from './model.ts';
 import { shadeExposure, type WindowLight } from './render.ts';
 import { parseDurationMs, tokenEasing, tokenDuration } from '../../motion/index.ts';
 import type { Point } from '../object-shapes.ts';
@@ -39,7 +39,7 @@ export function glass(canvas:HTMLCanvasElement,scene:Scene,field?:WindowLight,ar
   protectFixtures();
   // Tracks belong to the displayed room, never the device state. Echoes and
   // changes to other lamps must not restart a switch that is still fading.
-  const fades=new Map<number,{start:number;duration:number;level:number;kelvin:number;from:number}>();
+  const fades=new Map<number,{start:number;duration:number;power:Power;from:number}>();
   let latest:Frame, revealing=false, revision=0;
   function sample(frame:Frame,now:number) {
     if(!fades.size)return {shown:frame,progress:undefined};
@@ -52,8 +52,8 @@ export function glass(canvas:HTMLCanvasElement,scene:Scene,field?:WindowLight,ar
       // of the quicker rise in brightness. Preserve colour while cooling.
       const on=power.level>0;
       const light=on?1-(1-t)**4:t*t*(3-2*t);
-      const level=f.level+(power.level-f.level)*light;
-      shown.lights[id]={level,kelvin:on?power.kelvin:f.kelvin};
+      const level=f.power.level+(power.level-f.power.level)*light;
+      shown.lights[id]={...(on?power:f.power),level};
       progress[k]=f.from+(Number(on)-f.from)*(on?t*(2-t):light);
     }
     return {shown,progress};
@@ -69,9 +69,8 @@ export function glass(canvas:HTMLCanvasElement,scene:Scene,field?:WindowLight,ar
       const duration=on?tokenDuration(canvas,'enter'):parseDurationMs(getComputedStyle(canvas).getPropertyValue('--duration-dusk'));
       if(!duration){fades.delete(k);return;}
       if(!transition||on)transition={duration,easing:tokenEasing(canvas,on?'out':'in-out')};
-      const {level,kelvin}=previous.shown.lights[id];
       const from=fades.has(k)?previous.progress![k]:Number(!on);
-      fades.set(k,{start:now,duration,level,kelvin,from});
+      fades.set(k,{start:now,duration,power:previous.shown.lights[id],from});
     });
     return transition;
   }
@@ -312,12 +311,16 @@ function overlay(canvas:HTMLCanvasElement,scene:Scene,w:number,h:number,art:ArtS
         const open=Math.min(1,Math.max(0,i-packed));
         if(open>0) {
           const count=Math.max(2,Math.round((b.x-a.x)*w/(unit*.95)));
-          const dx=(b.x-a.x)*w/count,dy=(b.y-a.y)*h/count;
-          const size=unit*.078*open;
+          // Equal spacing on the shutter becomes tighter on the far jamb.
+          const left=bl.y-tl.y,right=br.y-tr.y;
+          const project=(u:number)=>u*left/((1-u)*right+u*left);
           for(let j=1;j<count-1;j++){
-            const sx=a.x*w+(j+.24)*dx,sy=a.y*h+(j+.24)*dy;
-            slots.moveTo(sx,sy-size);slots.lineTo(sx+dx*.52,sy+dy*.52-size);
-            slots.lineTo(sx+dx*.52,sy+dy*.52+size);slots.lineTo(sx,sy+size);slots.closePath();
+            const start=project((j+.24)/count),end=project((j+.76)/count);
+            const sx=(a.x+(b.x-a.x)*start)*w,sy=(a.y+(b.y-a.y)*start)*h;
+            const ex=(a.x+(b.x-a.x)*end)*w,ey=(a.y+(b.y-a.y)*end)*h;
+            const size=unit*.078*open*(left+(right-left)*start)*h/depth;
+            slots.moveTo(sx,sy-size);slots.lineTo(ex,ey-size);
+            slots.lineTo(ex,ey+size);slots.lineTo(sx,sy+size);slots.closePath();
           }
         }
       }
@@ -436,10 +439,10 @@ function overlay(canvas:HTMLCanvasElement,scene:Scene,w:number,h:number,art:ArtS
     for(const {id,path} of rails){
       const power=frame.lights[id];
       if(!power.level)continue;
-      const rgb=color({...power,level:100}).map(k=>Math.round(255*Math.min(1,Math.sqrt(k))));
+      const rgb=color({...power,level:100}).map(k=>Math.round(255*Math.min(1,k**(power.color?1/2.2:.5))));
       const ink=(alpha:number)=>'rgba('+rgb.join(',')+','+alpha+')';
       c.save();
-      c.globalAlpha=power.level/100;
+      c.globalAlpha=Math.min(1,power.level/100);
       const depth=w*.082;
       const wash=c.createLinearGradient(0,0,0,depth);
       wash.addColorStop(0,ink(.75));wash.addColorStop(.045,ink(.44));

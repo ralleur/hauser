@@ -2590,6 +2590,8 @@
   "design_review": "Selectie controleren",
   "scene_upgrade": "Nieuwe verlichting proberen",
   "scene_upgrade_hint": "Hauser berekent de verlichting lokaal op basis van je kamerafbeelding. Het voorbeeld bedient geen apparaten.",
+  "scene_light_scale": "Lichtgloed op kamerafbeeldingen",
+  "scene_light_scale_hint": "Geldt voor alle kamers op dit apparaat. De lampen zelf blijven ongewijzigd.",
   "scene_new_light": "Nieuwe verlichting",
   "scene_preparing": "Lichtvoorbeeld voorbereiden…",
   "scene_continue": "Door naar activeren",

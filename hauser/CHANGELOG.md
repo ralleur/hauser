@@ -1,3 +1,10 @@
+## 0.101.1 - 2026-12-18
+
+- Room pictures once again show the colour or white temperature reported by your lights.
+- Adjust **Light glow in room pictures** in the preview or under **Settings → Room and exterior pictures**. This changes the glow in all rooms on this device without dimming the actual lights.
+- Blinds follow angled window edges more closely, including in existing pictures with a suitable window outline.
+- Back up before updating. Keep the web port on a trusted LAN. See the App documentation for requirements and recovery.
+
 ## 0.101.0 - 2026-12-17
 
 - **Room and exterior pictures** shows the current mode, the next step for each room and progress while art styles are being drawn.

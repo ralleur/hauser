@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { indirect, validScene, type Scene, type Bindings } from './model.ts';
+import { indirect, validScene, windowFrame, withWindowFrames, type Scene, type Bindings } from './model.ts';
 import { localScene } from './mounting.ts';
 import { hash, PreviewFiles, registerExample, registerFiles, studioURL } from './assets.ts';
 import { roomImageAssetUrl } from '../../components/room-hero-assets.ts';
 import { savedBindings } from './link.ts';
 import { loadRoomRegionsOnce, roomRegions } from '../../state/room-regions.svelte.ts';
-import { rectangle, validShape } from '../object-shapes.ts';
+import { validShape } from '../object-shapes.ts';
 import type { RoomImageRegion } from '../../state/room-image-library-client.ts';
 import type { ImmersionLightPlacement } from '../../state/immersion-light.ts';
 
@@ -36,7 +36,7 @@ export class LocalPreview {
     if(record?.scene) {
       if(!validScene(record.scene))throw Error('scene');
       registerFiles(this.assetId,record.scene,record.tiles);
-      this.before={scene:record.scene as Scene,bindings:savedBindings(record.scene,record.bindings)};
+      this.before={scene:withWindowFrames(record.scene),bindings:savedBindings(record.scene,record.bindings)};
       return this.before;
     }
     // Before the first mark the full AVIF supplies the editor coordinates.
@@ -51,8 +51,7 @@ export class LocalPreview {
     signal.throwIfAborted();
     if(roomRegions(room,'window').length) {
       scene.windows=roomRegions(room,'window').filter(r=>validShape(r.points)).slice(0,24).map(({points},i)=>{
-        const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
-        const frame=rectangle({x:Math.min(...xs),y:Math.min(...ys)},{x:Math.max(...xs),y:Math.max(...ys)});
+        const frame=windowFrame(points);
         return {id:'w-'+i,frame,visible:[points.map(({x,y})=>({x,y}))],holes:[]};
       });
     }
@@ -151,13 +150,12 @@ export async function analyze(file:Blob,signal:AbortSignal,regions:RoomImageRegi
   if(scene.version===2)return {scene,closed:Boolean(closed),ms:Number(ms)};
   const glass=regions.filter(o=>o.kind==='window'&&validShape(o.points));
   if(glass.length)scene.windows=await Promise.all(glass.map(async ({points})=>{
-    const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
     const bytes=new TextEncoder().encode(JSON.stringify([scene.master,points]));
     // On HTTP panels this is just a contour identifier within one master.
     const id=crypto.subtle
       ? 'w-'+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)).slice(0,12),n=>n.toString(16).padStart(2,'0')).join('')
       : 'w-'+(bytes.reduce((h,n)=>Math.imul(h^n,16777619),2166136261)>>>0).toString(16);
-    return {id,frame:points.length===4 ? points : rectangle({x:Math.min(...xs),y:Math.min(...ys)},{x:Math.max(...xs),y:Math.max(...ys)}),visible:[points],holes:[]};
+    return {id,frame:windowFrame(points),visible:[points],holes:[]};
   }));
   for (const kind of ['table','seating','floor'] as const) {
     const found=regions.filter(o=>o.kind===kind&&validShape(o.points));

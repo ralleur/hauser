@@ -3,6 +3,18 @@
 All notable user-visible changes to Hauser are documented here. The project uses
 Semantic Versioning for its public release line.
 
+## [0.101.1] - 2026-12-18
+
+### Room lighting and blinds
+
+- The glow in your room picture follows the colour or white temperature
+  reported by each light again.
+- Adjust **Light glow in room pictures** in the lighting preview or under
+  **Settings → Room and exterior pictures**. The setting applies to all rooms
+  on this device. It leaves the brightness of your actual lights unchanged.
+- Blinds follow the perspective of angled windows more closely. Existing
+  pictures benefit when the marked opening shows the window edges.
+
 ## [0.101.0] - 2026-12-17
 
 ### Room pictures, lighting and art styles

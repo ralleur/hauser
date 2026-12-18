@@ -2590,6 +2590,8 @@
   "design_review": "Rever seleção",
   "scene_upgrade": "Experimentar a nova iluminação",
   "scene_upgrade_hint": "O Hauser calcula a iluminação localmente a partir da imagem da divisão. A pré-visualização não controla os dispositivos.",
+  "scene_light_scale": "Brilho das luzes nas imagens das divisões",
+  "scene_light_scale_hint": "Aplica-se a todas as divisões neste dispositivo. As lâmpadas mantêm-se inalteradas.",
   "scene_new_light": "Nova iluminação",
   "scene_preparing": "A preparar a pré-visualização da iluminação…",
   "scene_continue": "Avançar para a ativação",

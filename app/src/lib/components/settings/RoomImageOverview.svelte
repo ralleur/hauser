@@ -15,6 +15,7 @@
   import { energyAssetUrl } from '../energy-hero-assets.ts';
   import RoomImageEditorDialog from './RoomImageEditorDialog.svelte';
   import RoomImageLibrary from './RoomImageLibrary.svelte';
+  import RoomLightScale from './RoomLightScale.svelte';
   import RoomImageWizard from './RoomImageWizard.svelte';
   import { needsLighting } from '../../room-images/scene/model.ts';
   import { canPreviewRoom, followScene, selection, studioEnabled } from '../../room-images/scene/state.svelte.ts';
@@ -126,6 +127,7 @@
       onassigned={nextRoom} onclose={()=>batchOpen=false}/>
   {/key}
 {/if}
+<RoomLightScale />
 <div class="image-overview" class:workshop={guided} data-setting-id={guided?undefined:'room-image-wizard'}>
   {#each targets as room}
     {@const row=rooms.find(item=>item.id===room.id)}

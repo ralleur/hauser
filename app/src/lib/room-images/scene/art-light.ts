@@ -21,7 +21,7 @@ export function lampStamp(l:Lamp){
   const fit = spot && l.glow
     ? [l.glow[0]/(type===2?.31:.46),l.glow[1]/(type===2?.06:.07),l.glow[2]]
     : [0,0,0];
-  return {x:l.x,y:l.y,type,reach,fit};
+  return {x:l.x,y:l.y,type,reach,fit,tint:undefined as {color:string;cell:HTMLCanvasElement}|undefined};
 }
 
 // Each reveal is local to the emitter. The opening and the lamp itself stay
@@ -85,7 +85,8 @@ export function stampLight(c:CanvasRenderingContext2D,sheet:HTMLCanvasElement,
   stamps:ReturnType<typeof lampStamp>[],scene:Scene,frame:Frame,art:ArtStyle,progress?:number[]){
   const cell=sheet.width/3;
   stamps.forEach(({x,y,type,reach,fit},k)=>{
-    const alpha=frame.lights[scene.lights[k].id].level/100;
+    const {level,color}=frame.lights[scene.lights[k].id];
+    const alpha=Math.min(1,level/100);
     if(type<0||!alpha)return;
     const r=reach*c.canvas.width;
     c.save();
@@ -96,7 +97,21 @@ export function stampLight(c:CanvasRenderingContext2D,sheet:HTMLCanvasElement,
       if(type===2)c.rotate(-22*Math.PI/180);
     } else c.scale(r,r);
     reveal(c,art,progress?.[k]??1,type===0||type===3);
-    c.drawImage(sheet,type%3*cell,Math.floor(type/3)*cell,cell,cell,-1,-1,2,2);
+    const sx=type%3*cell,sy=Math.floor(type/3)*cell;
+    if(color){
+      // Reuse the tinted aperture while the weather or switch is moving.
+      if(stamps[k].tint?.color!==color){
+        const tile=document.createElement('canvas');
+        tile.width=tile.height=cell;
+        const ctx=tile.getContext('2d')!;
+        ctx.drawImage(sheet,sx,sy,cell,cell,0,0,cell,cell);
+        ctx.globalCompositeOperation='source-in';
+        ctx.fillStyle=color;
+        ctx.fillRect(0,0,cell,cell);
+        stamps[k].tint={color,cell:tile};
+      }
+      c.drawImage(stamps[k].tint!.cell,-1,-1,2,2);
+    }else c.drawImage(sheet,sx,sy,cell,cell,-1,-1,2,2);
     c.restore();
   });
 }

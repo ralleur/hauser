@@ -2590,6 +2590,8 @@
   "design_review": "Review selection",
   "scene_upgrade": "Try new lighting",
   "scene_upgrade_hint": "Hauser calculates the lighting locally from your room picture. The preview leaves your devices unchanged.",
+  "scene_light_scale": "Light glow in room pictures",
+  "scene_light_scale_hint": "Applies to all rooms on this device. Your actual lights stay unchanged.",
   "scene_new_light": "New lighting",
   "scene_preparing": "Preparing lighting preview…",
   "scene_continue": "Continue to activation",

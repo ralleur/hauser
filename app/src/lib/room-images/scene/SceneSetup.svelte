@@ -16,6 +16,7 @@
   import { assetURL } from './render.ts';
   import SceneEditor from './SceneEditor.svelte';
   import SceneView from './SceneView.svelte';
+  import RoomLightScale from '../../components/settings/RoomLightScale.svelte';
 
   let { roomId, roomName, upgrade=false, previewStyle, analyzeCurrent=false, original=null, prepared, onapply, onpreview, onchanged, changing=$bindable(false), single=false, correct=false, start='light', oncancel }: {
     roomName?:string; upgrade?:boolean; previewStyle?:ArtStyle; onchanged?:(restored:boolean)=>void; changing?:boolean;
@@ -52,8 +53,11 @@
     const frame=initialFrame(s,false);
     frame.sky='clear';
     frame.day.level=view==='day'?100:12;
-    if(view==='on')for(const [id,power] of Object.entries(frame.lights))
-      if(!solo || links[id]?.entityId===solo)power.level=100;
+    if(view==='on'){
+      const live=liveFrame(roomId,s,links);
+      for(const id of Object.keys(frame.lights))
+        if(!solo || links[id]?.entityId===solo)frame.lights[id]={...live.lights[id],level:100};
+    }
     for(const [id,shade] of Object.entries(frame.shades)) {
       shade.type=links[id]?.type??'none';
       shade.closed=closed;
@@ -267,6 +271,7 @@
     </div>
     </div>
     </div>
+    {#if !activation && scene.lights.length}<RoomLightScale />{/if}
     {#if local && !activation && view!=='live' && scene.windows.some(w=>bindings[w.id]?.type!=='none')}
       <label class="line">{m.studio_shades()}
         <input type="range" min="0" max="100" bind:value={closed} />{closed} %

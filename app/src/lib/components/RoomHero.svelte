@@ -23,6 +23,7 @@
   import { inDuskBand } from '../state/dusk.ts';
   import { heroParallax } from '../state/hero-parallax.svelte.ts';
   import { simulation } from '../state/simulation.svelte.ts';
+  import { settingsValues } from '../state/settings.svelte.ts';
   import {
     loadRoomHero,
     resolveRoomHero,
@@ -313,7 +314,8 @@
        nicht im Compositor blenden, er rastert beim Nachdimmen das ganze
        Vollbild mit allen Verläufen in jedem Frame neu. Ein SVG-Wurzelelement
        je Licht blendet dagegen als Ebene. Geometrie und Verläufe sind dieselben. -->
-  <div class="immersion-light-layer" class:is-visible={showImmersion} class:is-day={!nightImage}>
+  <div class="immersion-light-layer" class:is-visible={showImmersion} class:is-day={!nightImage}
+       style:--room-light-scale={settingsValues.roomLightScale / 100}>
     <div class="hero-image-space" style:--hero-focus-x={focus.x} style:--hero-focus-y={focus.y}>
     {#each renderedLights as light, index (light.device.entityId)}
       <svg class="immersion-light" class:is-on={light.value?.on === true}

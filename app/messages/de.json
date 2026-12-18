@@ -2590,6 +2590,8 @@
   "design_review": "Auswahl prüfen",
   "scene_upgrade": "Neues Licht ausprobieren",
   "scene_upgrade_hint": "Hauser berechnet das Licht lokal aus deinem Raumbild. Die Vorschau schaltet keine Geräte.",
+  "scene_light_scale": "Lichtschein im Raumbild",
+  "scene_light_scale_hint": "Gilt für alle Räume auf diesem Gerät. Die Lampen selbst bleiben unverändert.",
   "scene_new_light": "Neues Licht",
   "scene_preparing": "Lichtvorschau wird vorbereitet …",
   "scene_continue": "Weiter zur Aktivierung",
