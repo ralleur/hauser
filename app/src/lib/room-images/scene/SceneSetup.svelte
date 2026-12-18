@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+  import '../../../styles/room-setup-controls.css';
   import type { ArtStyle } from './art.svelte.ts';
   import { onMount, untrack } from 'svelte';
   import { m } from '../../../paraglide/messages.js';
@@ -186,7 +187,7 @@
   });
 </script>
 
-<section class="scene-setup" class:upgrade>
+<section class="scene-setup room-setup" class:upgrade>
   {#if local && !editing && !progress}
     {#if confirm && !activation}
       <div class="confirmation" bind:this={confirmation} role="group" aria-label={roomName}>
@@ -232,7 +233,7 @@
         {/if}
       </div>
     {:else}
-      <div class="line preview-modes" role="group" aria-label={m.sys_preview()}>
+      <div class="line preview-modes room-group" role="group" aria-label={m.sys_preview()}>
         {#each Object.entries(modes).filter(([key])=>!local || key!=='live') as [key,title]}
           <button class="secondary-btn" aria-pressed={view===key&&!solo} onclick={()=>{solo='';view=key as keyof typeof modes;}}>{title()}</button>
         {/each}
@@ -296,7 +297,7 @@
       {/if}
     {:else if !correct}<small>{m.studio_local()}</small>{/if}
     {#if !upgrade && !conflicts?.size}
-      <div class="line preview-modes">
+      <div class="line preview-modes room-group">
         {#each linked as d}
           <button class="secondary-btn" aria-pressed={solo===d.id} onclick={()=>{solo=d.id;view='on';}}>{d.name}</button>
         {/each}
@@ -408,32 +409,29 @@
     {/if}
 </section>
 <style>
-  .scene-setup :global(.primary-btn),.scene-setup :global(.secondary-btn) {
-    min-height:var(--touch-min);padding:var(--space-2) var(--space-3);border-radius:var(--radius-lg);
-    font-weight:var(--font-weight-semibold);cursor:pointer
-  }
-  .scene-setup :global(.secondary-btn) {background:var(--image-workspace-control)}
-  .scene-setup :global(.primary-btn) {background:var(--color-accent-warm);color:var(--color-text-on-accent)}
-  .scene-setup :global(.primary-btn:disabled) {color:var(--image-workspace-secondary);background:var(--image-workspace-control)}
-  .scene-setup,.config {display:grid;gap:var(--space-3);min-width:0}
+  .scene-setup,.config {display:grid;gap:var(--space-4);min-width:0;grid-template-columns:minmax(0,1fr)}
   .preview {position:relative;width:min(100%,65dvh);margin:auto;overflow:hidden;border-radius:var(--radius-xl)}
   .preview img {height:100%;object-fit:contain}
   .pair {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--space-8)*6)),1fr));gap:var(--space-3)}
   .picture,.confirmation {display:grid;gap:var(--space-2);min-width:0;text-align:center}
-  .confirmation {padding:var(--space-3);background:var(--image-workspace-selected);border-radius:var(--radius-lg);justify-items:center}
+  .confirmation {background:var(--image-workspace-selected);border-radius:var(--radius-lg);justify-items:center}
   .line,.comparison {display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
   .step-head {justify-content:space-between}
   .step-head h3,.upgrade p {margin:0}
-  .step-head h3 {display:flex;align-items:baseline;gap:var(--space-3);font-size:var(--text-lg)}
-  .step-head h3 span {color:var(--color-accent-warm);font-size:var(--text-sm)}
-  .step-head select {max-width:100%;min-height:var(--touch-min);width:auto}
+  .step-head h3 {display:flex;align-items:center;gap:var(--space-3);font:var(--font-weight-normal) var(--text-xl)/var(--leading-tight) var(--font-family-display)}
+  .step-head h3 span {color:var(--color-accent-warm);font:var(--font-weight-semibold) var(--text-sm) var(--font-family);white-space:nowrap}
+  .step-head select {max-width:100%;min-height:var(--touch-min);width:auto;border:var(--story-rule) solid var(--glass-border);border-radius:var(--radius-full);font:inherit;padding-inline:var(--space-3);background:var(--glass-face,var(--pill-face));color:var(--color-text-primary)}
+  .picture > strong {font-size:var(--text-sm);color:var(--color-text-secondary);font-weight:var(--font-weight-medium)}
+  .confirmation {text-wrap:balance;gap:var(--space-3);padding:var(--space-5)}
+  .confirmation strong {font:var(--text-lg)/var(--leading-tight) var(--font-family-display)}
   .upgrade .pair {align-items:center}
   .upgrade .preview {width:min(100%,calc(46dvh * var(--ratio)))}
   .upgrade .picture {align-content:center}
   .upgrade p,.lamp-names {text-align:center;overflow-wrap:anywhere}
   .step-actions {
     position:sticky;bottom:0;z-index:1;justify-content:flex-end;
-    padding-block:var(--space-2);background:var(--image-workspace-panel);
+    padding:var(--space-2);background:var(--glass-face,var(--pill-face));border:var(--story-rule) solid var(--pill-border);
+    box-shadow:var(--pill-edge);border-radius:var(--radius-2xl);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
   }
   .step-actions .text-btn {padding-inline:var(--space-3);color:var(--image-workspace-secondary);cursor:pointer}
   .step-actions .primary-btn {min-height:var(--touch-preferred);padding-inline:var(--space-5)}
@@ -444,7 +442,7 @@
   }
   .mapping strong {flex:1}
   .preview-modes {justify-content:center}
-  .preview-modes [aria-pressed=true] {color:var(--color-accent-warm);background:var(--image-workspace-selected)}
+  .preview-modes:empty {display:none}
   summary {cursor:pointer}
   .mapping {padding-block:var(--space-1);overflow-wrap:anywhere}
   small {text-align:center;color:var(--color-text-secondary)}

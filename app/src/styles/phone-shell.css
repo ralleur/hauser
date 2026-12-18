@@ -1354,8 +1354,7 @@
 }
 
 .more-sheet h2 {
-  font-size: var(--text-lg);
-  line-height: var(--leading-tight);
+  font:var(--text-xl)/var(--leading-tight) var(--font-family-display);
 }
 
 .more-sheet-action {
@@ -1367,14 +1366,14 @@
   border: 1px solid var(--overlay-border);
   border-radius: var(--radius-full);
   color: var(--color-text-primary);
-  background: var(--overlay-control-background);
+  background:var(--glass-face,var(--overlay-control-background));
   cursor: pointer;
   transition: transform var(--duration-quick) var(--ease-spring);
 }
 
 .more-sheet-action[aria-pressed='true'] {
-  color: var(--color-accent-cool);
-  background: color-mix(in srgb, var(--color-accent-cool) 14%, var(--overlay-control-background));
+  color: var(--color-accent-warm);
+  background: color-mix(in srgb, var(--color-accent-warm) 14%, var(--overlay-control-background));
 }
 
 .more-sheet-action svg {

@@ -1,11 +1,11 @@
 ---
 title: Edit and use mode
-description: Lock configuration on a panel and keep every control working.
+description: Hide configuration controls or pair a limited display for selected lights in the Home Assistant App.
 sidebar:
   order: 8
 ---
 
-One mark in the middle of the title bar carries the mode. Set it up once, then hand the panel to the household.
+Tap the **h** in the title bar to switch between Edit and Use on this device. These modes change the interface. Both allow everyday control of the household.
 
 | | |
 |---|---|
@@ -18,13 +18,15 @@ Long presses open configuration: the layout menu, the room device editor, the sc
 
 ## Use mode
 
-Configuration doors are closed. Lights, scenes, climate, blinds and everything else stay fully operable, including a long press on a light for brightness. Someone who only wants to operate the panel cannot break anything.
+Use mode hides configuration shortcuts and the **System** screen. Lights,
+scenes, climate and blinds stay operable. Holding a light still opens its
+controls. Use mode and the edit PIN do not restrict access to individual devices.
 
 If a locked long-press is tried twice within thirty seconds, a line under the mark explains where the switch is. Once might have been an accident.
 
 ## Automatic lock and PIN
 
-**Settings → Appearance → Interface & controls**:
+Open **System → Appearance → Interface & controls** in Edit mode.
 
 - **Return to use mode automatically** sets how long the panel waits before it falls back into use mode.
 - **Protect edit mode with a PIN** guards the way back to editing.
@@ -32,3 +34,22 @@ If a locked long-press is tried twice within thirty seconds, a line under the ma
 ## Per device
 
 The mode belongs to the device, not the household. The hallway panel can be locked while your own phone keeps configuring.
+
+
+## Limited displays
+
+The **Home Assistant App** can restrict a separate display to selected
+individual lights. This option requires the Supervisor connection and
+is unavailable with Docker Compose or in hotel mode.
+
+1. On a private device, open **System → Connections → Services → Hauser app**.
+   Choose **Pair a limited display**.
+2. For each light, choose **Hide**, **View only** or **View and switch**.
+3. Read the network confirmation before proceeding. The first time you
+   enable this feature, **other browsers on your home network will need a
+   pairing code**. The current browser and paired private devices retain
+   full access.
+4. Generate the code and enter it on the separate display. Check that it
+   lists only the chosen rooms and lights. A **View only** light cannot be switched there.
+
+Keep the [web port on a trusted network](/docs/getting-started/requirements/#network-rules).

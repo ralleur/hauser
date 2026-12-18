@@ -1,18 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Only the photo comparison advances on its own. The visitor controls every
-// lamp and decides when to leave a room. Energy and commute are optional.
-export const photoSeconds = 4;
+// The app owns the lamps. The guide describes only confirmed actions.
 export const scenes = [
-  { id: 'illustration', next: 'child', lamp: true },
-  { id: 'child', next: 'quiet', lamp: true },
+  { id: 'illustration', next: 'child', room: 'wohnzimmer' },
+  { id: 'child', next: 'quiet', room: 'kinderzimmer' },
   { id: 'quiet', panel: true },
   { id: 'energy', next: 'quiet' },
   { id: 'commute', next: 'quiet', panel: true },
 ];
 export const narrative = {
   en: {
-    illustration: ['Living room', 'Turn on the light.', 'The globe lamp by the TV is off. Tap it in the picture.', 'The globe lamp is on.', 'Hold the lamp to adjust its brightness. Or try the next room.'],
-    child: ['Kids’ room', 'Look up.', 'The ceiling light is off. Tap the hanging lamp.', 'The ceiling light is on.', 'The night light has its own switch in the picture.'],
+    illustration: ['Living room', 'Tap any lamp.'],
+    child: ['Kids’ room', 'Tap a lamp here.'],
+    example: 'How do I set this up?', preview: 'Try it yourself', backExample: 'Back to the example', more: 'More',
+    lamp: {
+      again: 'Try another lamp.', light: 'The light', on: '{lamp} is on.', off: '{lamp} is off.',
+      dim: '{lamp} is at {level}.', changed: '{lamp} · brightness adjusted', hold: 'Press and hold to dim.',
+      pending: 'Waiting for the light…', failed: 'No response. Tap again.', unavailable: 'No lights available here.',
+    },
     quiet: ['Standby', 'A quiet moment.', 'When the panel rests, the clock and your week stay in view. Tap to wake it.'],
     energy: ['Energy', 'Where does the power go?', 'Follow the flow between solar panels, your home, the battery and the grid.'],
     commute: ['Commute', 'Time to leave?', 'Check the route and the delay on a simulated morning drive.'],
@@ -23,8 +27,14 @@ export const narrative = {
     unavailable: 'The demo could not load. You can still compare the pictures and get Hauser.',
   },
   de: {
-    illustration: ['Wohnzimmer', 'Mach das Licht an.', 'Die Kugellampe am TV ist aus. Tippe sie im Bild an.', 'Die Kugellampe ist an.', 'Halte die Lampe gedrückt, um sie zu dimmen. Oder wechsle ins Kinderzimmer.'],
-    child: ['Kinderzimmer', 'Schau nach oben.', 'Die Deckenlampe ist aus. Tippe auf die Hängelampe.', 'Die Deckenlampe ist an.', 'Das Nachtlicht lässt sich im Bild einzeln schalten.'],
+    illustration: ['Wohnzimmer', 'Tippe auf eine Lampe.'],
+    child: ['Kinderzimmer', 'Wähle hier eine Lampe.'],
+    example: 'Wie geht das bei mir?', preview: 'Selbst ausprobieren', backExample: 'Zurück zum Beispiel', more: 'Mehr',
+    lamp: {
+      again: 'Probier eine andere Lampe.', light: 'Das Licht', on: '{lamp} ist an.', off: '{lamp} ist aus.',
+      dim: '{lamp} leuchtet mit {level}.', changed: '{lamp} · Helligkeit geändert', hold: 'Zum Dimmen gedrückt halten.',
+      pending: 'Warte auf die Lampe…', failed: 'Keine Rückmeldung. Tippe noch einmal.', unavailable: 'Hier ist keine Lampe verfügbar.',
+    },
     quiet: ['Standby', 'Ein ruhiger Moment.', 'Im Standby bleiben Uhr und Woche im Blick. Ein Tipp weckt das Panel.'],
     energy: ['Energie', 'Wohin fließt der Strom?', 'Verfolge den Weg zwischen Solaranlage, Haus, Akku und Stromnetz.'],
     commute: ['Arbeitsweg', 'Zeit zum Losfahren?', 'Sieh dir Strecke und Verzögerung auf einer simulierten Fahrt am Morgen an.'],
@@ -35,8 +45,14 @@ export const narrative = {
     unavailable: 'Die Demo konnte nicht laden. Fotovergleich und Installation bleiben verfügbar.',
   },
   fr: {
-    illustration: ['Salon', 'Allumez la lumière.', 'La lampe boule près du téléviseur est éteinte. Touchez-la dans l’image.', 'La lampe boule est allumée.', 'Gardez le doigt sur la lampe pour régler la luminosité ou passez à la pièce suivante.'],
-    child: ['Chambre d’enfant', 'Levez les yeux.', 'Le plafonnier est éteint. Touchez la lampe suspendue.', 'Le plafonnier est allumé.', 'Vous pouvez aussi commander la veilleuse séparément dans l’image.'],
+    illustration: ['Salon', 'Touchez une lampe.'],
+    child: ['Chambre d’enfant', 'Choisissez une lampe ici.'],
+    example: 'Et chez moi ?', preview: 'Essayer', backExample: 'Revenir à l’exemple', more: 'Plus',
+    lamp: {
+      again: 'Essayez une autre lampe.', light: 'Lampe', on: '{lamp} · lumière allumée', off: '{lamp} · lumière éteinte',
+      dim: '{lamp} · luminosité à {level}', changed: '{lamp} · luminosité réglée', hold: 'Appui long pour régler la lumière.',
+      pending: 'En attente de la lampe…', failed: 'Pas de réponse. Réessayez.', unavailable: 'Aucune lampe disponible ici.',
+    },
     quiet: ['Veille', 'Un moment de calme.', 'En veille, le panneau affiche l’heure et votre semaine. Touchez-le pour le réveiller.'],
     energy: ['Énergie', 'Où va l’électricité ?', 'Suivez le trajet de l’électricité entre les panneaux solaires, la maison, la batterie et le réseau.'],
     commute: ['Trajet au travail', 'L’heure de partir ?', 'Consultez l’itinéraire et le retard sur un trajet simulé du matin.'],
@@ -47,8 +63,14 @@ export const narrative = {
     unavailable: 'Impossible de charger la démo. Vous pouvez toujours comparer les photos et obtenir Hauser.',
   },
   it: {
-    illustration: ['Soggiorno', 'Accendi la luce.', 'La lampada sferica accanto alla TV è spenta. Toccala nell’immagine.', 'La lampada sferica è accesa.', 'Tieni premuta la lampada per regolare la luminosità oppure passa alla stanza successiva.'],
-    child: ['Cameretta', 'Guarda in alto.', 'La lampada da soffitto è spenta. Tocca la lampada a sospensione.', 'La lampada da soffitto è accesa.', 'Puoi controllare la luce notturna separatamente nell’immagine.'],
+    illustration: ['Soggiorno', 'Tocca una lampada.'],
+    child: ['Cameretta', 'Scegli una lampada qui.'],
+    example: 'Come faccio a casa mia?', preview: 'Prova tu', backExample: 'Torna all’esempio', more: 'Altro',
+    lamp: {
+      again: 'Prova un’altra lampada.', light: 'Lampada', on: '{lamp} · luce accesa', off: '{lamp} · luce spenta',
+      dim: '{lamp} · luminosità al {level}', changed: '{lamp} · luminosità regolata', hold: 'Tieni premuto per regolare la luce.',
+      pending: 'In attesa della lampada…', failed: 'Nessuna risposta. Riprova.', unavailable: 'Nessuna lampada disponibile qui.',
+    },
     quiet: ['Standby', 'Un momento di calma.', 'In standby, sul pannello vedi l’ora e la settimana. Tocca il pannello per riattivarlo.'],
     energy: ['Energia', 'Dove va la corrente?', 'Segui il flusso tra i pannelli solari, la casa, la batteria e la rete elettrica.'],
     commute: ['Tragitto al lavoro', 'È ora di partire?', 'Controlla il percorso e il ritardo in un tragitto mattutino simulato.'],
@@ -59,8 +81,14 @@ export const narrative = {
     unavailable: 'Impossibile caricare la demo. Puoi comunque confrontare le foto e ottenere Hauser.',
   },
   pt: {
-    illustration: ['Sala', 'Acende a luz.', 'O candeeiro esférico junto à TV está apagado. Toca nele na imagem.', 'O candeeiro esférico está aceso.', 'Mantém o dedo no candeeiro para ajustar o brilho ou passa à divisão seguinte.'],
-    child: ['Quarto das crianças', 'Olha para cima.', 'O candeeiro de teto está apagado. Toca no candeeiro suspenso.', 'O candeeiro de teto está aceso.', 'Podes controlar a luz de presença separadamente na imagem.'],
+    illustration: ['Sala', 'Toca num candeeiro.'],
+    child: ['Quarto das crianças', 'Escolhe aqui um candeeiro.'],
+    example: 'E em minha casa?', preview: 'Experimentar', backExample: 'Voltar ao exemplo', more: 'Mais',
+    lamp: {
+      again: 'Experimenta outro candeeiro.', light: 'Candeeiro', on: '{lamp} · luz acesa', off: '{lamp} · luz apagada',
+      dim: '{lamp} · brilho a {level}', changed: '{lamp} · brilho ajustado', hold: 'Mantém premido para regular.',
+      pending: 'À espera do candeeiro…', failed: 'Sem resposta. Tenta de novo.', unavailable: 'Não há luzes disponíveis aqui.',
+    },
     quiet: ['Repouso', 'Um momento de calma.', 'Em repouso, o painel mostra as horas e a tua semana. Toca para o reativar.'],
     energy: ['Energia', 'Para onde vai a energia?', 'Acompanha o fluxo entre os painéis solares, a casa, a bateria e a rede elétrica.'],
     commute: ['Trajeto para o trabalho', 'Hora de sair?', 'Consulta o percurso e o atraso numa viagem simulada de manhã.'],
@@ -71,8 +99,14 @@ export const narrative = {
     unavailable: 'Não foi possível carregar a demonstração. Podes comparar as fotos e obter o Hauser.',
   },
   pl: {
-    illustration: ['Salon', 'Włącz światło.', 'Lampa kulista przy telewizorze jest wyłączona. Dotknij jej na obrazie.', 'Lampa kulista świeci.', 'Przytrzymaj lampę, aby ustawić jasność, lub przejdź do kolejnego pokoju.'],
-    child: ['Pokój dziecięcy', 'Spójrz w górę.', 'Lampa sufitowa jest wyłączona. Dotknij wiszącej lampy.', 'Lampa sufitowa świeci.', 'Lampkę nocną możesz włączyć osobno na obrazie.'],
+    illustration: ['Salon', 'Dotknij dowolnej lampy.'],
+    child: ['Pokój dziecięcy', 'Wybierz lampę w tym pokoju.'],
+    example: 'Jak to zrobić u siebie?', preview: 'Wypróbuj', backExample: 'Wróć do przykładu', more: 'Więcej',
+    lamp: {
+      again: 'Wypróbuj inną lampę.', light: 'Światło', on: '{lamp} · światło włączone', off: '{lamp} · światło wyłączone',
+      dim: '{lamp} · jasność {level}', changed: '{lamp} · zmieniono jasność', hold: 'Przytrzymaj, aby ustawić jasność.',
+      pending: 'Czekam na odpowiedź lampy…', failed: 'Brak odpowiedzi. Spróbuj ponownie.', unavailable: 'Brak dostępnych lamp w tym pokoju.',
+    },
     quiet: ['Czuwanie', 'Chwila spokoju.', 'W trybie czuwania panel pokazuje godzinę i plan tygodnia. Dotknij go, aby go wybudzić.'],
     energy: ['Energia', 'Dokąd płynie prąd?', 'Śledź przepływ prądu między panelami słonecznymi, domem, akumulatorem i siecią.'],
     commute: ['Dojazd do pracy', 'Czas ruszać?', 'Sprawdź trasę i opóźnienie podczas symulowanej porannej jazdy.'],
@@ -83,8 +117,14 @@ export const narrative = {
     unavailable: 'Nie udało się wczytać demo. Nadal możesz porównać zdjęcia i pobrać Hauser.',
   },
   nl: {
-    illustration: ['Woonkamer', 'Doe het licht aan.', 'De bollamp bij de tv is uit. Tik erop in de afbeelding.', 'De bollamp is aan.', 'Houd de lamp ingedrukt om de helderheid aan te passen of ga naar de volgende kamer.'],
-    child: ['Kinderkamer', 'Kijk omhoog.', 'De plafondlamp is uit. Tik op de hanglamp.', 'De plafondlamp is aan.', 'Je kunt het nachtlampje apart bedienen in de afbeelding.'],
+    illustration: ['Woonkamer', 'Tik op een lamp.'],
+    child: ['Kinderkamer', 'Kies hier een lamp.'],
+    example: 'Hoe doe ik dit thuis?', preview: 'Zelf proberen', backExample: 'Terug naar het voorbeeld', more: 'Meer',
+    lamp: {
+      again: 'Probeer een andere lamp.', light: 'Het licht', on: '{lamp} is aan.', off: '{lamp} is uit.',
+      dim: '{lamp} staat op {level}.', changed: '{lamp} · helderheid aangepast', hold: 'Houd ingedrukt om te dimmen.',
+      pending: 'Wachten op de lamp…', failed: 'Geen reactie. Tik opnieuw.', unavailable: 'Hier zijn geen lampen beschikbaar.',
+    },
     quiet: ['Stand-by', 'Even rust.', 'In stand-by zie je de klok en je week op het paneel. Tik erop om het te activeren.'],
     energy: ['Energie', 'Waar gaat de stroom heen?', 'Volg de stroom tussen de zonnepanelen, je huis, de accu en het elektriciteitsnet.'],
     commute: ['Woon-werkverkeer', 'Tijd om te vertrekken?', 'Bekijk de route en de vertraging tijdens een gesimuleerde ochtendrit.'],
@@ -95,8 +135,14 @@ export const narrative = {
     unavailable: 'De demo kon niet worden geladen. Je kunt de foto’s wel vergelijken en Hauser installeren.',
   },
   es: {
-    illustration: ['Salón', 'Enciende la luz.', 'La lámpara globo junto a la tele está apagada. Tócala en la imagen.', 'La lámpara globo está encendida.', 'Mantén pulsada la lámpara para ajustar el brillo o pasa a la siguiente habitación.'],
-    child: ['Habitación infantil', 'Mira hacia arriba.', 'La lámpara de techo está apagada. Toca la lámpara colgante.', 'La lámpara de techo está encendida.', 'Puedes controlar la luz nocturna por separado en la imagen.'],
+    illustration: ['Salón', 'Toca cualquier lámpara.'],
+    child: ['Habitación infantil', 'Elige una lámpara aquí.'],
+    example: '¿Cómo lo hago en casa?', preview: 'Pruébalo', backExample: 'Volver al ejemplo', more: 'Más',
+    lamp: {
+      again: 'Prueba otra lámpara.', light: 'Lámpara', on: '{lamp} · luz encendida', off: '{lamp} · luz apagada',
+      dim: '{lamp} · brillo al {level}', changed: '{lamp} · brillo ajustado', hold: 'Mantén pulsado para ajustar el brillo.',
+      pending: 'Esperando a la lámpara…', failed: 'Sin respuesta. Vuelve a tocar.', unavailable: 'Aquí no hay luces disponibles.',
+    },
     quiet: ['En espera', 'Un momento de calma.', 'En espera, el panel muestra la hora y tu semana. Tócalo para activarlo.'],
     energy: ['Energía', '¿Adónde va la energía?', 'Sigue el flujo entre los paneles solares, tu casa, la batería y la red eléctrica.'],
     commute: ['Trayecto al trabajo', '¿Es hora de salir?', 'Consulta la ruta y el retraso en un trayecto simulado por la mañana.'],

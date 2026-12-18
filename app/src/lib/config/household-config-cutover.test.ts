@@ -766,7 +766,7 @@ describe('productive household bootstrap cutover', () => {
     expect(appSource.match(/\binitTheme\(\)/g)).toHaveLength(1);
     expect(source).not.toContain('bootstrapSharedConfig()');
     const displayCheck = source.indexOf('await displaySession()');
-    const privateRecording = source.indexOf("if (session.mode === 'private') initRecordingMode()");
+    const privateRecording = source.indexOf("if (session.mode === 'private' && !lightExercise) initRecordingMode()");
     const limitedDisplay = source.indexOf("if (session.mode !== 'private')");
     expect(displayCheck).toBeGreaterThanOrEqual(0);
     expect(displayCheck).toBeLessThan(privateRecording);

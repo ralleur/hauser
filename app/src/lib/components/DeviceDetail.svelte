@@ -11,6 +11,7 @@
   import Icon from './Icon.svelte';
 
   import TickScale from './TickScale.svelte';
+  import { brightnessDrag } from '../state/brightness-drag.ts';
   import ClimateControlToggle from './ClimateControlToggle.svelte';
   import '../../styles/room-controls.css';
   import { climateControl, climateStep } from '../state/room-display-config.svelte.ts';
@@ -204,7 +205,7 @@
     return min < max ? { min, max } : { min: COLOR_TEMP_MIN, max: COLOR_TEMP_MAX };
   });
 
-  // Drag-Puffer: der Finger führt, erst der Release dispatcht (docs/02 Slider).
+  // The finger controls the display even while the lamp is reporting intermediate levels.
   let dragBri = $state<number | null>(null);
   let dragTemp = $state<number | null>(null);
   let dragTarget = $state<number | null>(null);
@@ -261,9 +262,25 @@
     previousDetailMode = mode;
   });
 
+  let dimmer: ReturnType<typeof brightnessDrag> | undefined;
+
   function onBrightness(val: number, final: boolean) {
-    dragBri = final ? null : val;
-    if (final) setBrightness(roomId, deviceId, val);
+    if (!final) {
+      dimmer ??= brightnessDrag(entityId, briDisplay);
+      dragBri = val;
+      dimmer.move(val);
+      return;
+    }
+    if (dimmer) dimmer.finish(val);
+    else setBrightness(roomId, deviceId, val); // keyboard
+    dimmer = undefined;
+    dragBri = null;
+  }
+
+  function cancelBrightness() {
+    dimmer?.cancel();
+    dimmer = undefined;
+    dragBri = null;
   }
   function onTemp(val: number, final: boolean) {
     dragTemp = final ? null : val;
@@ -460,7 +477,7 @@
                 {#key `${deviceId}-${brightnessIntro}`}
                   <TickScale ariaLabel={m.dev_brightness()} orientation="vertical" mode="fill" intro
                              value={briDisplay} min={0} max={100} step={1} keyStep={5}
-                             onInput={onBrightness} format={(v) => `${Math.round(v)}%`} />
+                             onInput={onBrightness} onCancel={cancelBrightness} format={(v) => `${Math.round(v)}%`} />
                 {/key}
               </section>
             {/if}

@@ -1,0 +1,139 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Keep the controls outside the scrolling guide and the embedded editor. */
+#sheet[open][data-view=example] {
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr);
+  gap:var(--space-3);
+  overflow:hidden;
+  width:min(calc(var(--story-guide) * 2 + var(--space-8)),calc(100% - var(--space-7)));
+  padding:var(--space-4);
+}
+@media (min-width:768px) and (min-height:551px) {
+  #sheet[open][data-view=example] {
+    inset:0;
+    margin:auto;
+    width:min(calc(var(--story-guide) * 2 + var(--space-8) * 3),calc(100% - var(--space-7)));
+    height:min(calc(var(--space-8) * 8 + var(--space-6)),calc(100dvh - var(--space-7)));
+    padding:var(--space-5);
+    border:var(--story-rule) solid var(--story-border);
+  }
+  #sheet[data-view=example] .sheet-top {padding-inline:var(--space-2)}
+}
+#sheet[data-view=example] .sheet-top { margin:0; gap:var(--space-3) }
+#sheet:not([data-view=example]) #example-guide { display:none }
+#example-guide {
+  margin:0 0 0 auto;
+  min-height:var(--story-touch);
+  font-size:var(--text-sm);
+  line-height:var(--leading-tight);
+  text-wrap:balance;
+}
+#sheet[data-view=example] #example-guide:not([hidden]) + .language { margin-left:0 }
+#sheet[data-view=example] #sheet-body { min-width:0; min-height:0 }
+#example-panel {
+  position:relative;
+  height:100%;
+  overflow:auto;
+  overscroll-behavior:contain;
+}
+#first-light {
+  display:block;
+  width:100%;
+  height:100%;
+  border:0;
+  border-radius:var(--radius-lg);
+}
+#first-light[inert] { position:absolute; inset:0; visibility:hidden }
+#sheet-body #example-status { font-size:var(--text-sm); margin:0 0 var(--space-3) }
+#example-panel:has(#first-light[inert]:not([hidden])) #example-status {
+  display:grid;
+  place-items:center;
+  text-align:center;
+  height:100%;
+  margin:0;
+}
+.light-example {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:var(--space-4);
+  overflow-wrap:anywhere;
+}
+.light-example .eyebrow {
+  justify-content:space-between;
+  text-wrap:balance;
+}
+.example-count {
+  white-space:nowrap;
+  letter-spacing:normal;
+  font-variant-numeric:tabular-nums;
+  font-size:var(--text-xs);
+}
+#sheet-body .light-example h2 {
+  margin:var(--space-2) 0;
+  font-size:var(--text-xl);
+  line-height:var(--leading-tight);
+}
+#sheet-body .light-example p {
+  margin:0;
+  line-height:var(--leading-snug);
+  text-wrap:pretty;
+}
+.light-example img {
+  display:block;
+  width:100%;
+  max-height:50dvh;
+  object-fit:contain;
+  align-self:center;
+}
+.example-actions {
+  display:flex;
+  justify-content:space-between;
+  gap:var(--space-3);
+}
+.example-actions button {
+  min-width:var(--story-touch);
+  min-height:var(--story-touch);
+  text-wrap:balance;
+  line-height:var(--leading-snug);
+}
+#sheet-body .example-actions .primary {
+  margin:0;
+  padding:var(--space-2) var(--space-4);
+  justify-content:center;
+}
+@media (max-width:767px), (max-height:550px) {
+  #sheet[open][data-view=example] {
+    inset:var(--space-2);
+    margin-inline:auto;
+    height:calc(100dvh - var(--space-4));
+    max-height:calc(100dvh - var(--space-4));
+    width:min(calc(var(--story-guide) * 2 + var(--space-8)),calc(100% - var(--space-4)));
+    padding:max(var(--space-1),env(safe-area-inset-top)) max(var(--space-2),env(safe-area-inset-right))
+      max(var(--space-2),env(safe-area-inset-bottom)) max(var(--space-2),env(safe-area-inset-left));
+    gap:var(--space-1);
+  }
+  #sheet[data-view=example] .sheet-top { gap:var(--space-2) }
+  #example-guide { font-size:var(--text-xs) }
+  .light-example { gap:var(--space-3) }
+  #sheet-body .light-example h2 { font-size:var(--text-lg) }
+  #sheet-body .light-example p { font-size:var(--text-sm) }
+}
+@media (max-width:550px) {
+  /* Reserve the 4:3 photo and the longest step without stretching the sheet on tall phones. */
+  #sheet[open][data-view=example] {
+    margin-block:auto;
+    height:min(calc(100dvh - var(--space-4)),calc(75vw + var(--space-8) * 6 + var(--space-6)));
+    border:var(--story-rule) solid var(--story-border);
+  }
+  #sheet[data-view=example] .sheet-brand .brand-beta { display:none }
+  #sheet[data-view=example] .sheet-brand img { width:calc(var(--space-8) + var(--space-4)); height:auto }
+}
+@media (max-width:374px) {
+  #sheet[data-view=example] .sheet-brand { display:none }
+  #example-guide { margin-right:auto; margin-left:var(--space-2) }
+}
+@media (orientation:landscape) and (max-height:550px) {
+  .light-example { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:center }
+  .light-example img { grid-area:1/1/3/2; max-height:none }
+  .example-actions { align-self:start }
+}

@@ -16,20 +16,26 @@ or keep your uploaded and bundled images. Compare these paths in the
 
 ## Access
 
-**Settings → Home → Rooms & devices → Create room images**, then either:
+In Edit mode open **System → Home → Rooms & devices → Room and exterior pictures**.
+Use **Connect ChatGPT · Recommended** to see available providers. If a
+connection already exists, open **Manage connection → Change provider**.
+Choose one of the following options.
 
 - an **API key** (`YOUR_API_KEY`), or
 - a **ChatGPT sign-in** through the device flow.
 
-Both stay on the server in `room-image-auth.json` inside the data volume, the same file that holds a Cloudflare account ID and token if you chose that way instead. The browser never sees them. The status dot asks whether the sign-in still carries and says so if it does not.
+Both stay on the server in `room-image-auth.json` inside the data volume, the same file that holds a Cloudflare account ID and token if you chose that way instead. Enter keys only in your own trusted setup. The status shows when a sign-in has expired.
 
 ## What is sent
 
-The photo you picked, cropped as you chose, plus the prompt for the pass. Once per image set the wizard also asks a vision model for the surfaces it can see.
+An illustration can send the selected photo crop, prompts and intermediate
+images to OpenAI. Later steps may send the daylight image for lighting
+variants or surface detection. For [art styles](/docs/using/room-images/#creating-art-styles)
+OpenAI receives the selected daytime pictures.
 
 ## Privacy
 
-Your photograph leaves your house. Hauser states this before anything is uploaded, every paid step is confirmed by hand, and a count of provider calls is on screen. The hosted demo never calls the provider.
+Review each confirmation before starting or retrying. The hosted demo uses prepared pictures. Manual uploads and local lighting do not require OpenAI.
 
 ## Errors
 

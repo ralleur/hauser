@@ -6,11 +6,12 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="robots" content="noindex,nofollow">
   <meta name="theme-color" content="#0b0e12">
-  <meta name="description" content="Turn a room photo into a light switch with Hauser for Home Assistant and Apple Home.">
-  <title>Hauser — Come on in.</title>
+  <meta name="description" content="Turn a room photo into a Home Assistant dashboard. Tap the lamp by the sofa in the free Hauser demo. Apple Home connects separately on iPhone and iPad.">
+  <title>Hauser — Control your lights from a room photo</title>
   <link rel="icon" href="/brand/hauser-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/design-tokens/tokens.css">
-  <link rel="stylesheet" href="/experience/experience.css?v=rooms-2">
+  <link rel="stylesheet" href="/experience/experience.css?v=rooms-4">
+  <link rel="stylesheet" href="/experience/example.css?v=rooms-5">
 </head>
 <body data-mode="welcome" data-loading="true">
   <a class="skip-link" href="#story" data-copy="skip">Skip to the introduction</a>
@@ -19,7 +20,7 @@
     <nav class="header-actions" data-label="navigation" aria-label="Website">
       <button class="text-button" id="about" data-copy="about">Photo comparison</button>
       <label class="language" hidden><span aria-hidden="true"></span><select id="language" data-label="language" aria-label="Language"></select></label>
-      <button class="get-button" id="get" data-copy="get">Get Hauser ↗</button>
+      <button class="get-button" id="get" data-copy="get" aria-haspopup="dialog">Set up Hauser</button>
     </nav>
   </header>
 
@@ -27,33 +28,36 @@
     <section class="invitation" id="welcome" aria-labelledby="welcome-title">
       <div class="opening">
         <p class="eyebrow" data-copy="introKicker">For Home Assistant or Apple Home</p>
-        <h1 id="welcome-title" data-copy="introTitle">Less dashboard.<br>More <em>home.</em></h1>
+        <h1 id="welcome-title" data-copy="introTitle">Your room<br>is the <em>switch.</em></h1>
       </div>
       <div class="photo-pair" id="comparison">
         <figure><img src="/media/wizard-input-raw-700.webp" width="700" height="525" alt="" fetchpriority="high"><figcaption data-copy="photo">Phone photo</figcaption></figure>
-        <figure><img src="/media/room-light-1100.webp" width="1100" height="778" alt="" fetchpriority="high"><figcaption data-copy="illustration">Room controls in Hauser</figcaption></figure>
+        <figure><img src="/media/room-engine-after.jpg" width="1363" height="936" alt="" fetchpriority="high"><figcaption data-copy="illustration">Room controls in Hauser</figcaption></figure>
       </div>
       <div class="invitation-copy">
-        <p class="intro-text" data-copy="introText">Tap the lamp in the picture to switch it on.</p>
-        <p class="terms"><span data-copy="free">Free. No subscription.</span> <a href="https://github.com/ralleur/hauser" target="_blank" rel="noopener" data-copy="openSource">Open Source ↗</a></p>
-        <p class="intro-footnote" data-copy="imageOptions">Use your own photo locally. Optional illustration sends your photo to an image provider. Fees or usage limits may apply.</p>
-        <div class="invitation-actions">
-          <button class="primary" id="enter" data-copy="enter">Try it yourself →</button>
-          <button class="text-button" id="skip" data-copy="explore" disabled>Explore freely</button>
-        </div>
+        <p class="intro-text" data-copy="introText">Tap the lamp beside the sofa in a picture of your room. At home, the web app needs Home Assistant and the Hauser server.</p>
         <p class="simulation"><span class="live-dot" aria-hidden="true"></span><span data-copy="simulation">Demo with simulated devices</span></p>
         <div class="loading-panel" id="loading">
           <progress id="loading-progress" max="5" value="0" aria-labelledby="loading-phase"></progress>
           <p id="loading-phase" role="status">Connecting to the demo…</p>
           <div id="loading-slow" hidden><p id="loading-slow-text"></p><button class="detail-link" id="reload-demo" type="button" data-copy="retry">Load again</button></div>
         </div>
+        <div class="invitation-actions">
+          <button class="primary" id="enter" data-copy="enter">Try the demo room →</button>
+          <button class="text-button" id="skip" data-copy="explore" hidden>Explore freely</button>
+        </div>
+        <p class="terms"><span data-copy="free">Free. No subscription.</span> <a href="https://github.com/ralleur/hauser" target="_blank" rel="noopener" data-copy="openSource">Open Source ↗</a></p>
+        <p class="intro-footnote" data-copy="imageOptions">Use your own photo locally. Optional illustration sends your photo to an image provider. Fees or usage limits may apply.</p>
       </div>
     </section>
 
     <aside class="film-copy" id="guide" aria-labelledby="chapter-title" hidden>
       <p class="eyebrow" id="chapter-kicker"></p>
-      <h2 id="chapter-title" aria-live="polite"></h2>
+      <h2 id="chapter-title" aria-live="polite" aria-atomic="true" tabindex="-1"></h2>
       <p id="chapter-text"></p>
+      <button class="primary" id="example" aria-haspopup="dialog" hidden>
+        <span id="example-question"></span><span id="example-action"></span>
+      </button>
       <div class="more" id="more" hidden>
         <button class="pill" data-scene="energy" data-copy="energy">Energy</button>
         <button class="pill" data-scene="commute" data-copy="commute">Commute</button>
@@ -67,7 +71,7 @@
     <p id="playback-status" role="status"></p>
     <div class="playback">
       <button class="play-button" id="next"></button>
-      <label class="chapter-picker"><span id="chapter-number" aria-hidden="true"></span><select id="chapters"></select></label>
+      <label class="chapter-picker"><span id="chapter-more" aria-hidden="true"></span><select id="chapters"></select></label>
       <button class="mode-button" id="mode"></button>
     </div>
     </footer>
@@ -76,12 +80,16 @@
   <dialog id="sheet" aria-labelledby="sheet-title">
     <div class="sheet-top">
       <div class="sheet-brand"><img src="/brand/hauser-logo-light.svg" width="116" height="40" alt="Hauser"><span class="brand-beta" data-copy="betaLabel">Public beta</span></div>
+      <button type="button" class="detail-link" id="example-guide" hidden></button>
       <label class="language" hidden><span aria-hidden="true"></span><select id="sheet-language" data-label="language" aria-label="Language"></select></label>
       <button class="icon-button" id="close-sheet" data-label="close" aria-label="Close">×</button>
     </div>
-    <div id="sheet-body"></div>
+    <div id="sheet-body">
+      <div id="sheet-content"></div>
+      <div id="example-panel" hidden></div>
+    </div>
   </dialog>
   <noscript><div class="no-script">Hauser is a free, open-source home interface for Home Assistant and Apple Home. This interactive introduction needs JavaScript. <a href="/docs/getting-started/requirements/">Read about Hauser and installation</a>, or <a href="https://github.com/ralleur/hauser">view the source</a>.</div></noscript>
-  <script type="module" src="/experience/experience.js?v=rooms-2"></script>
+  <script type="module" src="/experience/experience.js?v=rooms-5"></script>
 </body>
 </html>

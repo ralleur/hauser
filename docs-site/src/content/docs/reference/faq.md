@@ -19,7 +19,9 @@ Yes, with [Docker Compose](/docs/getting-started/docker-compose/). Container has
 
 ### Can I use it on an iPad or an Android tablet?
 
-Yes. Open the address in the browser and use full-screen or kiosk mode. See [Phones and panels](/docs/getting-started/phones-and-panels/).
+Yes. Open the server address in a [browser](/docs/getting-started/phones-and-panels/).
+You can also use [TestFlight on iPad](/docs/integrations/companion-app/#get-the-beta)
+or the [Android companion](/docs/integrations/companion-app/#android-app).
 
 ### Can I install it as a PWA?
 
@@ -35,11 +37,16 @@ Everyday room control needs no Hauser cloud account. Optional features can conta
 
 ### How are room pictures made?
 
-Four ways: keep the defaults, upload your own, let the wizard draw one from a photo (with your ChatGPT plan or a free Cloudflare account), or draw it yourself with the wizard's wording in any image service and mark the windows by hand. See [Room pictures](/docs/using/room-images/).
+Keep the bundled illustration or [upload a room photo locally](/docs/using/room-images/).
+You can [link a lamp and preview lighting](/docs/using/room-images/#updating-existing-rooms)
+before enabling it. [Restore previous picture](/docs/using/room-images/#restore-previous-picture)
+returns to the previous lighting assignment for that picture.
 
 ### Will the room-image wizard become free?
 
-Hauser does not charge for the wizard. You can keep the bundled pictures or upload your own without an image provider. Cloudflare offers an allowance under its own terms; OpenAI needs your own access, and any external service you use manually sets its own costs. Experimental Apple Intelligence generation is separate from the normal setup. See [Room pictures](/docs/using/room-images/).
+Hauser does not charge for it. Manual uploads and local lighting work
+without an image service. [Optional providers](/docs/using/room-images/#choose-how-to-make-yours)
+have their own costs and limits.
 
 ### What happens when Home Assistant is unreachable?
 
@@ -47,25 +54,43 @@ The room picture stays, the controls dim, the title bar says *Disconnected*. Hau
 
 ### Can several people use Hauser?
 
-Yes. Every device shows the same household. There are no user accounts. Residents come from Home Assistant persons and get their own notes and colour.
+Yes. Full-access devices share one household. Residents come from Home Assistant persons and get their own notes and colour.
 
 ### Is there a login?
 
-The Hauser server’s web port has no separate login and belongs on a trusted home network. Native Apple Home access uses iOS permissions instead. For access to a Hauser server from outside, use [Remote access](/docs/integrations/remote-access/), which only lets paired devices through.
+The default web port has no separate login and belongs on a trusted network. Read about [limited displays and LAN pairing](/docs/using/edit-and-use-mode/#limited-displays) before sharing access. Native Apple Home access uses iOS permissions instead.
+
+For [remote access](/docs/integrations/remote-access/), a browser can use
+a private Tailscale connection if your network policy allows it. Hauser’s
+experimental Funnel route requires a paired device for protected requests.
 
 ### How do I update?
 
-Through the Home Assistant app update, or `docker compose pull` and `up -d`. See [Updates and backups](/docs/getting-started/updates-and-backups/).
+[Back up before updating](/docs/getting-started/updates-and-backups/). Server, TestFlight and Android APK updates are separate.
 
 ### Does the demo talk to my home?
 
-No. The [demo](https://hauserhome.app/demo/) runs against simulated devices and never connects to a Home Assistant.
+No. [Try the interactive room](https://hauserhome.app/?lang=en#try) or [explore all demo rooms](https://hauserhome.app/demo/#image). Both use simulated devices and prepared pictures.
 
 ### How do I report a problem or make a suggestion?
 
-Tap the question mark at the top right of the title bar. Choose **Something is wrong** or **I would like …**, write a sentence, optionally leave a reply address and send. Hauser attaches its version, language, screen size and connection mode, nothing else. The message reaches the author's inbox without a GitHub account. In the demo nothing is sent. Bugs with details are still welcome as [GitHub issues](https://github.com/ralleur/hauser/issues).
+For a suspected vulnerability, [follow the private reporting instructions](https://github.com/ralleur/hauser/blob/main/SECURITY.md#reporting-a-vulnerability).
+For public feedback, [choose a GitHub issue form](https://github.com/ralleur/hauser/issues/new/choose).
+Keep credentials, pairing codes and household data out of reports and attachments.
 
-Hauser also keeps an error log: when something fails on the server, in the browser or in the iOS app, it notes where and what kind of error it was. Repeats of the same error only raise a counter. Entity IDs, room and device names, readings, addresses and keys are removed before anything is written. The log stays in your home. If it has entries, the sheet offers **Include errors from the error log**, and **What gets sent** shows every line before you send. Nothing leaves on its own. The same applies to the iOS app, which also sends without a Hauser server.
+Without a GitHub account, tap **?** in the web interface. Choose **Something
+is wrong** or **I would like …** and write a short message. A reply address
+is optional. The demo sends nothing.
+
+When you choose **Send**, the standard installation forwards your message,
+category and any reply address to the project’s feedback inbox. It includes
+the Hauser version and revision, Home Assistant connection mode, language,
+browser user agent, viewport size and pixel ratio, current screen and
+connection status.
+
+If the server’s error log has entries, **the attachment is selected by
+default**. Open **What gets sent** to review them. Uncheck the box to omit
+them from your message. The server attaches up to 20 entries when selected.
 
 ### What licence is it under?
 

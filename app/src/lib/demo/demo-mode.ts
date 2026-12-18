@@ -17,7 +17,7 @@ import { m } from '../../paraglide/messages.js';
 import {
   applyDemoDefaultLocale, demoLabel, demoListItems, demoListTitle, demoStores, type DemoMessage,
 } from './demo-locale.ts';
-import { DEMO_ROOM_NAMES, DEMO_ENTITY_NAMES, DEMO_LOAD_NAMES } from './demo-names.ts';
+import { applyDemoNames, DEMO_ROOM_NAMES, DEMO_ENTITY_NAMES, DEMO_LOAD_NAMES } from './demo-names.ts';
 import { DEMO_COVERS, DEMO_MOTORS } from './demo-covers.ts';
 import demoHouseholdConfig from '../../../config/households/current-v1.json';
 import { HOUSEHOLD_SCHEMA_VERSION } from '../config/household-config-schema.ts';
@@ -641,6 +641,7 @@ export function installDemoDevices(storage: Pick<Storage, 'getItem' | 'setItem'>
 
 export function installDemoApi(): void {
   if (!IS_DEMO || typeof globalThis.fetch !== 'function') return;
+  demoSeeds.applyNames = applyDemoNames;
   Object.assign(demoSeeds, { energy: demoEnergySeed, todo: demoTodoSeed, people: DEMO_REMINDER_PERSONS });
   demoSeeds.lights = {
     'light.wohnzimmer_esstisch': 68, 'light.wohnzimmer_tv': 42,

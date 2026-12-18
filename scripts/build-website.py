@@ -106,12 +106,12 @@ class GermanPage(HTMLParser):
 TOPICS = {
     'home-assistant-dashboard': {
         'en': {
-            'title': 'Hauser — Home Assistant dashboard for families and wall tablets',
-            'heading': 'A Home Assistant dashboard for the people at home.',
+            'title': 'Hauser — Turn a room photo into a Home Assistant dashboard',
+            'heading': 'Your room photo can be your Home Assistant dashboard.',
             'description': 'A free, open-source Home Assistant dashboard for wall tablets, browsers and a paired iPhone or iPad. Control rooms, lights and scenes with familiar room pictures.',
-            'intro': 'Home Assistant connects the devices. Hauser gives the household an everyday interface: recognise a room, choose a scene or tap a light. You can try the actual web interface with simulated devices before installing anything.',
-            'image': 'hero-home-1100.webp', 'width': 1696, 'height': 960,
-            'alt': 'The actual Hauser web demo, with an illustrated living room and room controls.',
+            'intro': 'Which lamp is “Living Room 3”? In Hauser, tap the one beside the sofa. Mark it once in a photo and link it to your Home Assistant light. Try the simulated room in your browser.',
+            'image': 'room-engine-after.jpg', 'width': 1363, 'height': 936,
+            'alt': 'The floor lamp in the Hauser web demo casts a pool of light across the sofa.',
             'caption': 'Actual web demo with simulated devices. The screenshots show the English interface.',
             'sections': [
                 ('Rooms instead of device lists', 'Start with the included room illustrations or upload your own picture. Prepared images follow the time of day and room lighting state. On the wall panel, image control lets you place devices in the picture and tap them there. Scenes and device controls stay grouped by room.'),
@@ -123,12 +123,12 @@ TOPICS = {
             'other': 'apple-home', 'other_label': 'Use Apple Home without a Hauser server',
         },
         'de': {
-            'title': 'Hauser — Home-Assistant-Dashboard für Familie und Wandtablet',
-            'heading': 'Ein Home-Assistant-Dashboard für die Menschen zu Hause.',
+            'title': 'Hauser — Vom Zimmerfoto zum Home-Assistant-Dashboard',
+            'heading': 'Dein Zimmerfoto als Home-Assistant-Dashboard.',
             'description': 'Kostenloses Open-Source-Dashboard für Home Assistant: Räume, Licht und Szenen auf dem Wandtablet, im Browser und mit gekoppelter iPhone- oder iPad-App steuern.',
-            'intro': 'Home Assistant verbindet die Geräte. Hauser gibt dem Haushalt eine Oberfläche für den Alltag: Raum erkennen, Szene wählen oder Licht antippen. Probiere die echte Weboberfläche mit simulierten Geräten aus, bevor du etwas installierst.',
-            'image': 'hero-home-1100.webp', 'width': 1696, 'height': 960,
-            'alt': 'Die echte Hauser-Web-Demo mit illustriertem Wohnzimmer und Raumsteuerung.',
+            'intro': 'Welche Lampe ist „Wohnzimmer 3“? In Hauser tippst du auf die Lampe neben dem Sofa. Markiere sie einmal im Foto und ordne ihr die Leuchte aus Home Assistant zu. Probiere es im simulierten Zimmer aus.',
+            'image': 'room-engine-after.jpg', 'width': 1363, 'height': 936,
+            'alt': 'Das Licht der Stehlampe fällt in der Hauser-Web-Demo auf das Sofa.',
             'caption': 'Echte Web-Demo mit simulierten Geräten. Die Screenshots zeigen die englische Oberfläche.',
             'sections': [
                 ('Räume statt Gerätelisten', 'Starte mit den mitgelieferten Raumillustrationen oder lade ein eigenes Bild hoch. Vorbereitete Bilder wechseln passend zur Tageszeit und zum Licht im Raum. Auf dem Wandpanel kannst du Geräte im Bild platzieren und dort antippen. Szenen und Bedienelemente bleiben nach Räumen geordnet.'),
@@ -143,9 +143,9 @@ TOPICS = {
     'apple-home': {
         'en': {
             'title': 'Hauser — Free Apple Home app for iPhone and iPad',
-            'heading': 'Your Apple Home. Familiar rooms on iPhone and iPad.',
+            'heading': 'Control Apple Home room by room.',
             'description': 'Use Hauser directly with Apple Home on iPhone and iPad. A free, open-source native app for rooms, supported devices and scenes. No Hauser server. TestFlight beta.',
-            'intro': 'Hauser is a native iPhone and iPad app that can connect directly to Apple Home. Your rooms and supported devices come from your existing home. There is no Hauser server to install and no Home Assistant requirement for this connection.',
+            'intro': 'Open the living room on your iPhone or iPad and pick a light or a scene. Hauser connects directly to Apple Home. You need iOS or iPadOS 17 or later and the TestFlight beta. The browser demo uses simulated devices.',
             'image': 'ios-room.webp', 'width': 804, 'height': 1748,
             'alt': 'The actual native Hauser iOS demo showing the living room, scenes and light controls.',
             'caption': 'Actual native iOS demo. Screenshot in English.',
@@ -160,9 +160,9 @@ TOPICS = {
         },
         'de': {
             'title': 'Hauser — Kostenlose Apple-Home-App für iPhone und iPad',
-            'heading': 'Dein Apple Home. Vertraute Räume auf iPhone und iPad.',
+            'heading': 'Steuere Apple Home Zimmer für Zimmer.',
             'description': 'Hauser direkt mit Apple Home auf iPhone und iPad nutzen: kostenlose native Open-Source-App für Räume, unterstützte Geräte und Szenen. Ohne Hauser-Server. TestFlight-Beta.',
-            'intro': 'Hauser ist eine native App für iPhone und iPad und verbindet sich direkt mit Apple Home. Räume und unterstützte Geräte werden aus deinem bestehenden Zuhause übernommen. Für diese Verbindung brauchst du weder einen Hauser-Server noch Home Assistant.',
+            'intro': 'Öffne das Wohnzimmer auf dem iPhone oder iPad und wähle ein Licht oder eine Szene. Hauser verbindet sich direkt mit Apple Home. Du brauchst iOS oder iPadOS ab Version 17 und die TestFlight-Beta. Die Browserdemo nutzt simulierte Geräte.',
             'image': 'ios-room.webp', 'width': 804, 'height': 1748,
             'alt': 'Die echte native Hauser-iOS-Demo mit Wohnzimmer, Szenen und Lichtsteuerung.',
             'caption': 'Echte native iOS-Demo. Screenshot auf Englisch.',
@@ -204,6 +204,10 @@ def topic_page(slug, language, source):
         head = head.replace('property="og:locale" content="en_US"', 'property="og:locale" content="de_DE"').replace('property="og:locale:alternate" content="de_DE"', 'property="og:locale:alternate" content="en_US"')
     sections = ''.join(f'<section><h2>{escape(title)}</h2><p>{escape(body)}</p></section>\n' for title, body in data['sections'])
     # The narrow phone capture keeps its original aspect ratio; no simulated UI.
+    if slug == 'apple-home':
+        head = head.replace('/media/room-engine-after.jpg', '/media/ios-room.webp')
+        alt = 'Raumansicht auf dem iPhone' if de else 'Hauser room controls on iPhone'
+        head = re.sub(r'(<meta property="og:image:alt" content=")[^"]*', lambda m: m[1] + alt, head)
     figure_class = 'phone-figure' if slug == 'apple-home' else 'hero-product'
     return f'''<!doctype html>
 <html lang="{language}">
@@ -262,7 +266,8 @@ def experience_page(root, language, copy):
   <meta property="og:url" content="{canonical}">
   <meta property="og:locale" content="{'de_DE' if de else 'en_US'}">
   <meta property="og:locale:alternate" content="{'en_US' if de else 'de_DE'}">
-  <meta property="og:image" content="{ORIGIN}/media/social-preview.jpg">
+  <meta property="og:image" content="{ORIGIN}/media/room-engine-after.jpg">
+  <meta property="og:image:alt" content="{'Das beleuchtete Wohnzimmer in Hauser' if de else 'The living room with the lights on in Hauser'}">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <script src="/language.js"></script>'''

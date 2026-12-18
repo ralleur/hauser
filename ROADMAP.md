@@ -1,71 +1,29 @@
 # Roadmap
 
-This is a hobby project. Nothing here is a commitment, a date, or a promise —
-it is an honest picture of where things stand, so you can judge whether the
-project is going somewhere you care about.
+## Where the project is today
 
-Status vocabulary:
+Hauser is in public beta. The [server release notes](https://github.com/ralleur/hauser/releases)
+identify installable versions. This source tree targets `v0.102.0`.
+The [changelog](CHANGELOG.md) records changes by version.
+
+| Platform | How it works |
+| --- | --- |
+| [Web and server](https://hauserhome.app/docs/getting-started/requirements/#home-assistant) | Run the Home Assistant App on Home Assistant OS or use Docker Compose. Open Hauser in a browser. |
+| [iPhone and iPad](#ios-app) | Native TestFlight beta. Connect directly to Apple Home or pair with a Hauser server for Home Assistant. |
+| [Android](#android-companion) | Signed beta APK. Pair with a Hauser server and use its web interface. |
+
+The tables describe the **Home Assistant web interface** unless a platform
+is named. The two apps have separate release schedules. Future items have
+no promised delivery date.
 
 | Status | Meaning |
 |---|---|
-| **Live** | Running daily on the author's wall panel |
-| **Built** | Implemented and working, less thoroughly exercised |
-| **Experimental** | Off by default, needs extra pieces, or not yet confirmed on real devices |
-| **Next** | The package being built now |
-| **Planned** | Intended, not built yet |
-| **Maybe** | Idea with merit, no decision |
-| **Not planned** | Deliberately out of scope |
-
----
-
-## Where the project is today
-
-Hauser is in its public beta, and it is what the author's own house runs on
-every day. It comes two ways: as a **self-hosted panel for Home Assistant**,
-installed as a Home Assistant App or with Docker Compose, and as an **iOS app**
-for iPhone and iPad that runs with **Apple Home or Home Assistant**. The iOS app
-is a separate project and not part of the Hauser release; it is in beta through
-[TestFlight](https://testflight.apple.com/join/WPcA1eE1).
-
-Other households now run Hauser as a Home Assistant App and with Docker
-Compose, including on a NAS, and their bug reports shape the releases
-([#7](https://github.com/ralleur/hauser/issues/7) was the first). Releases come
-in small packages, often several a week; the [changelog](CHANGELOG.md) carries
-every one of them. Recent packages gave Hauser its own typeface, let devices
-follow their Home Assistant areas, put a presence dot on room tiles, laid the
-standby week open on the street map, kept ticked-off shopping items in view for
-a day and made shops renamable.
-
-Every release is set up and clicked through against a simulated, deliberately
-hostile Home Assistant — broken devices, odd names, floods of entries, a server
-that restarts — in the web app and in the iOS app. Every fault a user reports
-becomes a permanent case there.
-
-No alpha was published; `v0.4.0-beta.1` was the first public release. From
-`v0.5.0` on the `-beta.N` suffix is gone: every release below `v1.0.0` is a
-beta, so the version number says it on its own.
-
----
-
-## Next: a place for what the house wants to say
-
-Today a notification from Home Assistant appears as a floating tile. Two fit on
-screen; a third waits unseen, and the "open notifications" link of a push lands
-on the home screen because there is nothing else to open. The next package
-gives notifications a place:
-
-- **A Notifications screen** with everything open and a history, reached from a
-  "+N" beside the tiles and from the push link.
-- **A note from Home Assistant.** Pick a text entity; whatever Home Assistant
-  writes into it — "Paper bin tomorrow" — stands on the standby screen and the
-  pinboard until it is empty again. States become notes, events stay tiles.
-- **Home Assistant notifications in the iOS app**, through the Hauser server.
-  With Apple Home the app keeps showing what the device itself can see, and
-  says so.
-
-Home Assistant keeps doing the thinking; Hauser shows it.
-
----
+| **Live** | Used daily on the author’s panel |
+| **Built** | Implemented, with less day-to-day use |
+| **Experimental** | Opt-in or still being tested on devices |
+| **Planned** | Intended for later work |
+| **Maybe** | Under consideration |
+| **Not planned** | Outside the project’s scope |
 
 ## Rooms and control
 
@@ -73,8 +31,8 @@ Home Assistant keeps doing the thinking; Hauser shows it.
 |---|---|
 | Design tokens, motion system, own typeface (Alegreya Sans and Alegreya) | **Live** |
 | The room picture is the state: light, dusk, weather in the windows | **Live** |
-| Data-driven room control surface; every device type has a second level with everything it supports | **Live** |
-| Optimistic UI with undo instead of confirmation, reconnect handling | **Live** |
+| Device tiles and detail controls based on reported capabilities | **Live** |
+| Immediate feedback, reconciliation with Home Assistant and reconnection handling | **Live** |
 | Day/night theming driven by `sun.sun`, five-state appearance cycle | **Live** |
 | Device management in the UI — add, hide, assign to room, drag to reorder | **Live** |
 | Layout menu on the stage, all-rooms tile view, swipe the control surface away | **Live** |
@@ -86,34 +44,28 @@ Home Assistant keeps doing the thinking; Hauser shows it.
 | Scenes with a colour per lamp | **Built** |
 | Camera streams with still images as fallback | **Built** |
 | Hotel mode: a panel as a guest surface for one holiday apartment | **Experimental** |
-| A new Home Assistant area becomes a room of its own | **Planned** |
+| Automatically add newly created Home Assistant Areas after initial setup | **Planned** |
 | Swipe navigation between screens | **Maybe** |
 | A combined tile for several devices | **Maybe** |
 
 ## Room pictures
 
-Classic pictures keep their three lighting states by default. The [room lighting beta](docs/08-installation.md#room-lighting-beta) adds local light maps to an assigned picture, one room at a time. There are several ways to get
-your own rooms on screen: keep the bundled illustrations, upload your own JPEG,
-PNG, WebP or AVIF, or let a wizard turn a photo of your room into an
-illustration in the interface's style. The bundled illustrations are licensed
-under the repository's CC BY 4.0 asset boundary.
-
-Manual setup keeps your pictures local. Connecting ChatGPT is recommended for
-new illustrations and art styles. An OpenAI API key also works. Cloudflare
-remains an option for the initial illustration. External providers may charge
-or apply usage limits. You decide which pictures to share.
+The [0.101.0 beta](https://github.com/ralleur/hauser/releases/tag/v0.101.0)
+lets you review existing rooms and preview local lighting before switching
+one room. Start with [one light](https://hauserhome.app/docs/getting-started/first-setup/#test-one-light)
+or [explore all demo rooms](https://hauserhome.app/demo/#image) with
+simulated devices and prepared styles.
 
 | Item | Status |
 |---|---|
-| Bundled illustrations, local upload, replacement and default restore | **Live** |
-| Guided room-image wizard with your own OpenAI account | **Built** |
-| iOS app: free drawing through Apple Intelligence on iOS 27 | **Experimental** |
-| iOS app: drawing with a free Cloudflare account | **Experimental** |
-| iOS app: copy the prompt into any image service, bring the picture back, mark the windows with a finger | **Built** |
-| Panel: one question at a time — ChatGPT plan? Cloudflare account? Otherwise draw it yourself | **Built** |
-| Panel: drawing with a free Cloudflare account | **Built** |
-| Panel: copy the prompt into any image service, bring each version back, mark the windows by hand | **Built** |
-| Panel: local models | **Planned** |
+| Classic day, evening and lights-off pictures, local uploads and the bundled illustrations | **Live** |
+| Separate framing for phone and panel, with controls placed in the picture | **Built** |
+| [Local lighting](https://hauserhome.app/docs/using/room-images/#updating-existing-rooms) with individual lamp markers, blind assignments, preview and one previous assignment per room picture | **Experimental** |
+| [Optional illustrations](https://hauserhome.app/docs/using/room-images/#choose-how-to-make-yours) through OpenAI or Cloudflare, or import from another tool | **Built** |
+| Additional art styles from selected daylight pictures with ChatGPT access or an OpenAI API key | **Built** |
+
+Local lighting runs on your server. External illustration services receive
+the pictures you approve and may charge or apply usage limits.
 
 ## Everyday screens
 
@@ -127,20 +79,25 @@ or apply usage limits. You decide which pictures to share.
 | Reminders as sticky notes per person | **Built** |
 | Presence and moments: greeting the first person home, birthdays, the first snow | **Built** |
 | Document access via Paperless-ngx, PIN protected | **Built** |
-| Reminders written back to Home Assistant to-do lists, so one list serves panel, phone and iPhone | **Planned** |
+| Mark Home Assistant to-do items complete from the reminder menu | **Built** |
 | Film and episode dates from Radarr and Sonarr in the calendar | **Maybe** |
+
+<a id="next-a-place-for-what-the-house-wants-to-say"></a>
 
 ## Notifications
 
 | Item | Status |
 |---|---|
-| Notification rules: you choose the entity and trigger, Home Assistant does the waiting, the panel shows a tile, optionally a push | **Built** |
-| Guided, portable laundry setup | **Built** |
-| Any automation can send its own notification with a `hauser_` id | **Built** |
-| Notifications screen with history, "+N" and a working push link | **Next** |
-| A note from Home Assistant on standby and pinboard | **Next** |
-| Home Assistant notifications in the iOS app | **Next** |
-| Quiet hours and dismissal across all devices | **Planned** |
+| Configure rules in Hauser, run the automations in Home Assistant and see active messages on the panel | **Built** |
+| Guided laundry setup and notifications from automations using a `hauser_` ID | **Built** |
+| Scrollable panel sidebar and a full list of current messages, including the **+N** count on phones | **Built** |
+| Rule history from the Home Assistant logbook in notification settings | **Built** |
+| Native iOS list with Home Assistant notifications through a paired server, or locally observed events with Apple Home | **Built** |
+| Shared notification history and quiet hours | **Planned** |
+
+[Opening a message](https://hauserhome.app/docs/using/notifications/#how-notifications-appear)
+leaves it active. Dismissing a mirrored Home Assistant notification clears it
+at the source. Rule history is separate from the active list.
 
 ## Energy
 
@@ -164,20 +121,26 @@ or apply usage limits. You decide which pictures to share.
 
 ## iOS app
 
-A native SwiftUI app, not a web view: the same rooms, words and gestures as the
-panel. It lives in its own repository and has its own release rhythm. Every
-fault found in the web app is checked in the iOS app and the other way round.
+The native SwiftUI app ships through [TestFlight](https://testflight.apple.com/join/WPcA1eE1)
+for iOS and iPadOS 17 or newer. It is developed separately. The
+[connection guide](https://hauserhome.app/docs/integrations/companion-app/)
+explains which system supplies your rooms.
 
 | Item | Status |
 |---|---|
-| Apple Home directly, without any server | **Built** |
-| Home Assistant through the Hauser App, paired with a QR code | **Built** |
-| Phone layout on iPhone, wall-panel layout on iPad | **Built** |
-| Widgets, Live Activity, Siri shortcut, share sheet for the shopping list | **Built** |
-| Shopping list sorted by aisle on the device with Apple Intelligence, offline | **Built** |
-| Six languages, like the panel | **Built** |
-| Dutch, like the panel | **Planned** |
+| Apple Home directly with Home permission | **Built** |
+| Home Assistant through a paired Hauser server | **Built** |
+| Phone layout on iPhone, panel layout on iPad | **Built** |
+| Widgets, Siri shortcuts and shopping-list sharing | **Built** |
 | An Apple Watch app | **Planned** |
+
+## Android companion
+
+The [signed Android beta](https://hauserhome.app/android/) needs Android 11+
+and a current Android System WebView. Pairing connects
+to your own Home Assistant installation through Hauser. The server version
+determines which web features are available. Apple Home is unavailable.
+Install APK updates manually over the current app to keep its pairing.
 
 ## Installation and operation
 
@@ -190,84 +153,48 @@ fault found in the web app is checked in the iOS app and the other way round.
 | Persistent config, data and asset volumes; backup, restore, manual rollback | **Built** |
 | Multi-architecture images (`amd64`, `aarch64`), a GitHub release per version | **Built** |
 | The question mark in the title bar sends a problem or a wish, no account needed | **Live** |
-| Companion app pairing with a one-time QR code and device tokens | **Experimental** |
-| Remote access through Tailscale, only for paired devices | **Experimental** |
+| Companion app pairing with a one-time code and device tokens | **Built** |
+| [Limited displays](https://hauserhome.app/docs/using/edit-and-use-mode/#limited-displays) for selected lights in the Home Assistant App | **Experimental** |
+| [Remote access](https://hauserhome.app/docs/integrations/remote-access/) via private Tailscale allows browsers on permitted devices. Funnel requires pairing for protected requests. | **Funnel is experimental** |
 
 ---
 
 ## Path from private development to v1
 
-| Stage | Target | Exit evidence |
-|---|---|---|
-| Private public-ready development | `v0.3.x` internal | Anonymised repository, publication-facing documentation, test suite and static demo build stay green; no alpha is published |
-| Installable public beta | `v0.4.0-beta.1` | First public release: the final package passes isolated clean-room setup, control, reconnect and persistence without source edits |
-| Beta stabilisation | `v0.101.1` and later `v0.x` | External households install and update on their own ([#7](https://github.com/ralleur/hauser/issues/7) and later reports); a documented backup, restore and rollback on an installation the author does not operate is still outstanding |
-| Release candidate | `v0.x.0-rc.1` | Configuration contract frozen; clean install, upgrade and rollback green; only release blockers remain |
-| Stable | `v1.0.0` | The unchanged final RC is published and its actual release artifacts pass a fresh smoke test |
+The first public release was `v0.4.0-beta.1`. No alpha was published.
+From `v0.5.0` onward, server releases below `v1.0.0` remain beta even
+without the `-beta.N` suffix.
 
-Hauser stays below 1.0 for a good while yet, at least through the coming
-winter. 1.0 is meant as a stability promise to the people who use it, so it
-comes after months of daily use and feedback from other households, not on a
-date. Until then the work goes into details, design and speed rather than new
-modules, and the iOS app grows alongside.
+| Stage | What matters |
+|---|---|
+| Public beta | Install and update on different hosts. Keep a working backup and a path back to the previous version. |
+| Release candidate | On fresh Home Assistant OS and Docker Compose installations, upgrade between published versions, restore a backup and return to the previous version. Verify room assignments, pictures and saved data at each step. |
+| Stable release | Verify the published packages from the final release candidate. |
 
-The critical path is configuration, installation and upgrade evidence — not
-adding every feature on this page. The versioned household configuration, the
-Home Assistant App, the Compose path with persistent volumes and backup and
-restore helpers, and the deterministic setup wizard are built and in use outside
-the author's home. Room creation, renaming, ordering and deletion happen inside
-the product, and panel and phone layouts are exercised from zero to twelve rooms
-and, in the simulated house, far beyond.
-
-A code-modifying AI agent that commits, pushes and redeploys the application is
-deliberately **not part of the portable product**. It remains an operator-owned
-development workflow rather than a capability of the read-only Docker runtime.
+Maintainers run these checks on isolated installations with sample
+households. They measure whether updates preserve your setup. Reports
+from people running Hauser at home provide separate evidence about
+everyday use.
 
 ## Internationalisation
 
-**Status: Built.**
+The [web interface](https://hauserhome.app/docs/using/languages/) supports
+eight languages. German, English, French, Italian, Portuguese, Polish, Dutch
+and Spanish are available without a page reload. Your room, device and scene
+names come from your home. Android displays the server interface. Native iOS
+localisation is part of the separate app release.
 
-The interface ships in German, English, French, Italian, Portuguese and Polish,
-on the panel and in the iOS app, and in Dutch on the panel. It follows the browser language unless a
-language is chosen in the settings, and switches without reloading — the wall
-panel keeps its connection and its entity cache. Dates, times and numbers follow
-the chosen language as well.
-
-Translations live in `app/messages/` and are compiled into plain functions at
-build time, so seven languages cost the initial bundle about 50 bytes. Adding a
-language means adding one JSON file.
-
-Two honest caveats. The German and English catalogues are first-hand; French,
-Italian, Portuguese and Polish were written carefully but have not been reviewed
-by native speakers — corrections are very welcome
-([#1](https://github.com/ralleur/hauser/issues/1)–[#4](https://github.com/ralleur/hauser/issues/4)).
 Dutch was contributed by [@pservais](https://github.com/pservais)
 ([#26](https://github.com/ralleur/hauser/issues/26)).
-And Polish has three plural forms, which the message format does not yet
-express; the affected strings are phrased to avoid the plural rather than get it
-wrong.
-
-Room, device and scene names are **not** translated. They come from your own
-configuration, not from the interface.
-
----
+[Translation corrections](https://hauserhome.app/docs/developers/translations/) are welcome.
 
 ## Known gaps
 
-- A backup, restore and rollback has not yet been carried out and documented on
-  an **external** installation. External households do update from release to
-  release; this is the main piece of evidence still missing before a release
-  candidate.
-- Usability by someone new is known from bug reports and forum posts, not from
-  watching a first setup.
-- The first complete external contribution cycle has not happened yet; it
-  remains a goal of the beta rather than a claim made here.
-- The Home Assistant App path runs in the author's home and in a handful of
-  others, not across a range of Home Assistant OS hardware.
-- The full kiosk hardware measurement matrix remains incomplete; the
-  instrumentation remains in the code.
-- The full icon catalogue is loaded lazily but still creates a large optional
-  chunk. The measured initial-route JavaScript and CSS budgets pass.
+- A successful Compose test covers that installation path only. The
+  Home Assistant App needs its own Supervisor update and recovery test.
+- The [installation notes](docs/08-installation.md#tested-platform) describe
+  the hardware tested so far. The available container architectures do not
+  establish performance on every host or wall panel.
 
 ---
 
@@ -275,7 +202,7 @@ configuration, not from the interface.
 
 | Item | Why |
 |---|---|
-| A Lovelace card version | The whole point is not being Lovelace — see `docs/00-architecture.md` |
+| A Lovelace card version | Hauser runs as a standalone interface. See [architecture](docs/00-architecture.md). |
 | Cloud accounts or hosted service | Local-first is a design constraint, not a stage |
 | Telemetry or analytics in the app | Same |
 | A separate Bring! connection | Bring! already reaches Hauser as a Home Assistant to-do list per shop |

@@ -11,7 +11,7 @@ Nobody in the household should reach for a theme setting. By default the interfa
 
 ## Five states
 
-The appearance button in the title bar and **Settings → Appearance → Appearance** rotate through five states:
+The appearance button in the title bar and **System → Appearance → Interface & controls → Appearance** rotate through five states:
 
 | State | Interface | Room pictures |
 |---|---|---|
@@ -36,4 +36,4 @@ Screens and sheets share one motion system. Pages slide in from the side of thei
 
 ## Interface language
 
-**Interface language** switches between the six languages without a reload. See [Languages](/docs/using/languages/).
+**Interface language** switches between the eight web interface languages without a reload. See [Languages](/docs/using/languages/).

@@ -1,0 +1,57 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Shared actions for panel, phone, setup and the embedded photo exercise. */
+:is(.primary-btn,.secondary-btn,.text-btn,.room-field) {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:var(--space-2);
+  min-inline-size:var(--touch-min);
+  min-block-size:var(--touch-preferred);
+  max-inline-size:100%;
+  box-sizing:border-box;
+  padding:var(--space-2) var(--space-4);
+  border:var(--story-rule) solid transparent;
+  border-radius:var(--radius-full);
+  font:var(--font-weight-semibold) var(--text-sm)/var(--leading-snug) var(--font-family);
+  text-align:center;
+  text-wrap:balance;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  cursor:pointer;
+  text-decoration:none;
+  transition:background var(--duration-quick) var(--ease-out),color var(--duration-quick) var(--ease-out);
+}
+.text-btn {color:var(--color-text-secondary);background:transparent;padding-inline:var(--space-2)}
+.primary-btn {
+  color:var(--color-text-on-accent);
+  background:var(--color-accent-warm);
+  box-shadow:var(--pill-edge,none);
+  padding-inline:var(--space-5);
+}
+:is(.secondary-btn,.room-field,.room-group) {
+  background:var(--glass-face,var(--pill-face,var(--overlay-control-background)));
+  border:var(--story-rule) solid var(--pill-border,var(--overlay-border));
+  box-shadow:var(--pill-edge,none);
+  -webkit-backdrop-filter:var(--glass-blur);
+  backdrop-filter:var(--glass-blur);
+  color:var(--color-text-primary);
+}
+:is(.primary-btn,.secondary-btn,.text-btn):focus-visible,
+.room-field:has(select:focus-visible) {
+  outline:calc(var(--space-1) / 2) solid var(--color-text-primary);
+  outline-offset:calc(var(--space-1) / 2);
+}
+:is(.primary-btn,.secondary-btn):disabled {
+  color:var(--color-text-secondary);
+  background:var(--tablet-control);
+  cursor:default;
+}
+:is(.primary-btn,.secondary-btn,.text-btn):active:not(:disabled) {box-shadow:inset 0 0 0 var(--space-1) var(--tablet-control)}
+@media (hover:hover) {
+  .primary-btn:hover:not(:disabled) {background:var(--color-accent-warm-hover)}
+  .text-btn:hover, .secondary-btn:hover:not(:disabled):not(.danger-btn) {color:var(--color-accent-warm)}
+  .room-field:hover {border-color:var(--color-accent-warm)}
+}
+@media (prefers-reduced-motion:reduce) {
+  :is(.primary-btn,.secondary-btn,.text-btn,.room-field) {transition:none}
+}

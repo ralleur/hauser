@@ -3,6 +3,27 @@
 All notable user-visible changes to Hauser are documented here. The project uses
 Semantic Versioning for its public release line.
 
+## [0.102.0] - 2026-12-19
+
+### From a photo to your first light
+
+- In the [interactive room](https://hauserhome.app/?lang=en#try), choose a lamp
+  and wait for the simulated device to confirm the change. The guide follows
+  the lamp you switched or dimmed.
+- Mark the lamp in a daylight photo, link a simulated device and switch the
+  light in the evening preview. Try again or close the example to clear the
+  assignment. Slide between the photo and a prepared comic illustration
+  of the same room. The example uses simulated lights.
+- Drag the brightness control to see the light change as you move.
+  Setup and the room picture editor now share the same button styles.
+- Running Hauser at home?
+  The [setup guide](https://hauserhome.app/docs/getting-started/first-setup/#test-one-light)
+  explains how to check your own lamp before adding a photo.
+
+Back up before updating. Keep the web port on a trusted network.
+This public beta was tested in the project’s own environments. Independent
+household results for this version are still unknown.
+
 ## [0.101.1] - 2026-12-18
 
 ### Room lighting and blinds
@@ -48,8 +69,9 @@ spreads across the cushions and the wall. The dining light stays exactly as it w
 
 **[Try it in the living room](https://hauserhome.app/demo/#image)** · [Take the guided tour](https://hauserhome.app/)
 
-Hold a lamp to dim it. Try each of the three window coverings. Both demo rooms
-use simulated devices and prepared lighting, so you can explore without connecting a home.
+Hold a lamp to dim it. Try each of the three window coverings. In 0.100.0,
+two demo rooms used prepared lighting and simulated devices. Version 0.101.0
+extended this to all six rooms.
 
 **Make it yours.** In the web app, choose **Try lighting on the current picture**.
 Mark the opening of a lampshade in a daylight picture, adjust the fit and direction,
@@ -2633,10 +2655,10 @@ Contributions now require agreement to a [CLA](CLA.md).
 - Tagged releases publish the plain `<version>` image tag alongside `v<version>`,
   which is the tag the Home Assistant Supervisor resolves from the manifest.
 
-## [0.4.0-beta.1] - Unreleased
+## [0.4.0-beta.1] - 2026-08-11
 
-This is the planned first public release. It remains a self-hosted hobby-project
-beta without a support or compatibility promise beyond the documented paths.
+This was the [first public release](https://github.com/ralleur/hauser/releases/tag/v0.4.0-beta.1),
+a self-hosted hobby-project beta without a support or compatibility promise beyond the documented paths.
 
 ### Added
 

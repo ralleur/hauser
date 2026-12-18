@@ -4,42 +4,7 @@
    Animationen NUR transform + opacity (docs/01, docs/03)
    ============================================ */
 
-/* ── R48 (docs/23): Hausers Handschrift — eine Familie, zwei Stimmen ──
-   Alegreya Sans steuert, Alegreya erzählt. Self-hosted, Subsets aus
-   tools/subset-alegreya.py (Latin + Latin-Ext, Versalziffern als Grundform).
-   size-adjust gleicht die kleinere x-Höhe der Sans an, damit die Typo-Skala
-   ihre Größen behält. */
-@font-face {
-  font-family: 'Alegreya Sans';
-  src: url('/fonts/AlegreyaSans-Regular-subset.woff2') format('woff2');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-  size-adjust: 106%;
-}
-@font-face {
-  font-family: 'Alegreya Sans';
-  src: url('/fonts/AlegreyaSans-Medium-subset.woff2') format('woff2');
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-  size-adjust: 106%;
-}
-@font-face {
-  font-family: 'Alegreya Sans';
-  src: url('/fonts/AlegreyaSans-Bold-subset.woff2') format('woff2');
-  font-weight: 600 700;
-  font-style: normal;
-  font-display: swap;
-  size-adjust: 106%;
-}
-@font-face {
-  font-family: 'Alegreya';
-  src: url('/fonts/Alegreya-subset.woff2') format('woff2');
-  font-weight: 400 600;
-  font-style: normal;
-  font-display: swap;
-}
+@import './fonts.css';
 
 /* Tabular Numbers für alle Datenwerte — Werte dürfen beim Update nicht wackeln */
 .num {

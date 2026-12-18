@@ -364,9 +364,9 @@ export class AdapterRuntime {
   /* ── Dispatch: optimistischer Intent sofort, Command via Queue ──
      Der optimistische UI-Update ist mit dem gesetzten Intent bereits sichtbar
      (ADR-005). `optimistic` ist der erwartete Zielwert für die Reconciliation. */
-  dispatch(cmd: Command, optimistic: unknown): void {
+  dispatch(cmd: Command, optimistic: unknown, haptic = true): number | undefined {
     const members = this.#membersOf(cmd.entityId);
-    if (members) { for (const id of members) this.dispatch({ ...cmd, entityId: id }, optimistic); return; }
+    if (members) { for (const id of members) this.dispatch({ ...cmd, entityId: id }, optimistic, haptic); return; }
     /* Endgültig getrennt (docs/02): kein Command und kein optimistischer
        Intent, der nie bestätigt würde — die UI sperrt die Controls sichtbar.
        Während `connecting`/`reconnecting` wird dagegen angenommen: das ist der
@@ -380,7 +380,7 @@ export class AdapterRuntime {
       entityId: cmd.entityId, value: optimistic, sentAt: Date.now(), status: 'inflight', commandId,
     });
     // Dedup pro Entität (docs/02): der letzte Command überschreibt den pending
-    nativeBridge().haptic('impact');
+    if (haptic) nativeBridge().haptic('impact');
     if (this.#connection !== 'connected') {
       this.#pending = enqueue(this.#pending, queued);
       /* Ohne Kanal keine Uhren: Konfidenz und Timeout messen die Antwort von
@@ -392,6 +392,7 @@ export class AdapterRuntime {
     this.#queue = enqueue(this.#queue, queued);
     this.#scheduleFlush();
     this.#startCommandTimers(cmd.entityId);
+    if (import.meta.env.VITE_DEMO === '1') return commandId;
   }
 
   /* Wartende Befehle beim Verbindungsaufbau zustellen — in derselben

@@ -22,6 +22,7 @@
     /** Kurzer compositor-only Aufbau der aktiven Ticks beim Mounten. */
     intro?: boolean;
     onInput: (val: number, final: boolean) => void;
+    onCancel?: () => void;
     /** großer Wert-Text (wie „67 %" im Referenzbild) */
     format?: (v: number) => string;
   }
@@ -29,7 +30,7 @@
   const {
     value, min, max, step = 1, keyStep, orientation = 'vertical',
     mode = 'fill', tickCount, ariaLabel, disabled = false,
-    tint, fillColor, intro = false, onInput, format,
+    tint, fillColor, intro = false, onInput, onCancel, format,
   }: Props = $props();
 
   let introActive = $state(false);
@@ -61,7 +62,7 @@
      aria-valuenow={Math.round(value)} aria-orientation={orientation} aria-disabled={disabled}
      style={fillColor ? `--ts-fill:${fillColor}` : undefined}
      onpointerdown={() => (introActive = false)}
-     use:tickscale={{ value, min, max, step, keyStep, orientation, disabled, onChange: onInput }}>
+     use:tickscale={{ value, min, max, step, keyStep, orientation, disabled, onChange: onInput, onCancel }}>
   <div class="tickscale-track">
     {#each pfs as pf, j (j)}
       <span class="tick"

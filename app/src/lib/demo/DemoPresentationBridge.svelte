@@ -4,7 +4,7 @@
      come from the normal image controls and their simulated confirmations. */
   import { onMount, tick } from 'svelte';
   import { appState } from '../state/app.svelte.ts';
-  import { showScreen, endTransition } from '../state/nav.svelte.ts';
+  import { nav, showScreen, endTransition } from '../state/nav.svelte.ts';
   import { layoutManager } from '../state/layout-manager.svelte.ts';
   import { setAppearanceMode } from '../state/theme.svelte.ts';
   import { isLocale } from '../../paraglide/runtime.js';
@@ -16,21 +16,119 @@
   import { closeDeviceDetail, closeRoomEdit, closeCentralClimateEdit, closeRoomClimate, setupRoomSheet } from '../state/overlay.svelte.ts';
   import { selection } from '../room-images/scene/state.svelte.ts';
   import { runtime } from '../adapter/runtime.svelte.ts';
+  import { deviceOperable } from '../state/commands.ts';
   import { commuteView, refreshCommute } from '../state/commute.svelte.ts';
   import { clockNow, setClockPreview } from '../state/clock.svelte.ts';
   import { demoSeeds } from './recording-mode.ts';
+  import { watchLampActions, type LampAction, type PresentationLamp } from './presentation-lamp.ts';
   import type { LightValue } from '../adapter/types.ts';
 
   const tell = (type: string, data: Record<string, unknown> = {}) => window.parent.postMessage({ source: 'hauser-demo', type, ...data }, location.origin);
-  let lamp = $state<{ entityId: string; room: string; requestId: number } | null>(null);
+  let tour = $state.raw<{ room: string; requestId: number } | null>(null);
+  let action = $state.raw<LampAction | null>(null);
+  let restoringRoom = $state(false);
+  let hintId = $state('');
+  let confirmed = $state(false);
+  const here = $derived(!!tour && nav.screen === 'home' && !ambientState.active &&
+    (appState.currentRoom === tour.room || (restoringRoom && !appState.currentRoom)));
+  const lamps = $derived.by((): PresentationLamp[] => {
+    if (!tour) return [];
+    const room = appState.rooms.find(room => room.id === tour?.room);
+    const image = selection(tour.room);
+    if (!room || !image?.sample) return [];
+    return image.scene.lights.flatMap(({ id }) => {
+      const entityId = image.bindings[id]?.entityId;
+      const device = room.lights.find(device => device.entityId === entityId);
+      if (!entityId || !device || (device.category ?? 'light') !== 'light' || !deviceOperable(entityId)) return [];
+      const report = runtime.reported(entityId) as LightValue;
+      return [{ lightId: id, entityId, name: device.name, on: report.on,
+        dimmable: !!device.dimmable && !report.brightnessUnknown,
+        brightness: report.brightnessUnknown ? undefined : report.brightness }];
+    });
+  });
+
   $effect(() => {
-    if (!lamp) return;
-    const value = runtime.reported(lamp.entityId) as LightValue | undefined;
-    const here = appState.currentRoom === lamp.room;
-    const on = value?.on === true;
-    document.documentElement.toggleAttribute('data-lamp-hint', here && !on);
-    tell('lamp', { requestId: lamp.requestId, here, on });
-    return () => document.documentElement.removeAttribute('data-lamp-hint');
+    if (!tour || !here) return;
+    const watcher = watchLampActions(
+      entityId => lamps.find(lamp => lamp.entityId === entityId),
+      next => {
+        action = next;
+        if (next.phase === 'confirmed') confirmed = true;
+      },
+    );
+    demoSeeds.presentationLamp = watcher;
+    return () => {
+      delete demoSeeds.presentationLamp;
+      watcher.cancel();
+      action = null;
+      confirmed = false;
+    };
+  });
+
+  // Use the existing drawing's hit layer. A button can be mounted outside
+  // the phone crop, behind a tile or under an open detail sheet.
+  function visibleButton(available: PresentationLamp[]) {
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>('.hero-device-target.is-lamp[data-demo-source]')];
+    for (const lamp of available) {
+      const button = buttons.find(button => button.dataset.demoSource === lamp.lightId);
+      if (!button || button.inert) continue;
+      const rect = button.getBoundingClientRect();
+      const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      if (hit?.closest('.hero-device-hit-layer')?.parentElement === button.parentElement) return button;
+    }
+  }
+
+  $effect(() => {
+    if (!tour || !here || confirmed) return;
+    let button: HTMLButtonElement | undefined;
+    let delayed = false;
+    function update() {
+      const available = action
+        ? lamps.filter(lamp => lamp.lightId === action?.lightId && lamp.entityId === action.entityId)
+        : [...lamps].sort((a, b) => Number(a.on) - Number(b.on));
+      const next = visibleButton(available);
+      if (next !== button) button?.removeAttribute('data-lamp-hint');
+      button = next;
+      hintId = button?.dataset.demoSource ?? '';
+      button?.toggleAttribute('data-lamp-hint', delayed);
+    }
+    // Keep the original delay and marker while waiting for an echo or retry.
+    // Only the target follows the latest control and its availability.
+    $effect(update);
+    const timer = window.setTimeout(() => { delayed = true; update(); }, 4000);
+    const observer = new MutationObserver(update);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['inert'] });
+    window.addEventListener('resize', update);
+    document.addEventListener('transitionend', update);
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+      window.removeEventListener('resize', update);
+      document.removeEventListener('transitionend', update);
+      button?.removeAttribute('data-lamp-hint');
+      hintId = '';
+    };
+  });
+
+  let lastMessage = '';
+  $effect(() => {
+    if (!tour || restoringRoom) return;
+    const lamp = !here ? undefined : action
+      ? lamps.find(lamp => lamp.entityId === action?.entityId && lamp.lightId === action.lightId)
+      : lamps.find(lamp => lamp.lightId === hintId) ?? lamps.find(lamp => !lamp.on) ?? lamps[0];
+    // A later scene may change the result. It cannot replay the last gesture.
+    if (action?.phase === 'confirmed' && (lamp?.on !== action.on || lamp.brightness !== action.brightness)) {
+      action = null;
+      return;
+    }
+    const message = {
+      ...tour, here, phase: !here ? 'idle' : action?.phase ?? (lamp ? 'idle' : 'unavailable'),
+      lightId: lamp?.lightId ?? '', name: lamp?.name ?? '', dimmable: lamp?.dimmable ?? false,
+      on: lamp?.on ?? false, brightness: lamp?.brightness, kind: action?.kind,
+    };
+    const key = JSON.stringify(message);
+    if (key !== lastMessage) tell('lamp', message);
+    lastMessage = key;
   });
 
   onMount(() => {
@@ -42,7 +140,10 @@
     // The sample route's timestamp must follow the same morning as the wall clock.
     demoSeeds.clock = clockNow;
     let controller = new AbortController();
-    function cancel() { controller.abort(); controller = new AbortController(); lamp = null; }
+    function cancel() {
+      controller.abort(); controller = new AbortController();
+      tour = null; restoringRoom = false; lastMessage = '';
+    }
     function alive(signal: AbortSignal) { if (signal.aborted) throw new DOMException('Scene cancelled', 'AbortError'); }
     function waitFor(find: () => Element | null | undefined, signal: AbortSignal): Promise<Element> {
       return new Promise((resolve, reject) => {
@@ -102,18 +203,24 @@
           if (!document.querySelector('.room-sheet')) (card as HTMLElement).click();
           // The loading placeholder is also a .room-sheet. Only the mounted
           // room controls can switch to the interactive picture.
-          const toggle = await waitFor(() => document.querySelector('.room-sheet .room-sheet-more'), signal);
+          const toggle = await waitFor(() => document.querySelector('.room-sheet [data-demo-controls="' + room + '"]'), signal);
           alive(signal);
           if (!toggle.closest('.room-sheet.is-controls-hidden')) (toggle as HTMLButtonElement).click();
         }
-        // Only a rendered, bound source is a cue. No independent tour hitbox.
-        const source = id === 'child' ? 'ceiling' : 'tv';
-        await waitFor(() => document.querySelector('.scene-stage .scene.ready [data-renderer]')
-          && document.querySelector('.hero-device-target[data-demo-source="' + source + '"]'), signal);
+        await waitFor(() => {
+          const renderer = document.querySelector('.scene-stage .scene.ready [data-renderer]');
+          const image = selection(room);
+          if (!renderer || !image?.sample) return;
+          const devices = appState.rooms.find(item => item.id === room)?.lights;
+          const bound = image.scene.lights.filter(({ id }) =>
+            devices?.some(device => device.entityId === image.bindings[id]?.entityId));
+          // A room without fixtures can still be displayed and reported as unavailable.
+          if (!bound.length) return renderer;
+          return [...document.querySelectorAll<HTMLElement>('.hero-device-target.is-lamp[data-demo-source]')]
+            .find(button => bound.some(({ id }) => id === button.dataset.demoSource));
+        }, signal);
         alive(signal);
-        const entityId = selection(room)?.bindings[source]?.entityId;
-        if (!entityId) throw new Error('Missing demo lamp');
-        lamp = { entityId, room, requestId };
+        tour = { room, requestId };
       }
       await tick(); alive(signal);
     }
@@ -141,12 +248,17 @@
           signal.addEventListener('abort', done, { once: true });
           window.addEventListener('popstate', done, { once: true });
         });
-        sheet.closest<HTMLElement>('.room-sheet-scrim')?.click();
-        await Promise.all([closed, changeLocale(data.locale)]);
-        if (signal.aborted || !mobile() || appState.currentRoom) return;
-        appState.currentRoom = room;
-        setupRoomSheet.showImage = imageOnly;
-        setupRoomSheet.open = true;
+        restoringRoom = tour?.room === room;
+        try {
+          sheet.closest<HTMLElement>('.room-sheet-scrim')?.click();
+          await Promise.all([closed, changeLocale(data.locale)]);
+          if (signal.aborted || !mobile() || appState.currentRoom) return;
+          appState.currentRoom = room;
+          setupRoomSheet.showImage = imageOnly;
+          setupRoomSheet.open = true;
+        } finally {
+          if (!signal.aborted) restoringRoom = false;
+        }
       }
       if (data.type === 'explore') {
         cancel();
@@ -191,12 +303,14 @@
   });
 </script>
 <style>
-  :global(html[data-lamp-hint][data-presentation-scene="illustration"] [data-demo-source="tv"]::after),
-  :global(html[data-lamp-hint][data-presentation-scene="child"] [data-demo-source="ceiling"]::after) {
+  :global(html[data-presentation="guided"] .hero-device-target[data-lamp-hint]::after) {
     opacity: 1;
     border-style: solid;
     background: transparent;
     box-shadow: var(--pill-edge), 0 0 var(--space-3) var(--color-accent-warm);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global(html[data-presentation="guided"] .hero-device-target::after) { transition: none; }
   }
   :global(html[data-presentation="guided"][data-presentation-scene="commute"] .ambient-status),
   :global(html[data-presentation="guided"][data-presentation-scene="commute"] .ambient-greeting),

@@ -26,6 +26,13 @@ Run `npm test`, `npm run check` and `npm run build` in `app/`. Run `npm run buil
 
 ## Issues
 
-Use the issue chooser: bug report, installation report, documentation or translation, proposal. English or German.
+[Check which setup you use](/docs/getting-started/requirements/), then
+[choose an issue form](https://github.com/ralleur/hauser/issues/new/choose).
+Use **Installation report** for setup feedback or **Bug report** for a fault.
+There are also forms for documentation, translations and proposals.
+Write in English or German. Keep tokens, pairing codes, private addresses
+and household data out of public reports and attachments.
 
-Full text: [`CONTRIBUTING.md`](https://github.com/ralleur/hauser/blob/main/CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](https://github.com/ralleur/hauser/blob/main/CODE_OF_CONDUCT.md), [`SECURITY.md`](https://github.com/ralleur/hauser/blob/main/SECURITY.md).
+[Report vulnerabilities privately](https://github.com/ralleur/hauser/blob/main/SECURITY.md#reporting-a-vulnerability).
+See the [contribution guidelines](https://github.com/ralleur/hauser/blob/main/CONTRIBUTING.md)
+and [code of conduct](https://github.com/ralleur/hauser/blob/main/CODE_OF_CONDUCT.md).

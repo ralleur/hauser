@@ -6,26 +6,28 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="robots" content="index,follow">
   <meta name="theme-color" content="#0b0e12">
-  <meta name="description" content="Tippe die Lampe in deinem Raumbild an. Probiere Hauser, die kostenlose Open-Source-Oberfläche für Home Assistant und Apple Home, in einem simulierten Zuhause aus.">
-  <title>Hauser — Komm herein.</title>
+  <meta name="description" content="Mach dein Zimmerfoto zum Home-Assistant-Dashboard. Tippe in der kostenlosen Hauser-Demo auf die Lampe am Sofa. Apple Home nutzt du separat auf iPhone und iPad.">
+  <title>Hauser — Licht direkt im Zimmerfoto schalten</title>
   <link rel="icon" href="/brand/hauser-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/design-tokens/tokens.css">
-  <link rel="stylesheet" href="/experience/experience.css?v=rooms-2">
+  <link rel="stylesheet" href="/experience/experience.css?v=rooms-4">
+  <link rel="stylesheet" href="/experience/example.css?v=rooms-5">
 <link rel="canonical" href="https://hauserhome.app/de/">
   <link rel="alternate" hreflang="en" href="https://hauserhome.app/">
   <link rel="alternate" hreflang="de" href="https://hauserhome.app/de/">
   <link rel="alternate" hreflang="x-default" href="https://hauserhome.app/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Hauser — Komm herein.">
-  <meta property="og:description" content="Tippe die Lampe in deinem Raumbild an. Probiere Hauser, die kostenlose Open-Source-Oberfläche für Home Assistant und Apple Home, in einem simulierten Zuhause aus.">
+  <meta property="og:title" content="Hauser — Licht direkt im Zimmerfoto schalten">
+  <meta property="og:description" content="Mach dein Zimmerfoto zum Home-Assistant-Dashboard. Tippe in der kostenlosen Hauser-Demo auf die Lampe am Sofa. Apple Home nutzt du separat auf iPhone und iPad.">
   <meta property="og:url" content="https://hauserhome.app/de/">
   <meta property="og:locale" content="de_DE">
   <meta property="og:locale:alternate" content="en_US">
-  <meta property="og:image" content="https://hauserhome.app/media/social-preview.jpg">
+  <meta property="og:image" content="https://hauserhome.app/media/room-engine-after.jpg">
+  <meta property="og:image:alt" content="Das beleuchtete Wohnzimmer in Hauser">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <script src="/language.js"></script>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Hauser", "description": "Tippe die Lampe in deinem Raumbild an. Probiere Hauser, die kostenlose Open-Source-Oberfläche für Home Assistant und Apple Home, in einem simulierten Zuhause aus.", "applicationCategory": "LifestyleApplication", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "inLanguage": "de", "operatingSystem": "Home Assistant OS, Docker, iOS, Android", "url": "https://hauserhome.app/de/", "license": "https://github.com/ralleur/hauser/blob/main/LICENSE"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Hauser", "description": "Mach dein Zimmerfoto zum Home-Assistant-Dashboard. Tippe in der kostenlosen Hauser-Demo auf die Lampe am Sofa. Apple Home nutzt du separat auf iPhone und iPad.", "applicationCategory": "LifestyleApplication", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "inLanguage": "de", "operatingSystem": "Home Assistant OS, Docker, iOS, Android", "url": "https://hauserhome.app/de/", "license": "https://github.com/ralleur/hauser/blob/main/LICENSE"}</script>
 </head>
 <body data-mode="welcome" data-loading="true">
   <a class="skip-link" href="#story" data-copy="skip">Zur Einführung springen</a>
@@ -34,7 +36,7 @@
     <nav class="header-actions" data-label="navigation" aria-label="Webseite">
       <button class="text-button" id="about" data-copy="about">Fotovergleich</button>
       <label class="language" hidden><span aria-hidden="true"></span><select id="language" data-label="language" aria-label="Sprache"></select></label>
-      <button class="get-button" id="get" data-copy="get">Hauser holen ↗</button>
+      <button class="get-button" id="get" data-copy="get" aria-haspopup="dialog">Einrichten</button>
     </nav>
   </header>
 
@@ -42,47 +44,50 @@
     <section class="invitation" id="welcome" aria-labelledby="welcome-title">
       <div class="opening">
         <p class="eyebrow" data-copy="introKicker">Für Home Assistant oder Apple Home</p>
-        <h1 id="welcome-title" data-copy="introTitle">Weniger Dashboard.<br>Mehr <em>Zuhause.</em></h1>
+        <h1 id="welcome-title" data-copy="introTitle">Dein Zimmer<br>ist der <em>Schalter.</em></h1>
       </div>
       <div class="photo-pair" id="comparison">
         <figure><img src="/media/wizard-input-raw-700.webp" width="700" height="525" alt="" fetchpriority="high"><figcaption data-copy="photo">Handyfoto</figcaption></figure>
-        <figure><img src="/media/room-light-1100.webp" width="1100" height="778" alt="" fetchpriority="high"><figcaption data-copy="illustration">Raumsteuerung in Hauser</figcaption></figure>
+        <figure><img src="/media/room-engine-after.jpg" width="1363" height="936" alt="" fetchpriority="high"><figcaption data-copy="illustration">Raumsteuerung in Hauser</figcaption></figure>
       </div>
       <div class="invitation-copy">
-        <p class="intro-text" data-copy="introText">Du erkennst deinen Raum. Ein Tipp auf die Lampe im Bild schaltet das Licht ein.</p>
-        <p class="terms"><span data-copy="free">Kostenlos. Ohne Abo.</span> <a href="https://github.com/ralleur/hauser" target="_blank" rel="noopener" data-copy="openSource">Open Source ↗</a></p>
-        <p class="intro-footnote" data-copy="imageOptions">Dein eigenes Foto nutzt du lokal ohne externen Dienst. Nur für eine optionale Illustration geht dein Foto an einen Bilddienst. Dabei können Kosten oder Nutzungslimits anfallen.</p>
-        <div class="invitation-actions">
-          <button class="primary" id="enter" data-copy="enter">Selbst ausprobieren →</button>
-          <button class="text-button" id="skip" data-copy="explore" disabled>Frei erkunden</button>
-        </div>
+        <p class="intro-text" data-copy="introText">Tippe im Bild auf die Lampe am Sofa. Für die Web-App zu Hause brauchst du Home Assistant und den Hauser-Server.</p>
         <p class="simulation"><span class="live-dot" aria-hidden="true"></span><span data-copy="simulation">Demo mit simulierten Geräten</span></p>
         <div class="loading-panel" id="loading">
           <progress id="loading-progress" max="5" value="0" aria-labelledby="loading-phase"></progress>
           <p id="loading-phase" role="status">Die Demo wird verbunden…</p>
           <div id="loading-slow" hidden><p id="loading-slow-text"></p><button class="detail-link" id="reload-demo" type="button" data-copy="retry">Erneut laden</button></div>
         </div>
+        <div class="invitation-actions">
+          <button class="primary" id="enter" data-copy="enter">Im Demoraum ausprobieren →</button>
+          <button class="text-button" id="skip" data-copy="explore" hidden>Frei erkunden</button>
+        </div>
+        <p class="terms"><span data-copy="free">Kostenlos. Ohne Abo.</span> <a href="https://github.com/ralleur/hauser" target="_blank" rel="noopener" data-copy="openSource">Open Source ↗</a></p>
+        <p class="intro-footnote" data-copy="imageOptions">Dein eigenes Foto nutzt du lokal ohne externen Dienst. Nur für eine optionale Illustration geht dein Foto an einen Bilddienst. Dabei können Kosten oder Nutzungslimits anfallen.</p>
       </div>
     </section>
 
     <aside class="film-copy" id="guide" aria-labelledby="chapter-title" hidden>
       <p class="eyebrow" id="chapter-kicker"></p>
-      <h2 id="chapter-title" aria-live="polite"></h2>
+      <h2 id="chapter-title" aria-live="polite" aria-atomic="true" tabindex="-1"></h2>
       <p id="chapter-text"></p>
+      <button class="primary" id="example" aria-haspopup="dialog" hidden>
+        <span id="example-question"></span><span id="example-action"></span>
+      </button>
       <div class="more" id="more" hidden>
         <button class="pill" data-scene="energy" data-copy="energy">Energie</button>
         <button class="pill" data-scene="commute" data-copy="commute">Arbeitsweg</button>
       </div>
     </aside>
     <div class="stage" id="stage">
-      <iframe id="home" data-demo-src="/presentation/?presentation=1&amp;build=fee5c49644edcaa017eba45b387568ad04cd2e46&amp;idle=240#image" title="Hauser — interaktive Demo mit simulierten Geräten" tabindex="-1" inert></iframe>
+      <iframe id="home" data-demo-src="/presentation/?presentation=1&amp;build=830542138de4537a01f37e40c994e959a8d5e779&amp;idle=240#image" title="Hauser — interaktive Demo mit simulierten Geräten" tabindex="-1" inert></iframe>
     </div>
 
     <footer class="experience-footer" id="controls" hidden>
     <p id="playback-status" role="status"></p>
     <div class="playback">
       <button class="play-button" id="next"></button>
-      <label class="chapter-picker"><span id="chapter-number" aria-hidden="true"></span><select id="chapters"></select></label>
+      <label class="chapter-picker"><span id="chapter-more" aria-hidden="true"></span><select id="chapters"></select></label>
       <button class="mode-button" id="mode"></button>
     </div>
     </footer>
@@ -91,12 +96,16 @@
   <dialog id="sheet" aria-labelledby="sheet-title">
     <div class="sheet-top">
       <div class="sheet-brand"><img src="/brand/hauser-logo-light.svg" width="116" height="40" alt="Hauser"><span class="brand-beta" data-copy="betaLabel">Öffentliche Beta</span></div>
+      <button type="button" class="detail-link" id="example-guide" hidden></button>
       <label class="language" hidden><span aria-hidden="true"></span><select id="sheet-language" data-label="language" aria-label="Sprache"></select></label>
       <button class="icon-button" id="close-sheet" data-label="close" aria-label="Schließen">×</button>
     </div>
-    <div id="sheet-body"></div>
+    <div id="sheet-body">
+      <div id="sheet-content"></div>
+      <div id="example-panel" hidden></div>
+    </div>
   </dialog>
   <noscript><div class="no-script">Hauser ist eine kostenlose Open-Source-Oberfläche für Home Assistant und Apple Home. Diese interaktive Einführung benötigt JavaScript. <a href="/docs/getting-started/requirements/">Mehr über Hauser und die Installation (EN)</a> oder <a href="https://github.com/ralleur/hauser">Quellcode ansehen</a>.</div></noscript>
-  <script type="module" src="/experience/experience.js?v=rooms-2"></script>
+  <script type="module" src="/experience/experience.js?v=rooms-5"></script>
 </body>
 </html>

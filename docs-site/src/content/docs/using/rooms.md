@@ -13,17 +13,16 @@ The [setup wizard](/docs/getting-started/first-setup/) turns Home Assistant Area
 
 ## Editing rooms
 
-Open **Settings → Home → Rooms & devices**. Every room shows its picture, its devices and a quick-setup grid.
+In [Edit mode](/docs/using/edit-and-use-mode/), open **System → Home → Rooms & devices**. Find the room by name.
 
 | Task | How |
 |---|---|
-| Rename or reorder rooms, add or delete rooms | **Manage rooms** opens the guided editor. Reordering is a six-dot drag handle. |
-| Add a device | Tap **Add device** in a room, or use the empty-room hint. Tap into the search field for type pills (Light, Switch, Climate, Sensor, Media, ...) or type a name. |
+| Rename or reorder rooms, add or delete rooms | Use the room list, then choose **Save changes**. |
+| Add a device | Choose **Configure devices → Add device** in a saved room. Tap into the search field for type pills (Light, Switch, Climate, Sensor, Media, ...) or type a name. |
 | Hide or rename a device, change its icon | Long-press the device tile, then open its settings. |
-| Choose what lights the room's bulb | Open the device's settings and use **Counts for the room light indicator**. See [The lightbulb indicator](#the-lightbulb-indicator). |
 | Change the room picture | Tap the picture. See [Room pictures](/docs/using/room-images/). |
 | Edit scenes | See [Scenes](/docs/using/scenes/). |
-| Place lamps in the picture | The lamp-placement editor shows your own room picture. Placed lamps light their cone when they are on. |
+| Place lamps in the picture | See [placement and assignment](/docs/using/room-images/#devices-in-the-picture) for classic pictures and local lighting. |
 
 Unfinished room edits survive leaving the section. A restored draft is marked and can be discarded on purpose.
 
@@ -34,17 +33,16 @@ Unfinished room edits survive leaving the section. A restored draft is marked an
 
 ## The lightbulb indicator
 
-The bulb on a room tile, the light count on the phone card and the lights count in the iOS widgets only count devices that are marked as lights. Smart plugs, configuration switches, blinds and vacuums can be listed and controlled in a room without lighting the bulb.
-
-- **New setups:** the setup wizard marks lights as counting and switches, covers and vacuums as not counting.
-- **Existing setups:** without an explicit choice only lights count, so a plug that is on or an open blind no longer lights the bulb. Mark a plug or relay that powers a lamp as counting.
-- **Change it per device:** open the device's settings and switch **Counts for the room light indicator** on or off. A smart plug that powers a lamp can count; an open blind does not have to. The choice is stored with the shared device settings, so every panel and phone sees it.
-
-The setting does not hide or disable the device. It only decides whether the device counts for the bulb.
+The room tile and phone card count lights. New setups leave switches,
+covers and vacuums out of that count. To check one specific lamp, look at
+its [device tile](/docs/getting-started/first-setup/#test-one-light).
 
 ## Room pictures follow the room
 
-A room has three lighting states: day, evening and lights-off. When the last lamp goes out, the picture dims into its unlit version. Rain and snow show in the windows when the picture set has an overcast variant. See [Room pictures](/docs/using/room-images/).
+Classic rooms use prepared day, evening and lights-off pictures. You can
+[preview local lighting](/docs/using/room-images/#updating-existing-rooms)
+to show individual lamps and mapped blinds. Activating one room leaves the
+others as they were.
 
 ## Advanced room settings
 

@@ -3,7 +3,8 @@ import { mount, unmount } from 'svelte';
 import '../../design-tokens/tokens.css';
 import './styles/climate-controls.css';
 import './styles/on-image.css';
-import { initRecordingMode, IS_DEMO } from './lib/demo/recording-mode.ts';
+import './styles/action-controls.css';
+import { initRecordingMode, IS_DEMO, recordingStorage } from './lib/demo/recording-mode.ts';
 import { displaySession, watchDisplaySession } from './lib/adapter/display-session.ts';
 
 const STARTUP_LABELS: Record<string, string> = {
@@ -36,10 +37,12 @@ const shellLoaders = {
 type ShellModule = Awaited<ReturnType<(typeof shellLoaders)[keyof typeof shellLoaders]>>;
 
 // Vor jedem lokalen First Paint, auch vor der Aufnahme-Demo und der Einrichtung.
+const setupParam = new URL(location.href).searchParams.get('setup');
+const lightExercise = import.meta.env.VITE_DEMO === '1' && setupParam === 'first-light';
 const session = IS_DEMO ? { mode: 'private' as const } : await displaySession();
 if (!IS_DEMO) watchDisplaySession(session.mode);
-if (session.mode === 'private') initRecordingMode();
-const demo = IS_DEMO ? await import('./lib/demo/demo-mode.ts') : null;
+if (session.mode === 'private' && !lightExercise) initRecordingMode();
+const demo = IS_DEMO && !lightExercise ? await import('./lib/demo/demo-mode.ts') : null;
 demo?.installDemoApi();
 
 async function healthStatus(): Promise<'ready' | 'setup_required' | null> {
@@ -91,7 +94,6 @@ async function mountSetup(mode: 'first-run' | 'reconfigure'): Promise<unknown> {
 }
 
 let mountedApp: Record<string, any> | null = null;
-const setupParam = new URL(location.href).searchParams.get('setup');
 const reconfigureRequested = setupParam === 'reconfigure';
 /* Den Erstlauf des Assistenten ansehen, ohne eine echte Anlage umzukonfigurieren.
    Erlaubt in der Entwicklungsfassung und in der Demo — dort beantwortet
@@ -105,6 +107,18 @@ const firstRunPreview = (import.meta.env.DEV || import.meta.env.VITE_DEMO === '1
 if (session.mode !== 'private') {
   const { default: LimitedDisplay } = await import('./lib/components/LimitedDisplay.svelte');
   mountedApp = mount(LimitedDisplay, { target: document.body, props: { lights: session.mode === 'limited' ? session.lights : null } });
+} else if (import.meta.env.VITE_DEMO === '1' && lightExercise) {
+  // The renderer reads settings at import time. Keep preferences (including
+  // a room light scale of zero) and writes inside this disposable frame.
+  try {
+    for (const key of ['localStorage', 'sessionStorage']) {
+      Object.defineProperty(window, key, { configurable: true, value: recordingStorage(null) });
+    }
+    const { default: Exercise } = await import('./lib/demo/LightExerciseHost.svelte');
+    mountedApp = mount(Exercise, { target: document.body });
+  } catch {
+    parent.postMessage({ source: 'hauser-first-light', type: 'error' }, location.origin);
+  }
 } else if (reconfigureRequested) {
   mountedApp = await mountSetup('reconfigure') as Record<string, any>;
 } else if (firstRunPreview) {

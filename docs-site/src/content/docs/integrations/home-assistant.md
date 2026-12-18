@@ -1,11 +1,11 @@
 ---
 title: Home Assistant
-description: Required. How Hauser reads state and sends commands.
+description: How the Hauser server and browser connect to Home Assistant and send commands.
 sidebar:
   order: 1
 ---
 
-Home Assistant is the one required service. Hauser uses the official WebSocket client for state, commands, reconnects and reconciliation.
+The Hauser server requires Home Assistant. [Apple Home on iOS](/docs/integrations/companion-app/#apple-home) connects directly without this server. Hauser uses the official WebSocket client for state, commands, reconnects and reconciliation.
 
 ## Two connection modes
 
@@ -38,7 +38,7 @@ Hauser never creates, renames or deletes Areas or entities.
 
 ## Renewing the token (Compose)
 
-**Settings → Connections → Services → Renew access token**.
+**System → Connections → Services → Renew access token**.
 
 ## Agent access and tokens
 

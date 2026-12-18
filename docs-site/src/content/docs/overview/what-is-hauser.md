@@ -16,9 +16,9 @@ people who live there, including those who did not set up the smart home.
 
 ## The idea
 
-The room is the starting point. Its controls stay together and its picture
-changes between prepared lighting states. You can keep the bundled
-illustrations or [add pictures of your own rooms](/docs/using/room-images/).
+The room is the starting point. Its controls stay together. Classic pictures
+change between prepared lighting states. With [local lighting](/docs/using/room-images/),
+a tap on a mapped lamp operates it and changes the light in the picture.
 
 A wall panel has a different job while nobody is touching it.
 [Standby](/docs/using/standby/) shows the clock and household information;
@@ -33,9 +33,9 @@ successful.
 
 | Your home | How Hauser fits |
 | --- | --- |
-| **Home Assistant** | Install the Hauser server as a Home Assistant App or with Docker Compose. Open it in a browser on a panel, tablet or phone; the native iOS app can pair with it too. Home Assistant keeps managing integrations and automations. |
+| **Home Assistant** | Install the Hauser server as a Home Assistant App or with Docker Compose. Open it in a browser on a panel, tablet or phone; the iOS and Android apps can pair with it too. Home Assistant keeps managing integrations and automations. |
 | **Apple Home** | Use the native iPhone or iPad app. It reads your rooms and supported accessories directly through HomeKit. No Home Assistant or Hauser server is required. |
-| **Just looking** | Open the [web demo](https://hauserhome.app/demo/) or use the native app’s demo household. Both use simulated devices. |
+| **Just looking** | [Try the interactive room](https://hauserhome.app/?lang=en#try) or [explore all demo rooms](https://hauserhome.app/demo/#image) with simulated devices. |
 
 The native app and the web interface are separate implementations. Their
 available features depend on the connection and platform; see

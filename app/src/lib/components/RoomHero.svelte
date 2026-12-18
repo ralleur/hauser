@@ -15,7 +15,7 @@
   import RoomWindowWeather from './RoomWindowWeather.svelte';
   import type { LightValue } from '../adapter/types.ts';
   import { mergedDevice, roomHeroLightsOff } from '../state/commands.ts';
-  import { roomLightPlacements } from '../state/immersion-light.svelte.ts';
+  import { imageLight, roomLightPlacements } from '../state/immersion-light.svelte.ts';
   import { zoneBounds, zoneClipPath } from '../state/device-zone.ts';
   import { placementRotation, placementRy } from '../state/immersion-light.ts';
   import { roomHeroConfig } from '../state/room-hero-config.svelte.ts';
@@ -66,7 +66,7 @@
   const assignedLights = $derived((room?.lights ?? [])
     .filter((light) => placements[light.entityId] && (light.category ?? 'light') === 'light'));
   const renderedLights = $derived(assignedLights.map((device) => {
-    const value = mergedDevice(room?.id ?? '', device) as LightValue | undefined;
+    const value = imageLight(device.entityId, mergedDevice(room?.id ?? '', device) as LightValue | undefined);
     return { device, placement: placements[device.entityId], value };
   }));
   const allAssignedLightsOff = $derived(simulation.lightsOff ?? roomHeroLightsOff(room));

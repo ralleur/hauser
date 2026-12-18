@@ -1,7 +1,7 @@
 import { m } from '../../paraglide/messages.js';
 import { demoDiscoveryNames, demoListNames, demoListTitle } from '../demo/demo-locale.ts';
 import { DEMO_MOTORS } from '../demo/demo-covers.ts';
-import { IS_DEMO, RECORDING_DEMO } from '../demo/recording-mode.ts';
+import { demoSeeds, IS_DEMO, RECORDING_DEMO } from '../demo/recording-mode.ts';
 /* ============================================
    FakeBackend (ADR-017) — Schicht-1-Attrappe hinter dem Backend-Interface.
    Hält die Fake-Wahrheit intern und echot Commands als State-Updates zurück,
@@ -268,7 +268,7 @@ export class FakeBackend implements Backend {
     cb(this.#status); // initial
   }
 
-  callService(domain: string, service: string, entityId: string, data: Record<string, unknown>): void {
+  callService(domain: string, service: string, entityId: string, data: Record<string, unknown>, commandId?: number): void {
     if (this.#status !== 'connected') return; // offline: Server unerreichbar (docs/02)
     const forced = this.#forced.get(entityId);
     if (forced === 'drop') return; // kein Echo → 5-s-Timeout → „pending" (docs/02)
@@ -289,9 +289,14 @@ export class FakeBackend implements Backend {
         return;
       }
     }
+    const before = import.meta.env.VITE_DEMO === '1' && domain === 'light' ? this.#truth.get(entityId) as LightValue | undefined : undefined;
     this.#truth.set(entityId, next);
     // Asynchrones Echo: die UI hat den optimistischen State längst gezeigt
-    setTimeout(() => this.#push?.(entityId, structuredClone(next)), this.#latencyMs);
+    setTimeout(() => {
+      this.#push?.(entityId, structuredClone(next));
+      if (import.meta.env.VITE_DEMO === '1' && before && commandId !== undefined)
+        demoSeeds.presentationLamp?.echo(entityId, commandId, before);
+    }, this.#latencyMs);
   }
 
   // The target acknowledges the command. Only the simulated motor reports

@@ -1,10 +1,17 @@
 # Installation and operation
 
-This tree targets the Hauser `v0.101.1` beta. Once its tag passes
-the release workflow, the release package uses
-`ghcr.io/ralleur/hauser:v0.101.1`. An explicit source-build overlay remains
-available for development and source-level verification. Neither path comes with
-a support promise.
+[Try the interactive room](https://hauserhome.app/?lang=en#try) or
+[explore all demo rooms](https://hauserhome.app/demo/#image) with simulated
+devices. [Choose your system](https://hauserhome.app/#install) before installing.
+On Home Assistant OS use the [Hauser App](#home-assistant-os-app). For Home
+Assistant Container, a NAS or a Docker host, use [Compose](#first-start).
+[Apple Home on iPhone or iPad](https://hauserhome.app/docs/integrations/companion-app/#apple-home)
+works without this server.
+
+This tree targets the Hauser `v0.102.0` beta. Use a
+[published release](https://github.com/ralleur/hauser/releases) with its
+matching container image. For example, the `v0.101.0` release uses
+`ghcr.io/ralleur/hauser:v0.101.0`. The source-build overlay is optional.
 
 ## Tested platform
 
@@ -32,43 +39,22 @@ rights. Keep this port off the public internet.
 For Home Assistant OS, include Hauser in a cold Home Assistant backup and
 retain the previous App version. Protect backups like the original household.
 
-1. Update the server and reload the web client. Existing pictures, crops and
-   controls stay in place. Check the classic room first. A bundled picture
-   or a photo on your own server works for the first light. Only use the test
-   button when you intend to switch the real lamp.
-2. In Settings, open **Room and exterior pictures**. Choose **Set up now**
-   next to a room with an assigned daylight picture. Reuse
-   a position or tap the lamp and assign its device. Resolve overlapping groups.
-   Lights without a marker remain available on their tiles.
-3. Preview day and night. **Continue to activation** leaves the current room in place.
-   Close the assistant to cancel. **Enable for this room** changes just that
-   room after confirmation. The preview sends no device commands.
-4. To undo, open the room, choose **Try lighting on the current picture**
-   and confirm **Restore previous picture**.
-   This restores one previous assignment, including its light maps and device
-   bindings. The classic variants, focus, regions and control positions stay
-   intact. Check a lamp and the other rooms after reloading. A failed preview
-   can be retried while keeping the classic controls.
-5. For a full rollback, stop the service, select the saved previous image and
-   [restore the matching pre-update archive](#restore) before restarting it.
-   This replaces all three volumes and loses changes made since the backup.
-   For the App, restore Hauser from the matching Home Assistant backup. Check
-   health, pictures and device assignments before resuming use.
+**After updating**, check the classic room first. Existing pictures, crops
+and controls stay in place. The update does not request new illustrations.
+[Test one real light from its tile](https://hauserhome.app/docs/getting-started/first-setup/#test-one-light)
+before [previewing local lighting](https://hauserhome.app/docs/using/room-images/#updating-existing-rooms).
+The preview sends no device commands. **Enable for this room** activates the
+lighting for that room.
 
-**Where pictures go.** Local photos and light maps stay on your Hauser
-server. No account, external model or GPU is required for local lighting.
-For an optional illustration the server sends the photo and, depending on
-the step, derived pictures to the selected service (OpenAI or Cloudflare).
-Check the image for people and private details. Review each consent prompt
-before starting or retrying. Calls may cost money or count against a quota.
+**Recovery.** [Restore previous picture](https://hauserhome.app/docs/using/room-images/#restore-previous-picture)
+restores one previous lighting assignment on the same room picture. For a
+full [rollback](#rollback), restore the matching pre-update backup and server
+image. This replaces changes made since the backup.
 
-**Art styles.** Connecting your ChatGPT subscription is the recommended way
-to create new illustrations. An OpenAI API key works too. Choose rooms and
-styles, review the number of pictures and confirm before sending the selected
-daylight pictures to OpenAI. You can close the dialog and check progress in
-**Room and exterior pictures**. Hold the palette to choose your rotation.
-Switching to manual setup keeps existing pictures and styles. The update
-itself never requests a new illustration.
+**Privacy.** Local uploads and light maps stay on your Hauser server.
+[Optional illustration services](https://hauserhome.app/docs/using/room-images/#choose-how-to-make-yours)
+receive approved photos and intermediate pictures and may charge or apply
+usage limits.
 
 **Scope.** Start with a current desktop or mobile browser and the packaged
 Linux server. The renderer runs one job at a time. The reference test used
@@ -78,12 +64,10 @@ Allow extra memory and writable space for variants, maps and backups. If
 image preparation is busy, let it finish before retrying. Small HA hosts and
 native amd64 hardware have not been qualified.
 
-Android 1.0.0-beta.4 loads the server UI. WebView memory and frame times
-still limit tablet recommendations. Older clients can continue to show
-classic pictures. Paired iOS needs a separately distributed compatible build,
-tested to date in the simulator. Direct Apple Home keeps its local picture
-workflow without this server renderer. No external household upgrade has
-been verified for this beta.
+The [Android companion](https://hauserhome.app/docs/integrations/companion-app/#android-app)
+loads the server UI in Android System WebView. Memory and frame times vary by
+device. The native iOS app has its own TestFlight builds. Direct Apple Home
+does not use this server renderer.
 
 ## First start
 
@@ -102,30 +86,29 @@ use the explicit override:
 docker compose -f compose.yaml -f compose.build.yaml up -d --build
 ```
 
-Open <http://localhost:4173>. A fresh config volume starts the restricted setup
-runtime. Enter a Home Assistant URL and long-lived token; Hauser verifies the
-connection from both browser and server, reads the HA area/device/entity
-registries, proposes rooms and relevant entities, validates the result and only
-then activates `/config/household.json`. Before activation, rooms can be created,
-renamed, reordered and deliberately deleted. Deleting a populated room requires
-moving its compatible entities and room references to another room or explicitly
-omitting them from Hauser. Entity names can be corrected, individual entities can
-be omitted, and compatible entities can be moved between rooms. These edits affect
-Hauser's configuration only — the wizard never creates, renames or deletes Home
-Assistant Areas. Ambiguous singleton roles are not offered as invalid moves.
+Open <http://localhost:4173> on the Docker host. A fresh config volume starts
+the restricted setup runtime. Enter the Home Assistant address and long-lived
+token in your own wizard. Home Assistant must be reachable from the setup
+browser and container. [Review the proposed rooms and test one light](https://hauserhome.app/docs/getting-started/first-setup/).
+Activation writes the validated household to `/config/household.json`.
+Changes to the proposed rooms leave Home Assistant Areas intact.
 
-The default binding is deliberately loopback-only.
-To make Hauser reachable on a trusted home LAN, set exact values in `.env`, for
-example:
+By default Hauser is reachable only from the Docker host. To allow access
+on your trusted network, edit `.env`. Replace the documentation placeholder
+`192.0.2.20` with the Docker host’s LAN address in both `HAUSER_BIND_ADDRESS`
+and `HMI_ALLOWED_ORIGINS`.
 
 ```dotenv
-HAUSER_BIND_ADDRESS=0.0.0.0
+HAUSER_BIND_ADDRESS=192.0.2.20
 HAUSER_PORT=4173
-HMI_ALLOWED_ORIGINS=http://localhost:4173,http://hauser-host.local:4173
+HMI_ALLOWED_ORIGINS=http://192.0.2.20:4173
 ```
 
-Do not expose this directly to the public internet. Put authentication and TLS
-in front of it if traffic crosses an untrusted network.
+Run `docker compose up -d` again and open the listed origin. Never forward
+the port to the internet.
+For [remote access](https://hauserhome.app/docs/integrations/remote-access/),
+private Tailscale connections allow browsers on permitted devices. Hauser’s
+experimental Funnel route requires a paired device for protected requests.
 
 ## What the stack persists
 
@@ -135,7 +118,7 @@ Compose creates three project-scoped named volumes:
 |---|---|---|
 | `/config` | Active `household.json` (`schemaVersion: 4`) plus migration backups | Required |
 | `/data` | Home Assistant/Jellyfin connection settings, shared household data, generated song catalogue/audio and — when hotel mode is used — the private `hotel-mode.json` with the admin PIN verifier | Required; contains credentials |
-| `/assets` | User-owned assets reserved for installation-specific media | Required when used |
+| `/assets` | Room pictures, lighting data and map assets | Required |
 
 The image does not seed a household configuration. A missing
 `/config/household.json` is the explicit first-run marker. The wizard writes the
@@ -205,17 +188,17 @@ docker compose logs --tail=100 hauser
 
 The wizard stores the Home Assistant URL and token in `/data/config.json`, not
 in the image or Git. Manual config replacement does not alter those credentials.
-An active installation can reopen the guided editor from **System → Services →
-Edit setup**. Opening or cancelling does not write anything; only a confirmed,
-validated change atomically replaces `/config/household.json`.
+To change the room list later, open **System → Home → Rooms & devices**
+in Edit mode. Review the draft before choosing **Save changes**.
 
 ## Home Assistant OS App
 
 On Home Assistant OS the packaged App is the supported path; the Docker and
 Compose instructions above apply to Home Assistant Container and to plain Docker
 hosts. Add `https://github.com/ralleur/hauser` under **Settings → Apps → App
-Store → Repositories**, then install and start **Hauser**. `hauser/DOCS.md`
-documents that packaging in full.
+Store → Repositories**, then install and start **Hauser**. Choose **Open Web UI**
+and [check your first light](https://hauserhome.app/docs/getting-started/first-setup/).
+See [App packaging and backups](../hauser/DOCS.md).
 
 Three properties differ from the Compose path and matter when diagnosing a start
 failure:
@@ -387,7 +370,7 @@ matters.
 Keep the previous immutable release reference or commit-tagged local image. To
 roll the application back without rebuilding:
 
-1. Put its previous `sha-...` tag in `.env`.
+1. Set `HAUSER_IMAGE_TAG` in `.env` to the previous published tag or a retained local `sha-...` tag.
 2. Run `docker compose up -d --no-build`.
 3. Verify health and the core UI.
 4. If the newer version changed persistent data incompatibly, restore the backup

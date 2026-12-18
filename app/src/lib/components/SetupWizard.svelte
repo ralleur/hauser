@@ -559,7 +559,7 @@
         <h1 id="setup-title">{reconfigure ? m.setup_title_reconfigure() : m.setup_title_first()}</h1>
       </div>
       {#if reconfigure}
-        <button class="secondary" type="button" onclick={returnToDashboard} disabled={status === 'activating'}>{m.setup_cancel()}</button>
+        <button class="secondary-btn" type="button" onclick={returnToDashboard} disabled={status === 'activating'}>{m.setup_cancel()}</button>
       {/if}
     </div>
     <p class="intro">
@@ -582,7 +582,7 @@
         <small>{m.setup_token_hint_before()} <code>/data</code> {m.setup_token_hint_after()}</small>
       </label>
       {/if}
-      <button class="primary" type="submit" disabled={status === 'loading' || status === 'connecting' || status === 'activating'}>
+      <button class="primary-btn" type="submit" disabled={status === 'loading' || status === 'connecting' || status === 'activating'}>
         {status === 'connecting'
           ? m.setup_connecting()
           : supervisor ? m.setup_app_mode_scan() : m.setup_connect_scan()}
@@ -645,15 +645,15 @@
                 </label>
                 <span class="room-count">{m.setup_entity_count({ count: room.visibleEntities.length })}</span>
                 <div class="room-actions" aria-label={m.setup_room_order()}>
-                  <button class="icon-action secondary" type="button"
+                  <button class="icon-action secondary-btn" type="button"
                     aria-label={m.setup_move_room_up()} title={m.setup_move_room_up()}
                     disabled={roomIndex === 0 || status === 'activating'}
                     onclick={() => moveRoom(room.id, -1)}>↑</button>
-                  <button class="icon-action secondary" type="button"
+                  <button class="icon-action secondary-btn" type="button"
                     aria-label={m.setup_move_room_down()} title={m.setup_move_room_down()}
                     disabled={roomIndex === suggestion.config.rooms.length - 1 || status === 'activating'}
                     onclick={() => moveRoom(room.id, 1)}>↓</button>
-                  <button class="delete-room secondary" type="button"
+                  <button class="delete-room secondary-btn danger-btn" type="button"
                     disabled={suggestion.config.rooms.length <= 1 || status === 'activating'}
                     title={suggestion.config.rooms.length <= 1 ? m.setup_last_room_hint() : m.setup_delete_room()}
                     onclick={() => beginDeleteRoom(room.id)}>{m.setup_delete_room()}</button>
@@ -678,7 +678,7 @@
                         </select>
                       </label>
                       <div class="delete-actions">
-                        <button class="secondary" type="button" onclick={cancelDeleteRoom}>{m.setup_delete_room_cancel()}</button>
+                        <button class="secondary-btn" type="button" onclick={cancelDeleteRoom}>{m.setup_delete_room_cancel()}</button>
                         <button class="danger-confirm" type="button" onclick={confirmDeleteRoom}>{m.setup_delete_room_confirm()}</button>
                       </div>
                     </div>
@@ -703,7 +703,7 @@
                               {/each}
                             </select>
                           </label>
-                          <button class="secondary" type="button" onclick={() => omitEntity(entity.entityId)}>{m.setup_omit()}</button>
+                          <button class="secondary-btn" type="button" onclick={() => omitEntity(entity.entityId)}>{m.setup_omit()}</button>
                         </div>
                       {/each}
                     </div>
@@ -715,7 +715,7 @@
             </section>
           {/each}
         </div>
-        <button class="secondary add-room" type="button" onclick={() => void addRoom()} disabled={status === 'activating'}>
+        <button class="secondary-btn add-room" type="button" onclick={() => void addRoom()} disabled={status === 'activating'}>
           + {m.setup_add_room()}
         </button>
         {/if}
@@ -779,7 +779,7 @@
                 </label>
               </div>
               <button
-                class="secondary"
+                class="secondary-btn"
                 type="submit"
                 disabled={jellyfinStatus === 'testing' || status === 'activating' || !jellyfinUsername.trim() || !jellyfinPassword}
               >{jellyfinStatus === 'testing' ? m.setup_jellyfin_testing() : m.setup_jellyfin_test()}</button>
@@ -839,7 +839,7 @@
 
         <div class:save-bar={embedded}>
           <button
-            class="primary"
+            class="primary-btn"
             type="button"
             onclick={() => void activate()}
             disabled={displayPending || status === 'activating' || (!embedded && jellyfinEnabled && !jellyfinSession)}
@@ -874,9 +874,9 @@
             </select>
             <small>{firstLight.entityId}</small>
           </label>
-          <button type="button" class="primary" onclick={() => enterRoom(true)}>{m.img_setup()}</button>
+          <button type="button" class="primary-btn" onclick={() => enterRoom(true)}>{m.img_setup()}</button>
         {/if}
-        <button class="secondary" type="button" onclick={() => enterRoom(false)}>{firstRoom ? m.first_light_skip() : m.setup_done_open()}</button>
+        <button class="secondary-btn" type="button" onclick={() => enterRoom(false)}>{firstRoom ? m.first_light_skip() : m.setup_done_open()}</button>
         <DeviceAddress />
       </div>
     {/if}
@@ -893,26 +893,24 @@
   .language-step { margin-bottom: var(--space-7); padding-bottom: var(--space-6); border-bottom: 1px solid var(--color-border); }
   .language-step > p:not(.eyebrow) { margin: var(--space-2) 0 var(--space-4); color: var(--color-text-secondary); line-height: var(--leading-relaxed); }
   .language-selector { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
-  .language-option { border: 1px solid var(--color-border); background: var(--color-surface-0); color: var(--color-text-secondary); }
+  .language-option { border:var(--story-rule) solid var(--overlay-border); border-radius:var(--radius-full); background:var(--glass-face,var(--color-surface-0)); color: var(--color-text-secondary); }
   .language-option.is-active { border-color: var(--color-accent-warm); background: color-mix(in srgb, var(--color-accent-warm) 14%, var(--color-surface-0)); color: var(--color-text-primary); }
   .done { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); overflow-wrap: anywhere; }
   .done select { width: 100%; }
   .setup-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
-  .eyebrow { margin: 0 0 var(--space-2); color: var(--color-text-secondary); font-size: var(--text-xs); font-weight: var(--font-weight-semibold); letter-spacing: var(--tracking-caps); text-transform: uppercase; }
-  h1, h2 { margin: 0; font-weight: var(--font-weight-semibold); letter-spacing: var(--tracking-snug); }
+  .eyebrow { margin: 0 0 var(--space-2); color: var(--color-accent-warm); font-size: var(--text-xs); font-weight: var(--font-weight-semibold); letter-spacing: var(--tracking-caps); text-transform: uppercase; }
+  h1, h2 { margin: 0; font-family: var(--font-family-display); font-weight: var(--font-weight-normal); line-height:var(--leading-tight); text-wrap:balance; }
   h1 { font-size: var(--text-2xl); }
-  h2 { font-size: var(--text-lg); }
+  h2 { font-size: var(--text-xl); }
   .intro { margin: var(--space-3) 0 var(--space-6); color: var(--color-text-secondary); line-height: var(--leading-relaxed); }
   form { display: grid; gap: var(--space-4); }
   label { display: grid; gap: var(--space-2); font-weight: 600; }
-  input, select { min-height: var(--touch-preferred); padding: 0 var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-0); color: var(--color-text-primary); font: inherit; }
+  input, select { min-width:0; max-width:100%; min-height: var(--touch-preferred); padding: 0 var(--space-4); border: 1px solid var(--color-border); border-radius:var(--radius-lg); background:var(--glass-face,var(--color-surface-0)); color:var(--color-text-primary); font:inherit; }
   input:focus, select:focus { outline: 2px solid var(--color-accent-warm); outline-offset: 2px; }
   small, .ignored { color: var(--color-text-secondary); font-weight: var(--font-weight-normal); line-height: var(--leading-normal); }
   code { font-family: var(--font-family-mono); }
-  button { min-height: var(--touch-preferred); border: 0; border-radius: var(--radius-md); padding: 0 var(--space-5); font: inherit; font-weight: var(--font-weight-semibold); cursor: pointer; }
+  button:where(:not(.primary-btn,.secondary-btn)) { min-height: var(--touch-preferred); border: 0; border-radius: var(--radius-md); padding: 0 var(--space-5); font: inherit; font-weight: var(--font-weight-semibold); cursor: pointer; }
   button:disabled { opacity: .55; cursor: wait; }
-  .primary { background: var(--color-accent-warm); color: var(--color-text-on-accent); }
-  .secondary { border: 1px solid var(--color-border); background: var(--color-surface-1); color: var(--color-text-secondary); }
   .message { margin: var(--space-4) 0 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-surface-2); }
   .message.error { color: var(--color-error); }
   .preview { margin-top: var(--space-7); padding-top: var(--space-6); border-top: 1px solid var(--color-border); }

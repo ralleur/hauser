@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { scenes, narrative, photoSeconds } from './tour.js?v=rooms-2';
-import { copy } from './copy.js?v=rooms-2';
+import { scenes, narrative } from './tour.js?v=rooms-4';
+import { copy } from './copy.js?v=rooms-5';
+import { createExample } from './example.js?v=rooms-4';
 
 const $ = id => document.getElementById(id);
 const frame = $('home'), sheet = $('sheet'), stage = $('stage');
 const mobile = matchMedia('(max-width: 767px)');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const device = () => mobile.matches ? 'mobile' : 'desktop';
 const languageKey = 'hauser-website-language';
 const languages = Object.keys(copy).sort((a, b) => copy[a].name.localeCompare(copy[b].name));
@@ -16,8 +18,11 @@ const n = () => narrative[locale];
 const send = (type, data = {}) => frame.contentWindow?.postMessage({ source: 'hauser-story', type, device: device(), locale, ...data }, location.origin);
 
 let mode = 'welcome', scene = scenes[0], ready = false, phase = 0, request = 0;
-let loading = false, failed = false, lampOn = false, inRoom = true;
-let openingTimer, loadTimer, sceneTimer, queued = null;
+let loading = false, failed = false, lamp = null, lastConfirmed = null;
+let loadTimer, sceneTimer, autoStart = true, direct = false;
+let fromExample = false, localePending = false, devicePending = false;
+let example = null;
+const installHashes = ['#install', '#setup', '#beta', '#app'];
 
 function initialLocale() {
   if (languages.includes(requested)) return requested;
@@ -65,23 +70,52 @@ function renderLoading() {
   $('loading-phase').textContent = failed ? n().unavailable : n().phases[phase];
   $('loading-progress').value = phase;
   $('loading-slow-text').textContent = failed ? '' : n().slow;
-  $('enter').textContent = failed ? t().retry : queued ? n().loading : t().enter;
+  $('enter').textContent = failed ? t().retry : t().enter;
+  $('enter').hidden = direct && !ready && !failed;
+  $('skip').hidden = !ready;
+  $('loading').hidden = ready;
+  document.body.toggleAttribute('data-direct', direct && !ready);
+}
+
+function describeScene() {
+  const [chapter, title, text = ''] = n()[scene.id];
+  if (failed || loading) return [chapter, ''];
+  if (!scene.room) return [title, text];
+  if (lamp?.here === false) return [chapter, n().away];
+  const words = n().lamp;
+  if (!lamp || lamp.phase === 'idle') return [lastConfirmed ? words.again : title, ''];
+  if (lamp.phase !== 'confirmed') return [words[lamp.phase], ''];
+  const name = (lamp.locale === locale && lamp.name?.trim()) || words.light;
+  let result = lamp.on ? words.on : words.off;
+  if (lamp.on && lamp.kind === 'dim') {
+    const level = lamp.brightness;
+    result = Number.isFinite(level) && level > 0 && level <= 100
+      ? words.dim.replace('{level}', new Intl.NumberFormat(locale, { style: 'percent' }).format(level / 100))
+      : words.changed;
+  }
+  return [result.replace('{lamp}', () => name), lamp.on && lamp.dimmable && lamp.kind === 'toggle' ? words.hold : ''];
 }
 
 function renderGuide() {
-  const [chapter, title, text, onTitle, onText] = n()[scene.id];
-  const index = scenes.indexOf(scene);
-  $('chapter-kicker').textContent = t().demo + ' · ' + (mobile.matches && scene.panel ? n().panel : chapter);
-  $('chapter-title').textContent = !inRoom ? chapter : lampOn ? onTitle : title;
-  $('chapter-text').textContent = !inRoom ? n().away : lampOn ? onText : text;
-  $('more').hidden = scene.id !== 'quiet';
+  const [title, text] = describeScene();
+  const retry = failed || lamp?.phase === 'unavailable';
+  const chapter = mobile.matches && scene.panel ? n().panel : n()[scene.id][0];
+  $('chapter-kicker').textContent = t().demo + ' · ' + chapter;
+  $('chapter-title').textContent = title;
+  $('chapter-text').textContent = text;
+  $('chapter-text').hidden = !text;
+  $('example').hidden = !scene.room || !lastConfirmed || lamp?.here === false;
+  $('example').disabled = loading || lamp?.phase === 'pending';
+  $('example-question').textContent = n().example;
+  $('example-action').textContent = n().preview + ' →';
+  $('more').hidden = scene.id !== 'quiet' || loading || failed;
   $('chapters').value = scene.id;
-  $('chapter-number').textContent = String(index + 1).padStart(2, '0');
+  $('chapter-more').textContent = n().more;
   $('mode').textContent = mode === 'explore' ? n().resume : t().explore;
-  $('next').hidden = !scene.next && !failed;
+  $('next').hidden = !scene.next && !retry;
   $('next').disabled = loading;
-  $('next').textContent = failed ? t().retry : scene.next ? n()[scene.next][0] + ' →' : '';
-  $('next').classList.toggle('highlight', lampOn || !scene.lamp);
+  $('next').textContent = retry ? t().retry : lamp?.here === false ? n().resume : scene.next ? n()[scene.next][0] + ' →' : '';
+  $('next').classList.toggle('highlight', retry);
   $('playback-status').textContent = mode === 'explore' ? '' : failed ? n().error : loading ? n().loading : '';
 }
 
@@ -100,33 +134,40 @@ function localize() {
   $('chapters').setAttribute('aria-label', n().chapters);
   renderLoading();
   renderGuide();
+  example?.setLocale(locale);
   if (sheet.open) renderSheet(sheet.dataset.view);
 }
 
 function setMode(next) {
-  clearTimeout(openingTimer);
+  const previous = document.activeElement;
   clearTimeout(sceneTimer);
   mode = document.body.dataset.mode = next;
   $('welcome').hidden = mode !== 'welcome';
   $('guide').hidden = mode !== 'story';
   $('controls').hidden = mode === 'welcome';
-  frame.inert = mode === 'welcome' || loading;
+  frame.inert = mode === 'welcome' || loading || failed;
   frame.tabIndex = frame.inert ? -1 : 0;
   renderGuide();
   fitDemo();
+  if (previous?.closest('[hidden]')) {
+    if (mode === 'story') $('chapter-title').focus({ preventScroll: true });
+    if (mode === 'explore') $('mode').focus({ preventScroll: true });
+  }
 }
 
 function present(id) {
   if (!ready) {
-    queued = id;
+    direct = true;
     renderLoading();
     return;
   }
+  autoStart = direct = false;
   scene = scenes.find(item => item.id === id);
   document.body.dataset.scene = scene.id;
   loading = true;
-  failed = lampOn = false;
-  inRoom = true;
+  failed = false;
+  lamp = null;
+  if (id !== 'illustration') clearEntryHash();
   setMode('story');
   send('scene', { id, requestId: ++request });
   sceneTimer = setTimeout(() => finishScene(false), 25000);
@@ -136,26 +177,29 @@ function finishScene(ok) {
   clearTimeout(sceneTimer);
   loading = false;
   failed = !ok;
-  frame.inert = false;
-  frame.tabIndex = 0;
+  if (!ok) ++request;
+  frame.inert = !ok;
+  frame.tabIndex = ok ? 0 : -1;
   renderGuide();
 }
 
 function explore() {
   ++request;
   loading = failed = false;
+  lamp = null;
+  clearEntryHash();
   setMode('explore');
   send('explore');
 }
 
 function loadDemo() {
   ready = failed = loading = false;
-  queued = null;
-  phase = request = 0;
+  lamp = lastConfirmed = null;
+  ++request;
+  phase = 0;
   scene = scenes[0];
   setMode('welcome');
-  $('loading').hidden = false;
-  $('loading-slow').hidden = $('skip').disabled = true;
+  $('loading-slow').hidden = true;
   renderLoading();
   clearTimeout(loadTimer);
   loadTimer = setTimeout(() => { $('loading-slow').hidden = false; }, 25000);
@@ -169,15 +213,27 @@ function loadDemo() {
 
 function renderSheet(kind) {
   const c = t();
-  const body = $('sheet-body');
-  if (kind === 'about') {
+  const body = $('sheet-content');
+  const panel = $('example-panel');
+  panel.hidden = kind !== 'example';
+  body.hidden = !panel.hidden;
+  sheet.setAttribute('aria-labelledby', panel.hidden ? 'sheet-title' : 'example-title');
+  if (kind === 'example') {
+    // Keep the frame connected while the visitor chooses a system or a language.
+    example ??= createExample(panel, {
+      locale, demoSrc: frame.dataset.demoSrc,
+      lightId: scene.room === 'wohnzimmer' && lastConfirmed?.room === scene.room ? lastConfirmed.lightId : '',
+      showInstall: () => showSheet('get'), close: closeSheet,
+    });
+  } else if (kind === 'about') {
     body.innerHTML = `<h2 id="sheet-title">${c.aboutTitle}</h2><p>${c.aboutText}</p>
       <div class="photo-pair">${$('comparison').innerHTML}</div><p>${c.imageOptions}</p>
       <div class="sheet-links"><a href="https://github.com/ralleur/hauser" target="_blank" rel="noopener">${c.source}</a>
       <a href="/docs/using/room-images/" target="_blank" rel="noopener">${c.docs}</a></div>
       <p class="smallprint">${c.credits}</p>`;
   } else if (kind === 'get') {
-    body.innerHTML = `<h2 id="sheet-title">${c.choose}</h2>
+    body.innerHTML = `${fromExample ? `<button class="detail-link" data-system="example">← ${n().backExample}</button>` : ''}
+      <h2 id="sheet-title">${c.choose}</h2>
       <div class="system-choice"><button class="primary" data-system="ha">Home Assistant →</button>
       <button class="primary" data-system="apple">Apple Home →</button></div>`;
   } else {
@@ -197,13 +253,48 @@ function renderSheet(kind) {
   }
 }
 
-function showSheet(kind) {
-  clearTimeout(openingTimer);
+function showSheet(kind, navigate = true) {
+  if (navigate && sheet.open && sheet.dataset.view === kind) return;
+  autoStart = false;
+  if (navigate && !sheet.open) fromExample = kind === 'example';
+  // Keep the embedded app's own room history intact while a dialog is open.
+  if (navigate && ready && !loading && (!sheet.open || history.state?.sheetDepth)) {
+    const sheetDepth = (history.state?.sheetDepth || 0) + 1;
+    history.pushState({ sheetDepth, kind, fromExample }, '');
+  }
   sheet.dataset.view = kind;
   renderSheet(kind);
   if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;
   $('close-sheet').focus();
+}
+
+function closeSheet() {
+  if (history.state?.sheetDepth) history.go(-history.state.sheetDepth);
+  else sheet.close();
+}
+
+function clearEntryHash() {
+  const url = new URL(location.href);
+  if (url.hash !== '#try' && !installHashes.includes(url.hash)) return;
+  url.hash = '';
+  history.replaceState(history.state, '', url);
+}
+
+function startWhenReady() {
+  if (!ready || mode !== 'welcome' || sheet.open || document.hidden) return;
+  if (direct || (autoStart && !reducedMotion.matches && document.activeElement === document.body)) present('illustration');
+}
+
+function followEntryLink() {
+  if (installHashes.includes(location.hash)) showSheet('get');
+  if (location.hash === '#try') {
+    if (sheet.open) sheet.close();
+    lastConfirmed = null;
+    direct = true;
+    if (!ready && failed) loadDemo();
+    else present('illustration');
+  }
 }
 
 window.addEventListener('message', event => {
@@ -215,53 +306,83 @@ window.addEventListener('message', event => {
   }
   if (data.type === 'load-error' && !ready) {
     failed = true;
-    queued = null;
     clearTimeout(loadTimer);
+    $('loading-slow').hidden = true;
     renderLoading();
   }
   if (data.type === 'ready' && !ready) {
     ready = true;
+    failed = false;
     // The visitor may have switched while the iframe was still starting.
     if (new URL(frame.src).searchParams.get('lang') !== locale) send('locale');
     clearTimeout(loadTimer);
-    $('loading').hidden = true;
-    $('skip').disabled = false;
-    $('enter').textContent = t().enter;
-    if (!sheet.open && !document.hidden) {
-      if (queued) present(queued);
-      else openingTimer = setTimeout(() => present('illustration'), photoSeconds * 1000);
-    }
-    queued = null;
+    renderLoading();
+    startWhenReady();
   }
   if (mode !== 'story' || data.requestId !== request) return;
-  if (data.type === 'scene-ready' || data.type === 'scene-error') finishScene(data.type === 'scene-ready');
-  if (data.type === 'lamp') {
-    lampOn = data.on;
-    inRoom = data.here;
-    renderGuide();
+  if (loading && (data.type === 'scene-ready' || data.type === 'scene-error')) finishScene(data.type === 'scene-ready');
+  if (data.type !== 'lamp' || !scene.room || data.room !== scene.room || typeof data.here !== 'boolean') return;
+  if (!['idle', 'pending', 'confirmed', 'failed', 'unavailable'].includes(data.phase)) return;
+  if (data.here && data.phase === 'confirmed') {
+    if (!data.lightId || typeof data.on !== 'boolean' || !['toggle', 'dim'].includes(data.kind)) return;
+    lastConfirmed = { room: data.room, lightId: data.lightId };
   }
+  lamp = { ...data, locale };
+  renderGuide();
 });
 
 $('enter').addEventListener('click', () => failed ? loadDemo() : present('illustration'));
 $('skip').addEventListener('click', explore);
 $('mode').addEventListener('click', () => mode === 'explore' ? present(scene.id) : explore());
-$('next').addEventListener('click', () => present(failed ? scene.id : scene.next));
+$('next').addEventListener('click', () => present(failed || lamp?.phase === 'unavailable' || lamp?.here === false ? scene.id : scene.next));
 $('chapters').addEventListener('change', () => present($('chapters').value));
 $('more').addEventListener('click', event => { if (event.target.dataset.scene) present(event.target.dataset.scene); });
 $('brand').addEventListener('click', () => {
   ++request;
-  queued = null;
-  if (ready) { loading = failed = false; renderLoading(); }
+  autoStart = direct = false;
+  lastConfirmed = lamp = null;
+  scene = scenes[0];
+  if (ready) loading = failed = false;
+  clearEntryHash();
+  renderLoading();
   setMode('welcome');
 });
+$('example').addEventListener('click', () => showSheet('example'));
 $('get').addEventListener('click', () => showSheet('get'));
 $('about').addEventListener('click', () => showSheet('about'));
-$('close-sheet').addEventListener('click', () => sheet.close());
+$('close-sheet').addEventListener('click', closeSheet);
+sheet.addEventListener('cancel', event => {
+  event.preventDefault();
+  closeSheet();
+});
+sheet.addEventListener('close', () => {
+  example?.destroy();
+  example = null;
+  if (installHashes.includes(location.hash)) clearEntryHash();
+  if (devicePending && mode !== 'welcome') adaptDevice();
+  else if (localePending && ready) send('locale');
+  localePending = devicePending = false;
+  startWhenReady();
+});
+window.addEventListener('popstate', event => {
+  if (event.state?.sheetDepth) {
+    fromExample = event.state.fromExample && !!lastConfirmed;
+    showSheet(event.state.kind === 'example' && !lastConfirmed ? 'get' : event.state.kind, false);
+  } else if (sheet.open) sheet.close();
+  if (localePending) updateLanguageUrl(true);
+});
+window.addEventListener('hashchange', () => {
+  if (!history.state?.sheetDepth) followEntryLink();
+});
 sheet.addEventListener('click', event => {
-  if (event.target.dataset.system) showSheet(event.target.dataset.system);
+  const destination = event.target.dataset.system;
+  if (destination) {
+    if (history.state?.sheetDepth > 1 && (destination === 'get' || destination === 'example')) history.back();
+    else showSheet(destination);
+  }
   if (event.target === sheet) {
     const r = sheet.getBoundingClientRect();
-    if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) sheet.close();
+    if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) closeSheet();
   }
 });
 for (const select of selectors) {
@@ -275,18 +396,22 @@ for (const select of selectors) {
     locale = select.value;
     updateLanguageUrl(true);
     localize();
-    if (ready) send('locale');
+    if (sheet.open) localePending = true;
+    else if (ready) send('locale');
   });
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(openingTimer); });
-mobile.addEventListener('change', () => {
+function adaptDevice() {
   if (mode === 'explore') send('explore');
   if (mode === 'story') present(scene.id);
   fitDemo();
+}
+document.addEventListener('visibilitychange', startWhenReady);
+mobile.addEventListener('change', () => {
+  if (sheet.open) devicePending = true;
+  else adaptDevice();
 });
 $('reload-demo').addEventListener('click', loadDemo);
 updateLanguageUrl(languages.includes(requested));
 localize();
 loadDemo();
-if (['#install', '#setup', '#beta', '#app'].includes(location.hash)) showSheet('get');
-if (location.hash === '#try') present('illustration');
+followEntryLink();

@@ -449,7 +449,9 @@
               {#if visibleScene}
                 <ArtButton phone />
               {/if}
-              <button class="room-sheet-more pressable" type="button" aria-label={controlsHidden ? m.room_controls_show() : m.room_controls_hide()} onclick={() => { controlsHidden = !controlsHidden; if (controlsHidden && scrollEl) scrollEl.scrollTop = 0; }}>
+              <button class="room-sheet-more pressable" type="button"
+                      data-demo-controls={import.meta.env.VITE_DEMO === '1' ? room.id : undefined}
+                      aria-label={controlsHidden ? m.room_controls_show() : m.room_controls_hide()} onclick={() => { controlsHidden = !controlsHidden; if (controlsHidden && scrollEl) scrollEl.scrollTop = 0; }}>
                 <Icon name={controlsHidden ? 'i-eye' : 'i-eye-off'} cls="icon icon-md" />
               </button>
               {#if !controlsHidden && editMode.active}

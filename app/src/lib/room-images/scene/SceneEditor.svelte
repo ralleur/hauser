@@ -3,6 +3,8 @@
   import { defaultUuid } from '../../state/room-image-wizard-state.ts';
   import { m } from '../../../paraglide/messages.js';
   import { untrack } from 'svelte';
+  import ScenePhoto from './ScenePhoto.svelte';
+  import SceneDeviceSelect from './SceneDeviceSelect.svelte';
   import RoomObjectEditor from '../../components/settings/RoomObjectEditor.svelte';
   import type { Point } from '../object-shapes.ts';
   import { assetURL } from './render.ts';
@@ -35,10 +37,6 @@
   let selected=$state(0);
   let lamp=$derived(draft.lights[selected]);
   const mount=$derived(lamp?.anchor??lamp?.placement);
-  let stage=$state<HTMLDivElement>();
-  let stageWidth=$state(0);
-  let dragOffset:Point|null=null;
-  let handle=0;
   function railHandle(l:Lamp,i:number,p:Point){
     const path=stripPath(l)!;
     const dest=path[i],x=clamp(p.x),y=clamp(p.y);
@@ -71,15 +69,6 @@
     lamp.glow??=lightProfile(lamp,ratio);
     lamp.glow[axis]=value;
   }
-  // Keep the tap coordinates fixed while separating adjacent number badges.
-  function badgeSide(lamp:Lamp) {
-    if(!stage || !stageWidth)return '';
-    const min=parseFloat(getComputedStyle(stage).getPropertyValue('--touch-min'));
-    const neighbor=draft.lights.find(l=>l.id!==lamp.id &&
-      Math.hypot(l.x-lamp.x,(l.y-lamp.y)/ratio)*stageWidth<min);
-    if(!neighbor)return '';
-    return lamp.x<neighbor.x || lamp.x===neighbor.x && lamp.id<neighbor.id ? 'left' : 'right';
-  }
   type Region=RoomImageRegion & {id?:string};
   const regions=$derived<Region[]>(mode==='surfaces'
     ? draft.surfaces.filter(o=>['seating','table','floor'].includes(o.kind)).map(o=>({kind:o.kind as Region['kind'],points:o.points,id:o.id}))
@@ -106,16 +95,10 @@
     place(draft,lamp,p,choice);
     pending[lamp.id]=(lamp.anchor??lamp.placement)!.confidence<.65;
   }
-  function point(e:MouseEvent) {
-    const rect=stage!.getBoundingClientRect();
-    return {x:(e.clientX-rect.left)/rect.width,y:(e.clientY-rect.top)/rect.height};
-  }
-  function move(e:PointerEvent) {
-    if(!dragOffset||!lamp||!stage)return;
-    const p=point(e);
-    const next={x:p.x+dragOffset.x,y:p.y+dragOffset.y};
-    if(stripPath(lamp))railHandle(lamp,handle,next);
-    else position(next);
+  function move(p:Point,handle:number) {
+    if(!lamp)return;
+    if(stripPath(lamp))railHandle(lamp,handle,p);
+    else position(p);
   }
   function depth(step:number) {
     if(!mount)return;
@@ -139,56 +122,26 @@
   }
 </script>
 
-<div class="line tools">
-  <button type="button" aria-pressed={mode==='light'} onclick={()=>mode='light'}>{m.studio_pins()}</button>
-  <button type="button" aria-pressed={mode==='frame'} onclick={()=>mode='frame'}>{m.studio_frame()}</button>
-  <button type="button" aria-pressed={mode==='glass'} onclick={()=>mode='glass'}>{m.studio_glass()}</button>
-  <button type="button" aria-pressed={mode==='devices'} onclick={()=>mode='devices'}>{m.room_devices()}</button>
-  <button type="button" aria-pressed={mode==='surfaces'} onclick={()=>mode='surfaces'}>{m.img_surfaces()}</button>
+<div class="line tools room-group">
+  <button class="secondary-btn" type="button" aria-pressed={mode==='light'} onclick={()=>mode='light'}>{m.studio_pins()}</button>
+  <button class="secondary-btn" type="button" aria-pressed={mode==='frame'} onclick={()=>mode='frame'}>{m.studio_frame()}</button>
+  <button class="secondary-btn" type="button" aria-pressed={mode==='glass'} onclick={()=>mode='glass'}>{m.studio_glass()}</button>
+  <button class="secondary-btn" type="button" aria-pressed={mode==='devices'} onclick={()=>mode='devices'}>{m.room_devices()}</button>
+  <button class="secondary-btn" type="button" aria-pressed={mode==='surfaces'} onclick={()=>mode='surfaces'}>{m.img_surfaces()}</button>
 </div>
 {#if mode==='light'||mode==='devices'}
-  <div class="workspace" bind:this={stage} bind:clientWidth={stageWidth} role="application" aria-label={m.scene_correct()} style:aspect-ratio={ratio}
-    onpointermove={move} onpointerup={()=>dragOffset=null} onpointercancel={()=>dragOffset=null}>
-    <img alt={m.room_background_preview()} src={assetURL(scene.master)} draggable="false" />
-    {#if mode==='light'}
-      <button class="tap" aria-label={m.scene_tap()} disabled={draft.lights.length>=10}
-        onclick={e=>add(e.detail?point(e):{x:.5,y:.5})}></button>
-      {#each draft.lights as l,i (l.id)}
-        {@const path=stripPath(l)}
-        {#if path && !local}
-          <svg class="opening" aria-hidden="true" viewBox="0 0 1 1" preserveAspectRatio="none">
-            <polyline points={path.map(p=>p.x+','+p.y).join(' ')} vector-effect="non-scaling-stroke" />
-          </svg>
-          {#each path as node,j}
-            <button type="button" class="marker raised" class:above={node.y>.75}
-              aria-pressed={selected===i} aria-label={m.demo_device_ledfridge()+' '+(i+1)+' · '+(j+1)}
-              style:left={Math.max(4,Math.min(96,node.x*100))+'%'} style:top={node.y*100+'%'}
-              onpointerdown={e=>{selected=i;handle=j;const p=point(e);dragOffset={x:node.x-p.x,y:node.y-p.y};e.currentTarget.setPointerCapture(e.pointerId);}}
-              onclick={()=>selected=i}>{i+1}·{j+1}</button>
-          {/each}
-        {:else if !indirect(l)}
-          {@const outline=l.anchor ? l.glow??lightProfile(l,ratio) : undefined}
-          {#if outline}
-            <svg class="opening" aria-hidden="true" viewBox="0 0 1 1" preserveAspectRatio="none">
-              <ellipse transform={`translate(${l.x} ${l.y}) matrix(1 ${outline[2]} 0 1 0 0)`} rx={outline[0]} ry={outline[1]} vector-effect="non-scaling-stroke" />
-            </svg>
-          {/if}
-          <button class="marker" data-side={badgeSide(l)} class:raised={!!outline} class:above={!!outline && l.y>.75} aria-pressed={selected===i} type="button" style:left={l.x*100+'%'} style:top={l.y*100+'%'}
-            onpointerdown={e=>{selected=i;const p=point(e);dragOffset={x:l.x-p.x,y:l.y-p.y};e.currentTarget.setPointerCapture(e.pointerId);}}
-            onclick={()=>selected=i}>{i+1}</button>
-        {/if}
-      {/each}
-    {:else}
-      {#each objects as o,i (o.id)}
-        {@const cover='frame' in o}
-        {@const pos='frame' in o ? {x:(o.frame[0].x+o.frame[2].x)/2,y:(o.frame[0].y+o.frame[2].y)/2} : lampPlacement(o)}
-        <button class="marker" data-side={'frame' in o?'':badgeSide(o)} aria-pressed={current?.id===o.id} type="button"
-          aria-label={objectName(o.id,cover?i-draft.lights.length:i,cover)}
-          style:left={Math.max(4,Math.min(96,pos.x*100))+'%'} style:top={Math.max(6,Math.min(94,pos.y*100))+'%'}
-          onclick={()=>focus=o.id}>{cover?'▤ ':''}{(cover?i-draft.lights.length:i)+1}</button>
-      {/each}
-    {/if}
-  </div>
+  {#snippet deviceMarkers(badgeSide:(lamp:Lamp)=>string)}
+    {#each objects as o,i (o.id)}
+      {@const cover='frame' in o}
+      {@const pos='frame' in o ? {x:(o.frame[0].x+o.frame[2].x)/2,y:(o.frame[0].y+o.frame[2].y)/2} : lampPlacement(o)}
+      <button class="marker" data-side={'frame' in o?'':badgeSide(o)} aria-pressed={current?.id===o.id} type="button"
+        aria-label={objectName(o.id,cover?i-draft.lights.length:i,cover)}
+        style:left={Math.max(4,Math.min(96,pos.x*100))+'%'} style:top={Math.max(6,Math.min(94,pos.y*100))+'%'}
+        onclick={()=>focus=o.id}>{cover?'▤ ':''}{(cover?i-draft.lights.length:i)+1}</button>
+    {/each}
+  {/snippet}
+  <ScenePhoto scene={draft} {local} bind:selected onadd={add} onmove={move}
+    devices={mode==='devices'?deviceMarkers:undefined} />
   {#if mode==='light'}
     {#if local && draft.lights.length<10}
       {@const suggestions=issues.missing.filter(d=>pins[d.id] && !draft.lights.some(l=>l.x===pins[d.id].x && l.y===pins[d.id].y))}
@@ -282,10 +235,7 @@
           <option value={o.id}>{objectName(o.id,'frame' in o?i-draft.lights.length:i,'frame' in o)} {map[o.id].entityId?'✓':''}</option>
         {/each}
       </select>
-      <select aria-label={m.dev_device()} value={binding.entityId} onchange={e=>link(current.id,e.currentTarget.value)}>
-        <option value="">{m.rem_person_ha_none()}</option>
-        {#each matches as d}<option value={d.id}>{d.name} · {d.members.length?m.room_devices()+' × '+d.members.length+' · ':''}{d.id}</option>{/each}
-      </select>
+      <SceneDeviceSelect devices={matches} entityId={binding.entityId} onlink={id=>link(current.id,id)} />
       {#if cover}
         <select aria-label={m.studio_shades()} value={binding.type} onchange={e=>links[current.id]={...binding,type:e.currentTarget.value as 'roll'|'screen'|'none'}}>
           <option value="none">{m.studio_bare()}</option><option value="roll">{m.studio_roll()}</option><option value="screen">{m.studio_screen()}</option>
@@ -314,7 +264,7 @@
 {/if}
 {#if conflicts.size}<p role="alert">{m.studio_conflict()} {devices.filter(d=>conflicts.has(d.id)).map(d=>d.name+' ('+d.members.join(', ')+')').join(' · ')}</p>{/if}
 <div class="line actions">
-  <button type="button" onclick={close}>{m.setup_cancel()}</button>
+  <button class="text-btn" type="button" onclick={close}>{m.setup_cancel()}</button>
   {#if mode==='light'||mode==='devices'}
     {#if unresolved>=0}
       <button type="button" onclick={()=>{mode='light';selected=unresolved;}}>{m.cat_light()} {unresolved+1} · {m.scene_mount()}</button>
@@ -327,18 +277,8 @@
 <style>
   .line {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:var(--space-2)}
   .actions {justify-content:flex-end}
-  button:not(.primary-btn,.tap),select {background:var(--image-workspace-control);color:var(--color-text-primary);padding:var(--space-2);border-radius:var(--radius-lg);min-height:var(--touch-min);max-width:100%;cursor:pointer;font:inherit}
-  button[aria-pressed=true]:not(.tap) {color:var(--color-accent-warm);background:var(--image-workspace-selected)}
-  .workspace {position:relative;width:min(100%,74dvh);margin:auto;overflow:hidden;border-radius:var(--radius-xl)}
-  img {width:100%;display:block;pointer-events:none}
-  .opening {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;fill:none;stroke:var(--color-accent-warm);stroke-width:calc(var(--space-1) / 2)}
-  button.marker.raised:not(.tap) {translate:-50% var(--space-2)}
-  button.marker.above:not(.tap) {translate:-50% calc(-100% - var(--space-2))}
-  .tap {position:absolute;inset:0;width:100%;height:100%;background:transparent;cursor:crosshair}
-  button.marker:not(.primary-btn,.tap) {position:absolute;translate:-50% -50%;touch-action:none;min-width:var(--touch-min);background:var(--glass-face,var(--glass-fill));color:var(--glass-text);border:1px solid var(--glass-border);border-radius:var(--radius-full);backdrop-filter:var(--glass-blur)}
-  button.marker[aria-pressed=true]:not(.tap) {background:var(--color-accent-warm);color:var(--color-text-on-accent)}
-  button.marker[data-side=left] {transform:translateX(-50%)}
-  button.marker[data-side=right] {transform:translateX(50%)}
+  button:not(.primary-btn,.secondary-btn,.text-btn,.marker),select {background:var(--image-workspace-control);color:var(--color-text-primary);padding:var(--space-2);border-radius:var(--radius-lg);min-height:var(--touch-min);max-width:100%;cursor:pointer;font:inherit}
+  button[aria-pressed=true]:not(.secondary-btn,.marker) {color:var(--color-accent-warm);background:var(--image-workspace-selected)}
   label {display:flex;align-items:center;gap:var(--space-2)}
   details,small {font-size:var(--text-sm);color:var(--color-text-secondary);overflow-wrap:anywhere}
   [role=alert] {color:var(--color-error)}

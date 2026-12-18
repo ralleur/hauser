@@ -33,9 +33,14 @@ commit messages — and whenever someone is representing the project elsewhere.
 
 ## Enforcement
 
-Report problems privately via GitHub (Security → Report a vulnerability works
-for any sensitive report, or contact the maintainer directly). Reports will be
-handled discreetly.
+Keep sensitive conduct reports private. If your Home Assistant Community
+account permits private messages and [the maintainer’s profile](https://community.home-assistant.io/u/ralleur)
+shows that option, ask only “How can I contact you confidentially about Hauser?”
+Keep the report, names and evidence out of the forum, even in a private message.
+
+Share only the necessary details once the maintainer confirms a confidential
+channel. If messaging is unavailable or you receive no reply, hold back the
+report. Do not post it publicly.
 
 As sole maintainer I may edit, hide, or delete contributions that conflict with
 this document, and may block accounts from the repository. I will explain the

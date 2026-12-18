@@ -25,14 +25,27 @@ sidebar:
 
 ### No devices or the wrong room
 
-- Home Assistant Areas win. Unassigned entities are ignored while any Area exists. Assign them in Home Assistant, or add the device by hand under **Rooms & devices**.
-- Use **Manage rooms** to move devices between rooms.
+- [Check the light’s Area](/docs/getting-started/first-setup/#what-gets-discovered)
+  in Home Assistant. Look for its name under the expected room after scanning.
+  For an existing installation, [add the device](/docs/using/rooms/#editing-rooms)
+  in **Rooms & devices**.
+
+### A different lamp switches
+
+Stop using that picture control. Use **Show devices** on the panel or the eye
+button on the phone. Check the [tile and entity](/docs/getting-started/first-setup/#test-one-light)
+first. If the tile is correct, [change the marker’s device](/docs/using/room-images/#fix-a-position-or-assignment).
+Preview again and check the lamp name before activation.
 
 ### Room pictures do not load
 
-- A room without a picture shows how to get one. Upload or use the wizard.
-- On very old CPUs the image library falls back to a portable build. Room images then still work; if they do not, check the log for `sharp`.
-- The wizard shows a red status: the sign-in expired, the quota is used up or the photo was refused. Each has its own sentence.
+- **No room picture** means there is no assigned picture. Keep the default
+  illustration for tile control or [upload a daylight photo](/docs/using/room-images/).
+- If **Preview unavailable** appears, the existing lighting stays in place.
+  Close the assistant and use the tiles. If the problem started after
+  activation, [restore the previous assignment](/docs/using/room-images/#restore-previous-picture).
+- For a provider error, check the selected connection and quota before
+  retrying. You can continue with manual pictures.
 
 ### The layout looks wrong on the phone
 
@@ -46,7 +59,7 @@ sidebar:
 
 ### The clock or the weather stopped
 
-- The weather keeps the last reading if Open-Meteo does not answer. The clock catches up when the panel becomes visible again. If it stays frozen, reload from **Maintenance → Reload app** and please [report it](https://github.com/ralleur/hauser/issues).
+- The weather keeps the last reading if Open-Meteo does not answer. The clock catches up when the panel becomes visible again. If it stays frozen, reload from **Maintenance → Reload app** and [report the problem](#where-to-ask).
 
 ### Updates do not apply
 
@@ -59,4 +72,9 @@ sidebar:
 
 ### Where to ask
 
-Open an issue with the [bug report or installation report form](https://github.com/ralleur/hauser/issues/new/choose). English or German is fine.
+[Check your setup](/docs/getting-started/requirements/), then choose
+[Installation report or Bug report](https://github.com/ralleur/hauser/issues/new/choose).
+Include your device, app build or browser, server version if applicable,
+the step that failed and what you expected and saw. These forms are public.
+Omit tokens, pairing codes, private addresses, photos and household data.
+[Report vulnerabilities privately](https://github.com/ralleur/hauser/blob/main/SECURITY.md#reporting-a-vulnerability).

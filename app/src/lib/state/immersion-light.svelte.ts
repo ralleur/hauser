@@ -1,3 +1,6 @@
+import { SvelteMap } from 'svelte/reactivity';
+import type { Spring } from 'svelte/motion';
+import type { LightValue } from '../adapter/types.ts';
 import {
   loadImmersionLightConfig,
   saveImmersionLightConfig,
@@ -7,6 +10,15 @@ import {
 export const immersionLight = $state({
   config: loadImmersionLightConfig(),
 });
+
+// Keep the room in sync with the finger even while earlier device reports arrive.
+export const dimming = new SvelteMap<string, Spring<number>>();
+export function imageLight(entityId: string, value: LightValue | undefined) {
+  const preview = dimming.get(entityId);
+  if (!preview || !value || value.available === false || value.unknown) return value;
+  const brightness = Math.min(100, Math.max(0, preview.current));
+  return { ...value, on: brightness > 0, brightness };
+}
 
 export function rehydrateImmersionLight(): void {
   immersionLight.config = loadImmersionLightConfig();

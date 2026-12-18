@@ -1,3 +1,10 @@
+## 0.102.0 - 2026-12-19
+
+- See the brightness change while you drag the dimmer. Setup and the room picture editor now use the same controls.
+- [Try the interactive room](https://hauserhome.app/?lang=en#try). Pick a light, place it on the sample photo and check the result in the evening preview. All devices in the example are simulated.
+- [Test your first light](https://hauserhome.app/docs/getting-started/first-setup/#test-one-light) before adding your own picture.
+- Back up before updating. Keep the web port on a trusted network.
+
 ## 0.101.1 - 2026-12-18
 
 - Room pictures once again show the colour or white temperature reported by your lights.

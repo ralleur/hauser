@@ -278,7 +278,7 @@
     </div>
     {#if quick}
       {@const active = quick}
-      <QuickDimmer {...active} roomId={room.id} {phone} onclose={() => { quick = null; }}
+      <QuickDimmer {...active} {phone} onclose={() => { quick = null; }}
                    ondetail={() => { hold(active.device); quick = null; }} />
     {/if}
     {#if reveal || headActions}

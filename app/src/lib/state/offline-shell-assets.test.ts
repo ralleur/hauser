@@ -59,8 +59,10 @@ const expectedMdiAssets = [
 describe('offline start shell assets', () => {
   it('renders every local font face without a blocking FOIT period', () => {
     /* Hausers Handschrift (R48): drei Schnitte Alegreya Sans, eine Alegreya. */
-    expect(appCss.split('font-display: swap;')).toHaveLength(5);
-    expect(appCss).not.toContain('font-display: block;');
+    expect(appCss).toContain("@import './fonts.css'");
+    const fonts = readFileSync(new URL('../../styles/fonts.css', import.meta.url), 'utf8');
+    expect(fonts.split('font-display: swap;')).toHaveLength(5);
+    expect(fonts + appCss).not.toContain('font-display: block;');
   });
 
   it('precaches only the phone hero derivations and leaves the full images to the runtime cache', async () => {

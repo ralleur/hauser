@@ -7,14 +7,15 @@ sidebar:
 
 This page covers the **web interface** on a Hauser server. On iPhone or iPad, you can also use the [native app](/docs/integrations/companion-app/) — directly with Apple Home or paired to that server.
 
-The wizard ends by showing the address Hauser was opened through. The same address is always available under **Settings → Services**, with a copy button and a QR code.
+The wizard ends by showing the address Hauser was opened through. The same address is always available under **System → Connections → Services → Address for phone and tablet**, with a copy button and a QR code.
 
 ## Wall panel or tablet
 
 1. Open the address in the tablet's browser.
 2. Put the browser into full-screen or kiosk mode. On iPadOS, *Guided Access* keeps the panel on Hauser. Android kiosk browsers work too.
 3. Hauser draws its own header, so the system status bar can stay hidden.
-4. Consider [use mode](/docs/using/edit-and-use-mode/) so nobody changes the configuration by accident.
+4. [Use mode](/docs/using/edit-and-use-mode/) hides configuration shortcuts.
+   For selected lights only, check [limited displays](/docs/using/edit-and-use-mode/#limited-displays).
 
 Landscape is the panel layout. Portrait works as well: the room tiles take the upper band, the controls the full width below.
 
@@ -22,11 +23,13 @@ Landscape is the panel layout. Portrait works as well: the room tiles take the u
 
 1. Open the address in the phone's browser.
 2. Add Hauser to the home screen. It then runs standalone as a web app, with the [phone layout](/docs/using/phone/).
-3. Someone who opened Hauser on the phone cannot scan the QR code on the same screen. The pairing card offers **Open in the app on this device** instead.
+3. For an app connection, use the separate [iOS pairing code](/docs/integrations/companion-app/#pairing-with-a-qr-code)
+   or [Android pairing](/docs/integrations/companion-app/#android-app).
+   The address QR code only opens the browser.
 
 ## Several devices
 
-Every device shows the same household. Some settings belong to the device, not the household: the appearance mode, the standby switch, the city map switch, the phone bottom bar order, rooms per row and edit or use mode. So the hallway panel can be locked while your phone keeps configuring.
+Full-access devices share one household. Some settings belong to the device, not the household: the appearance mode, the standby switch, the city map switch, the phone bottom bar order, rooms per row and edit or use mode. You can leave a panel in Use mode and change settings on your phone.
 
 ## Offline behaviour
 

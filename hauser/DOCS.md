@@ -11,33 +11,35 @@ installation uses.
 > kept, and opening the displayed address from a real phone have been exercised
 > on an isolated Home Assistant OS test system. Real device commands with state
 > echo, reconnect after a Home Assistant or App restart, and backup/restore are
-> not re-verified on every release. Hauser has not yet run in other people's
-> homes. None of this is a compatibility or support promise.
+> not re-verified on every release. Compatibility and support are not guaranteed.
 
 ## Install
+
+Use the [Hauser App on Home Assistant OS](https://hauserhome.app/docs/getting-started/home-assistant-app/).
+For Home Assistant Container, a NAS or a separate Docker host, use
+[Docker Compose](https://hauserhome.app/docs/getting-started/docker-compose/).
+See the [Hauser guide](https://hauserhome.app/docs/) to
+[compare all setups](https://hauserhome.app/docs/getting-started/requirements/).
+
+Keep the web port on a trusted network. By default anyone who can reach
+it can operate your home without a separate login. Never forward it to the internet.
 
 1. In Home Assistant, open **Settings → Apps → App Store → Repositories**.
 2. Add `https://github.com/ralleur/hauser`.
 3. Select **Hauser**, choose **Install**, then **Start**.
 4. Choose **Open Web UI**.
 
-The [Hauser Wiki](https://hauserhome.app/docs/) explains every
-feature and the first setup step by step.
-
-Apps require Home Assistant OS or a Supervised installation. Home Assistant
-Container has no App system — use the Docker/Compose installation described in
-the repository README and in [`docs/08-installation.md`](../docs/08-installation.md).
-
 ## First setup
 
-The App connects to Home Assistant by itself. In the wizard:
+The Supervisor connects the App to Home Assistant automatically.
 
-1. select a language;
-2. review the discovered Areas, rooms and entities;
-3. configure or skip Jellyfin;
-4. validate and activate the generated configuration;
-5. note the address shown at the end — that is where phones and tablets open
-   Hauser. It comes with a copy action and a QR code.
+1. Select a language and choose **Scan rooms and devices**.
+2. Under **Rooms found**, check the Area and name of one light you can see.
+   You can skip Jellyfin.
+3. Choose **Confirm configuration and open dashboard**. Look for **Hauser is set up**.
+   The address and QR code open the web interface. Pairing uses a separate code.
+4. [Test one light from its tile](https://hauserhome.app/docs/getting-started/first-setup/#test-one-light).
+   Scanning and saving alone send no device commands.
 
 There is **no field for a Home Assistant URL and no Long-Lived Access Token**.
 The wizard changes Hauser configuration only; it never creates, renames or
@@ -78,11 +80,13 @@ This packaging **deliberately does not use Ingress**. Phones and tablets load
 Hauser alone, with no Home Assistant frontend, iframe or redirect in front of it
 — that is the point of a wall-panel surface.
 
-**The published port carries no separate Hauser login and no device pairing.**
-Every device that can reach it on your network can operate Hauser, exactly like
-the direct-LAN contract of the Docker/Compose installation. Requests are checked
-only for a matching browser origin, which is a cross-site protection, not
-authentication.
+**By default, the web interface requires no separate Hauser login and no device pairing.** Browser origin checks do
+not authenticate devices. Pairing a phone leaves browser access unchanged.
+Enabling [limited displays](https://hauserhome.app/docs/using/edit-and-use-mode/#limited-displays)
+requires other unpaired browsers on the home network to enter a pairing code.
+For [remote access](https://hauserhome.app/docs/integrations/remote-access/),
+private Tailscale connections allow browsers on permitted devices. Hauser’s
+experimental Funnel route requires pairing for protected requests.
 
 - Keep the port on a trusted home network.
 - Do not publish it to the internet, and do not forward it through a router.
@@ -180,7 +184,7 @@ runtime user and only then serves.
 ## Versions and updates
 
 The App carries the same version as the Hauser release it packages — this
-documentation describes `0.101.1`. The Supervisor resolves the image as
+documentation describes `0.102.0`. The Supervisor resolves the image as
 `ghcr.io/ralleur/hauser:<version>` from the manifest, and the release gate
 refuses a manifest version without a matching published image. Updates arrive
 through Home Assistant's normal App update flow; the changelog shipped with the

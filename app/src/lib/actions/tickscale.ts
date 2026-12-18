@@ -1,7 +1,7 @@
 /* TickScale-Action (Hauser-Regler): Pointer-Drag über eine Leiter kleiner
    Rechtecke → Wert in [min,max]. Vertikal ist oben = max (hell/kühl oben),
    horizontal ist links = min. Wie der ValueSlider (docs/02): der Finger führt
-   während des Drags, erst der Release ist `final` (→ Command). Zusätzlich
+   während des Drags, erst der Release ist `final`. Zusätzlich
    Tastatur (role=slider, Pfeile/Home/End) für Barrierefreiheit — jeder Tasten-
    druck committet sofort (final). Die Optik (gefüllte/aktive Ticks) rendert die
    Komponente reaktiv aus `value`; die Action macht nur Input + Pointer-Capture. */
@@ -14,6 +14,7 @@ export interface TickScaleParams {
   keyStep?: number;    // Schrittweite pro Pfeiltaste (default step)
   orientation?: 'vertical' | 'horizontal';
   onChange: (val: number, final: boolean) => void;
+  onCancel?: () => void;
   disabled?: boolean;
 }
 
@@ -51,7 +52,8 @@ export function tickscale(node: HTMLElement, params: TickScaleParams) {
     if (!dragging) return;
     dragging = false;
     node.classList.remove('is-dragging');
-    p.onChange(valFromEvent(e), true); // Release → Command (docs/02)
+    if (e.type === 'pointercancel' && p.onCancel) p.onCancel();
+    else p.onChange(valFromEvent(e), true);
   };
 
   const onKey = (e: KeyboardEvent) => {
@@ -77,6 +79,7 @@ export function tickscale(node: HTMLElement, params: TickScaleParams) {
   return {
     update(next: TickScaleParams) { p = next; },
     destroy() {
+      if (dragging) p.onCancel?.();
       node.removeEventListener('pointerdown', onDown);
       node.removeEventListener('pointermove', onMove);
       node.removeEventListener('pointerup', end);

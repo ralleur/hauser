@@ -5,56 +5,56 @@
   <img src="app/public/brand/hauser-logo-light.svg" alt="Hauser" width="240">
 </picture>
 
-# Less interface. More home.
+<a id="less-interface-more-home"></a>
 
-The everyday face of your smart home.<br>
-For Home Assistant — and for Apple Home with the native iPhone and iPad app.
+# Your room is the switch.
 
-[**Open the demo →**](https://hauserhome.app/demo/) · [Get Hauser](#installation) · [Read the guide](https://hauserhome.app/docs/) · [Website](https://hauserhome.app/)
+Which lamp is “Living Room 3”? Tap the one beside the sofa in a picture of your room.
+Hauser turns a photo into a Home Assistant dashboard. Try it with simulated lights.
 
-**Free. Open source. Public beta.**
+**Free · Open source · Public beta**
+
+[**Try the interactive room →**](https://hauserhome.app/?lang=en#try) · [Install with Home Assistant](https://hauserhome.app/#install) · [Use Apple Home](https://hauserhome.app/docs/integrations/companion-app/#apple-home)
 
 </div>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="website/media/home-dark-1100.webp">
-  <img src="website/media/hero-home-1100.webp" alt="Hauser’s real web interface: the living room fills the screen, with rooms, scenes, lights and heating together on the left." width="1100">
-</picture>
-
-*The web demo, with simulated devices. [Explore it in your browser](https://hauserhome.app/demo/) — nothing connects to your home.*
-
 <a id="why-it-exists"></a>
 
-## Meet the Hauser Room Engine
+<a id="meet-the-hauser-room-engine"></a>
 
-[Tap the floor lamp beside the sofa](https://hauserhome.app/demo/#image).
-Watch the light fall across the cushions. Hold the lamp to dim it.
-These two screenshots show the same room, one tap apart.
+## From a photo to your first light
+
+Mark the shade in a daylight photo and link it to your Home Assistant light.
+Preview the result, then enable it for that room. Tap to switch the lamp or
+hold and drag to dim a dimmable light. The other lamps keep their settings.
 
 | Floor lamp off | Floor lamp on |
 |---|---|
-| ![Evening light in the simulated living room](website/media/room-engine-before.jpg) | ![The floor lamp casts warm light over the sofa and wall](website/media/room-engine-after.jpg) |
+| ![The shade beside the sofa is dark.](website/media/room-engine-before.jpg) | ![The same lamp lights the sofa and wall.](website/media/room-engine-after.jpg) |
 
-Start with a daylight picture of your own room. Mark the opening of a
-lampshade and link it to a light. Your Hauser server calculates the lighting
-locally. Preview the result and [try it in one room](docs/08-installation.md#room-lighting-beta).
-The other rooms stay as you set them up.
+[Explore all demo rooms](https://hauserhome.app/demo/#image) with simulated
+devices and prepared art styles. The demo has no connection to your home.
 
 <a id="what-it-does"></a>
 
-- **Your rooms, in their own light.** Keep the bundled illustrations, upload
-  your own pictures, or turn a photo into an illustration with the optional
-  [room-image wizard](https://hauserhome.app/docs/using/room-images/).
-  Prepared day, evening and lights-off pictures follow the room’s state.
-- **A useful wall panel at rest.** Standby brings the clock, week, notes and
-  shopping list into view. A tap takes you back into the household.
-- **Controls where you need them.** The web interface adapts to a phone. The
-  native iOS app connects to your Hauser server or directly to Apple Home.
-  Features depend on that connection.
+## Choose your setup
 
-Image providers process your selected photo outside your home and may require
-paid access or have usage limits. Uploading existing pictures does not require
-an image-generation account. [Compare the options](https://hauserhome.app/docs/using/room-images/).
+| What you use | What you need |
+|---|---|
+| Home Assistant OS | [Hauser App](https://hauserhome.app/docs/getting-started/home-assistant-app/) and a browser |
+| Home Assistant Container, NAS or Docker host | [Docker Compose](https://hauserhome.app/docs/getting-started/docker-compose/) and a browser |
+| iPhone or iPad with Home Assistant | Hauser server first, then [pair the TestFlight app](https://hauserhome.app/docs/integrations/companion-app/#home-assistant) |
+| Android with Home Assistant | Hauser server and a browser, or the [signed Android beta](https://hauserhome.app/android/) on Android 11+ with a current System WebView |
+| Apple Home | [TestFlight app](https://hauserhome.app/docs/integrations/companion-app/#apple-home) on iOS or iPadOS 17+ with Home permission. No server required. |
+
+**Keep the server on a trusted network.** By default, anyone who can reach
+its web port can operate the home without a separate login. Never forward
+that port to the internet. [Network and access rules](https://hauserhome.app/docs/getting-started/requirements/#network-rules)
+
+Hauser needs no subscription or Hauser account. You can use tiles, a bundled
+illustration or a daylight photo on your own server. Optional image services
+receive the pictures you approve and may charge or apply usage limits.
+[Compare the options](https://hauserhome.app/docs/using/room-images/#choose-how-to-make-yours)
 
 <a id="screenshots"></a>
 
@@ -73,64 +73,57 @@ an image-generation account. [Compare the options](https://hauserhome.app/docs/u
 
 ## Installation
 
-### I use Apple Home
-
-[**Join the iOS beta in TestFlight →**](https://testflight.apple.com/join/WPcA1eE1)
-
-Install TestFlight, accept the invitation, open Hauser and choose **Apple Home**.
-Allow access to your home. No Home Assistant or Hauser server is required.
-The native app needs iOS 17 or newer; TestFlight builds expire and need updating.
-[Read the app guide](https://hauserhome.app/docs/integrations/companion-app/).
-
 <a id="as-a-home-assistant-app"></a>
 <a id="with-docker-compose"></a>
 
 ### I use Home Assistant
 
-Install the Hauser server, then open its web interface. The setup wizard finds
-your areas and devices and lets you arrange the rooms.
+- **Home Assistant OS** — [Add the repository](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fralleur%2Fhauser),
+  install and start **Hauser**, then choose **Open Web UI**. The App connects
+  through the Supervisor.
+- **Docker Compose** — Follow the [first start commands](https://hauserhome.app/docs/getting-started/docker-compose/#first-start).
+  Enter your Home Assistant address and token in your own setup wizard.
 
-| Your installation | Start here |
-| --- | --- |
-| **Home Assistant OS or Supervised** | [Add the Hauser repository](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fralleur%2Fhauser), install Hauser, then choose **Open Web UI**. [Step-by-step guide](https://hauserhome.app/docs/getting-started/home-assistant-app/). |
-| **Home Assistant Container, NAS or Docker host** | Use the versioned image and persistent volumes in the [Docker Compose guide](https://hauserhome.app/docs/getting-started/docker-compose/). |
+Check the proposed room and [test one light from its tile](https://hauserhome.app/docs/getting-started/first-setup/#test-one-light).
+Then [place the lamp in a room picture](https://hauserhome.app/docs/using/room-images/).
+Home Assistant continues to manage devices and automations.
 
-On iPhone or iPad, the native app can pair with this installation by QR code.
-Home Assistant continues to manage your integrations, devices and automations.
+### I use Apple Home
 
-**Keep the server on a trusted network.** Its web port has no separate login.
-Do not forward it to the internet. See [remote access](https://hauserhome.app/docs/integrations/remote-access/)
-and [updates and backups](https://hauserhome.app/docs/getting-started/updates-and-backups/).
+[Join the iOS beta in TestFlight](https://testflight.apple.com/join/WPcA1eE1),
+open Hauser, choose **Apple Home** and allow access to your home.
+The native app has its own features and release schedule.
 
 <a id="beta-status"></a>
 
 ## Status and expectations
 
-Server version in this tree **v0.101.1**. Check [published releases](https://github.com/ralleur/hauser/releases) before installing.
-[Room lighting](docs/08-installation.md#room-lighting-beta) is an opt-in beta for one room at a time. Back up before updating. Local light maps use the server CPU. Only an optional external illustration sends image data to a provider with your consent and may use paid quota.
-The native iOS app has its own TestFlight releases.
+The server source in this tree targets **v0.102.0**. Check
+[published releases](https://github.com/ralleur/hauser/releases) for installable
+versions and [changes by version](CHANGELOG.md). The
+[feature index](https://hauserhome.app/docs/overview/features/) and
+[roadmap](ROADMAP.md) distinguish everyday and experimental features.
 
-Hauser began on its maker’s wall panel and is still a personal project in
-public beta. There is no subscription or Hauser account for everyday control.
-Optional external services have their own accounts, data flows and terms.
-Compatibility is growing; support has no guaranteed response time.
+### Already using Hauser?
 
-[Release notes](CHANGELOG.md) · [Feature status](https://hauserhome.app/docs/overview/features/)
-· [Roadmap](ROADMAP.md) · [Report a problem](https://github.com/ralleur/hauser/issues)
+[Back up before updating](https://hauserhome.app/docs/getting-started/updates-and-backups/).
+Classic room pictures stay in place. You can [preview local lighting in one room](https://hauserhome.app/docs/using/room-images/#updating-existing-rooms)
+and [restore the previous room picture](https://hauserhome.app/docs/using/room-images/#restore-previous-picture).
+That restores one assignment only. Keep the full backup for a server rollback.
 
 ## Documentation
 
-The [**Hauser guide**](https://hauserhome.app/docs/) is organised around
-what you want to do:
+[Hauser guide](https://hauserhome.app/docs/) · [Phones and panels](https://hauserhome.app/docs/getting-started/phones-and-panels/)
+· [Remote access](https://hauserhome.app/docs/integrations/remote-access/)
+· [FAQ](https://hauserhome.app/docs/reference/faq/) · [Troubleshooting](https://hauserhome.app/docs/reference/troubleshooting/)
 
-- **Get started:** [requirements](https://hauserhome.app/docs/getting-started/requirements/),
-  [first setup](https://hauserhome.app/docs/getting-started/first-setup/)
-  and [phones and panels](https://hauserhome.app/docs/getting-started/phones-and-panels/).
-- **Make it yours:** [rooms](https://hauserhome.app/docs/using/rooms/),
-  [room pictures](https://hauserhome.app/docs/using/room-images/)
-  and [standby](https://hauserhome.app/docs/using/standby/).
-- **Find an answer:** [FAQ](https://hauserhome.app/docs/reference/faq/)
-  and [troubleshooting](https://hauserhome.app/docs/reference/troubleshooting/).
+Hauser is a personal project in public beta. Support has no guaranteed response time.
+[Check your setup](https://hauserhome.app/docs/getting-started/requirements/),
+then choose [Installation report or Bug report](https://github.com/ralleur/hauser/issues/new/choose).
+Include your device, app build or browser, server version if applicable,
+the step you reached and the expected and actual results. These forms are
+public. Omit tokens, pairing codes, private addresses and household data.
+[Report vulnerabilities privately](SECURITY.md#reporting-a-vulnerability).
 
 <a id="architecture"></a>
 <a id="integration-status"></a>
@@ -139,7 +132,7 @@ what you want to do:
 For the implementation, see [architecture](https://hauserhome.app/docs/developers/architecture/),
 [configuration](https://hauserhome.app/docs/reference/configuration/)
 and the [technical documents](docs/). This repository contains the web app,
-server, documentation and shared design tokens. The native SwiftUI app is
+server, Android companion, documentation and shared design tokens. The native SwiftUI app is
 maintained separately.
 
 ## Running the developer build

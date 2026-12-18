@@ -11,7 +11,12 @@ The release Compose file pulls the versioned image from GHCR and starts it with 
 
 - Docker Engine with Compose v2 (`docker compose`).
 - Network access to `ghcr.io`.
-- A reachable Home Assistant with a long-lived access token (created later, in the wizard).
+- A Home Assistant address reachable from the host and the setup browser.
+- A dedicated long-lived access token. Create it in Home Assistant under
+  **Profile → Security → Long-Lived Access Tokens**. Enter it only in your own
+  setup wizard. Keep it out of screenshots and support requests.
+- A trusted network. The web port has no separate login. Never forward it
+  to the internet. Keep the three volumes below together for backups.
 
 ## First start
 
@@ -25,19 +30,28 @@ docker compose ps
 docker compose exec hauser node container/healthcheck.mjs
 ```
 
-Open `http://localhost:4173` and run the [setup wizard](/docs/getting-started/first-setup/).
+On the Docker host, open `http://localhost:4173`. If you are using another
+device, set up LAN access below and open the host’s address there. A fresh
+installation shows **Connect Home Assistant**.
 
 :::tip[Make it reachable in your LAN]
-The default bind is loopback only. To open it for panels and phones, set exact values in `.env`, then run `docker compose up -d` again:
+By default Hauser is reachable only from the Docker host. To allow access
+on your trusted network, edit `.env`. Replace the documentation placeholder
+`192.0.2.20` with the Docker host’s LAN address in both `HAUSER_BIND_ADDRESS`
+and `HMI_ALLOWED_ORIGINS`.
 
 ```dotenv
-HAUSER_BIND_ADDRESS=0.0.0.0
+HAUSER_BIND_ADDRESS=192.0.2.20
 HAUSER_PORT=4173
-HMI_ALLOWED_ORIGINS=http://localhost:4173,http://hauser-host.local:4173
+HMI_ALLOWED_ORIGINS=http://192.0.2.20:4173
 ```
 
-Every browser origin that may operate Hauser must be listed in `HMI_ALLOWED_ORIGINS`.
+Run `docker compose up -d` again and open the listed origin in the browser.
+An origin list is not a login.
 :::
+
+Enter your Home Assistant address and token. Choose **Test connection and
+scan rooms**. Once the room list appears, [check the assignment and test one light](/docs/getting-started/first-setup/).
 
 ## What is persisted
 

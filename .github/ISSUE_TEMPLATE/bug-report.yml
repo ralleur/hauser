@@ -1,5 +1,5 @@
 name: Bug report
-description: Report reproducible behaviour that does not match Hauser's documented contract.
+description: Tell us what went wrong in Hauser, during setup or in the demo.
 title: "[Bug]: "
 labels:
   - bug
@@ -8,80 +8,98 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to report a bug. Remove tokens, private hostnames, entity IDs that reveal personal information, and household data before submitting.
-  - type: checkboxes
-    id: checks
-    attributes:
-      label: Before submitting
-      options:
-        - label: I searched existing issues for the same problem.
-          required: true
-        - label: I removed credentials and private household data from this report.
-          required: true
-        - label: This is a bug in an advertised path, not a general support request.
-          required: true
-  - type: input
-    id: version
-    attributes:
-      label: Hauser version or commit
-      description: Release tag, image tag/digest, or commit SHA.
-      placeholder: v0.4.0-beta.1 or 0123456789ab
-    validations:
-      required: true
+        **This report is public.** For a suspected vulnerability, stop here and follow the [private reporting instructions](https://github.com/ralleur/hauser/blob/main/SECURITY.md#reporting-a-vulnerability).
+
+        Leave out tokens, pairing codes, private URLs, hostnames, entity IDs and household details. Skip any versions you don’t know.
+
+        Please search existing issues for the same problem first.
   - type: dropdown
     id: install
     attributes:
-      label: Installation path
+      label: Which setup did you try?
+      description: For Home Assistant, choose how you installed or tried to install the Hauser server.
       options:
-        - Docker Compose from source
-        - Published container image
-        - Home Assistant OS App
-        - Local developer build
-        - Static demo
-        - Other
+        - Home Assistant OS app
+        - Docker Compose (published image)
+        - Docker Compose (built from source)
+        - Published container image without Compose
+        - Local development build
+        - Apple Home directly (no Hauser server)
+        - Demo
+        - No setup chosen yet
+        - Other or unknown
+    validations:
+      required: true
+  - type: dropdown
+    id: client
+    attributes:
+      label: Which client did you use or try to install?
+      options:
+        - Browser
+        - Native iOS or iPadOS app
+        - Android app (System WebView)
+        - No client yet
+        - Other or unknown
     validations:
       required: true
   - type: input
-    id: environment
+    id: device
     attributes:
-      label: Environment
-      description: OS, CPU architecture, Docker/Compose version, browser and device where relevant.
-      placeholder: Ubuntu 24.04, linux/amd64, Docker 27, Chrome 128
-    validations:
-      required: true
+      label: Device and operating system
+      placeholder: iPad, iPadOS 18
+  - type: input
+    id: client_version
+    attributes:
+      label: App build or browser name and version
+      description: For TestFlight, include the build number. For Android, add the System WebView version if available.
+  - type: input
+    id: version
+    attributes:
+      label: Hauser server version
+      description: If you used a server, give the release, image tag or digest, or commit.
+  - type: input
+    id: platform
+    attributes:
+      label: Server platform
+      description: Include the host OS, CPU architecture and Docker or Compose versions if relevant.
   - type: input
     id: home_assistant
     attributes:
       label: Home Assistant version
-      description: Use "not applicable" if the bug does not involve Home Assistant.
-      placeholder: 2026.7.0
-    validations:
-      required: true
+      description: Only if you used Home Assistant.
   - type: textarea
     id: reproduce
     attributes:
       label: Steps to reproduce
+      description: Which step failed? If setup stopped early, tell us how far you got.
       placeholder: |
-        1. Start ...
-        2. Open ...
-        3. Select ...
+        1. Open a room.
+        2. Tap a light once.
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
-      label: Expected behaviour
+      label: What did you expect?
+      placeholder: The lamp turns on and Hauser shows it as on.
     validations:
       required: true
   - type: textarea
     id: actual
     attributes:
-      label: Actual behaviour
+      label: What happened instead?
+      placeholder: The lamp turns on, but Hauser still shows it as off.
     validations:
       required: true
   - type: textarea
     id: evidence
     attributes:
-      label: Redacted logs, screenshots or recordings
-      description: Paste only the smallest useful excerpt. Do not include tokens, private URLs or personal household data.
-      render: shell
+      label: Redacted evidence
+      description: A short log excerpt, screenshot or recording can help. Remove private details and room photos first.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Privacy check
+      options:
+        - label: I removed credentials and private household data from this report and any attachments.
+          required: true

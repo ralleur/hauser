@@ -8,6 +8,8 @@ export const RECORDING_HOME_COORDS = { latitude: 50.9367, longitude: 6.9470 };
 
 export const demoSeeds: {
   clock?: () => Date;
+  applyNames?: typeof import('./demo-names.ts').applyDemoNames;
+  presentationLamp?: ReturnType<typeof import('./presentation-lamp.ts').watchLampActions>;
   lights?: Record<string, number>;
   energy?: typeof import('./demo-mode.ts').demoEnergySeed;
   todo?: typeof import('./demo-mode.ts').demoTodoSeed;
@@ -53,5 +55,6 @@ export function setRecordingDemo(on: boolean): void {
 
 export function reapplyDemoNames(rooms: Parameters<typeof import('./demo-names.ts').applyDemoNames>[0]): void {
   if (!IS_DEMO) return;
-  void import('./demo-names.ts').then(({ applyDemoNames }) => applyDemoNames(rooms));
+  // The demo already loaded the translations. Keep their preload list out of normal startup.
+  queueMicrotask(() => demoSeeds.applyNames?.(rooms));
 }

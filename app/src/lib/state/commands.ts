@@ -8,6 +8,7 @@
    ============================================ */
 
 import { runtime } from '../adapter/runtime.svelte.ts';
+import { demoSeeds } from '../demo/recording-mode.ts';
 import {
   climateEntityId,
   HOME_OFF_SCRIPT_ENTITY,
@@ -222,20 +223,29 @@ export function toggleLight(roomId: string, lightId: string): void {
   const entityId = lightEntityId(roomId, lightId);
   const cur = runtime.merged(entityId) as LightValue | undefined;
   const next: LightValue = { ...cur, on: !cur?.on, brightness: cur?.brightness ?? 0 };
-  runtime.dispatch(
+  const commandId = runtime.dispatch(
     { entityId, domain: 'light', service: next.on ? 'turn_on' : 'turn_off', data: {}, queuedAt: Date.now() },
     next,
   );
+  if (import.meta.env.VITE_DEMO === '1' && commandId !== undefined)
+    demoSeeds.presentationLamp?.command(entityId, commandId, next.on);
 }
 
-/* Nur beim Release (final) — der Slider-Thumb folgt während des Drags dem
-   Finger (Slider-Action), erst das Loslassen dispatcht (docs/02 Slider). */
 export function setBrightness(roomId: string, lightId: string, pct: number): void {
-  const entityId = lightEntityId(roomId, lightId);
-  runtime.dispatch(
-    { entityId, domain: 'light', service: 'turn_on', data: { brightness_pct: pct }, queuedAt: Date.now() },
-    { on: true, brightness: pct } satisfies LightValue,
+  setLightBrightness(lightEntityId(roomId, lightId), pct, false);
+}
+
+// Zero means off, even if a report from an earlier drag position is late.
+export function setLightBrightness(entityId: string, pct: number, intermediate: boolean): void {
+  const on = pct > 0;
+  const commandId = runtime.dispatch(
+    { entityId, domain: 'light', service: on ? 'turn_on' : 'turn_off',
+      data: on ? { brightness_pct: pct } : {}, queuedAt: Date.now() },
+    on ? { on, brightness: pct } satisfies LightValue : { on },
+    !intermediate,
   );
+  if (import.meta.env.VITE_DEMO === '1' && commandId !== undefined)
+    demoSeeds.presentationLamp?.command(entityId, commandId, on, on ? pct : undefined);
 }
 
 /* Farbtemperatur (Kelvin) — Detail-Ebene. Die Temp-Wahl verlässt den Farbmodus

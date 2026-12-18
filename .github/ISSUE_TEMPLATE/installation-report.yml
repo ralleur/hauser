@@ -1,5 +1,5 @@
 name: Installation report
-description: Share a successful or blocked real installation so the beta can build an evidence-based platform matrix.
+description: Share a successful setup, a step that blocked you or your first light test.
 title: "[Install]: "
 labels:
   - installation
@@ -8,65 +8,117 @@ body:
   - type: markdown
     attributes:
       value: |
-        Installation reports are valuable even when no code change is attached. Please redact URLs, tokens, entity IDs and household data.
-  - type: checkboxes
-    id: checks
-    attributes:
-      label: Privacy check
-      options:
-        - label: I removed credentials, private hostnames and personal household data.
-          required: true
+        **This report is public.** For a suspected vulnerability, stop here and follow the [private reporting instructions](https://github.com/ralleur/hauser/blob/main/SECURITY.md#reporting-a-vulnerability).
+
+        Leave out tokens, pairing codes, private URLs, hostnames, entity IDs and household details. Skip any versions you don’t know.
   - type: dropdown
     id: result
     attributes:
-      label: Result
+      label: How far did you get?
       options:
         - Successful installation
         - Installed with workarounds
+        - Blocked before installation
         - Blocked during setup
         - Failed after setup
-    validations:
-      required: true
-  - type: input
-    id: version
-    attributes:
-      label: Hauser version or commit
-      placeholder: v0.4.0-beta.1, image digest, or commit SHA
-    validations:
-      required: true
-  - type: input
-    id: platform
-    attributes:
-      label: Host platform
-      description: OS, CPU architecture, Docker Engine and Compose versions.
-      placeholder: Debian 13, linux/arm64, Docker 27.5, Compose 2.32
-    validations:
-      required: true
-  - type: input
-    id: browser
-    attributes:
-      label: Client device and browser
-      placeholder: Pixel Tablet, Android 16, Chrome 128
-    validations:
-      required: true
-  - type: input
-    id: ha
-    attributes:
-      label: Home Assistant version and topology
-      description: Include whether Areas were populated and approximate room/entity counts, without private names.
-      placeholder: HA 2026.7, 8 Areas, about 120 entities
+        - Tried the demo only
     validations:
       required: true
   - type: dropdown
-    id: discovery
+    id: install
     attributes:
-      label: Room discovery path
+      label: Which setup did you try?
+      description: For Home Assistant, choose how you installed or tried to install the Hauser server.
       options:
-        - Existing Home Assistant Areas
-        - No-Area name heuristic
-        - Mixed Areas and unassigned entities
+        - Home Assistant OS app
+        - Docker Compose (published image)
+        - Docker Compose (built from source)
+        - Published container image without Compose
+        - Local development build
+        - Apple Home directly (no Hauser server)
+        - Demo
+        - No setup chosen yet
+        - Other or unknown
     validations:
       required: true
+  - type: dropdown
+    id: client
+    attributes:
+      label: Which client did you use or try to install?
+      options:
+        - Browser
+        - Native iOS or iPadOS app
+        - Android app (System WebView)
+        - No client yet
+        - Other or unknown
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and operating system
+      placeholder: iPad, iPadOS 18
+  - type: input
+    id: client_version
+    attributes:
+      label: App build or browser name and version
+      description: For TestFlight, include the build number. For Android, add the System WebView version if available.
+  - type: input
+    id: version
+    attributes:
+      label: Hauser server version
+      description: If you used a server, give the release, image tag or digest, or commit.
+  - type: input
+    id: platform
+    attributes:
+      label: Server platform
+      description: Include the host OS, CPU architecture and Docker or Compose versions if relevant.
+  - type: textarea
+    id: step
+    attributes:
+      label: Which step did you reach?
+      description: Name the guide step or the last action you tried.
+      placeholder: I opened a room and tapped my first light.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      description: If something went wrong, tell us what should have happened.
+      placeholder: The lamp turns on and Hauser shows it as on.
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened?
+      description: Describe the result or where you got stuck. If you tested a light, did its state match the screen?
+      placeholder: The lamp turned on and the screen updated immediately.
+    validations:
+      required: true
+  - type: textarea
+    id: friction
+    attributes:
+      label: Workarounds or other observations
+      description: Mention any steps you had to change, or how Hauser behaved after reconnecting or restarting.
+  - type: input
+    id: time
+    attributes:
+      label: Time to first controllable light
+      description: Roughly how long did it take from starting setup to switching a light?
+      placeholder: About 15 minutes
+  - type: input
+    id: ha
+    attributes:
+      label: Home Assistant version and setup
+      description: If relevant, include approximate room and entity counts without names.
+  - type: dropdown
+    id: discovery
+    attributes:
+      label: How did Hauser find your Home Assistant rooms?
+      options:
+        - Existing Home Assistant Areas
+        - Names only (no Areas)
+        - Mixed Areas and unassigned entities
   - type: dropdown
     id: jellyfin
     attributes:
@@ -76,28 +128,15 @@ body:
         - Explicitly disabled
         - Setup attempted but failed
         - Not applicable
-    validations:
-      required: true
-  - type: input
-    id: time
-    attributes:
-      label: Time to first controllable light
-      description: Rough duration from starting the documented install to the first successful light command.
-      placeholder: About 15 minutes
-  - type: textarea
-    id: worked
-    attributes:
-      label: What worked
-      description: Mention setup, room display, light control/state echo, reconnect and persistence after restart where tested.
-    validations:
-      required: true
-  - type: textarea
-    id: friction
-    attributes:
-      label: Friction, workarounds or failures
-      description: Include the exact documentation step where you got stuck.
   - type: textarea
     id: evidence
     attributes:
       label: Redacted evidence
-      description: Commands, log excerpts or screenshots with credentials and private data removed.
+      description: A command, short log excerpt or screenshot can help. Remove private details and room photos first.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Privacy check
+      options:
+        - label: I removed credentials and private household data from this report and any attachments.
+          required: true

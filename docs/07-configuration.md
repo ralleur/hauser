@@ -310,6 +310,6 @@ create it.
 The configuration core, source-built container, Compose file, persistent
 `/config`, `/data` and `/assets` volumes, deterministic setup wizard and automatic
 v1-to-v2 migration with rollback backup are implemented. The versioned registry
-image is the normal public installation path. External real-home evidence remains
-required during beta stabilisation before the release candidate; the first beta
-does not claim broad compatibility or a support promise.
+image is the normal public installation path. Before a release candidate,
+the project checks upgrades and recovery on fresh installations with
+sample configurations. See the [release criteria](../ROADMAP.md#path-from-private-development-to-v1).

@@ -4,14 +4,15 @@
   import { fade } from 'svelte/transition';
   import { tokenDuration } from '../motion/index.ts';
   import type { Light } from '../state/app.svelte.ts';
-  import { deviceOperable, mergedLight, setBrightness, toggleLight } from '../state/commands.ts';
+  import { deviceOperable } from '../state/commands.ts';
+  import { brightnessDrag } from '../state/brightness-drag.ts';
   import { setCoverPosition } from '../state/cover-commands.ts';
   import { m } from '../../paraglide/messages.js';
   import Icon from './Icon.svelte';
   import TickScale from './TickScale.svelte';
 
-  let { roomId, device, start, value, phone, onclose, ondetail }: {
-    roomId: string; device: Light; start: PointerEvent; value: number | null; phone: boolean;
+  let { device, start, value, phone, onclose, ondetail }: {
+    device: Light; start: PointerEvent; value: number | null; phone: boolean;
     onclose: () => void; ondetail: () => void;
   } = $props();
 
@@ -38,6 +39,14 @@
     more.style.top = Math.max(0, Math.min(bounds.height - more.offsetHeight,
       start.clientY - bounds.top - more.offsetHeight / 2)) + 'px';
     const travel = slider.querySelector<HTMLElement>('.tickscale-track')!.offsetHeight;
+    const id = device.entityId;
+    const drag = device.category !== 'cover' && value !== null ? brightnessDrag(id, value) : null;
+
+    function cancel() {
+      if (!released) drag?.cancel();
+      released = true;
+      onclose();
+    }
 
     function move(e: PointerEvent) {
       if (released || e.pointerId !== start.pointerId) return;
@@ -48,30 +57,35 @@
       } else if (value !== null && (Math.abs(dy) > more.offsetHeight / 8 || level !== undefined)) {
         level = Math.max(0, Math.min(100, Math.round(value + dy * 100 / travel)));
       }
+      if (e.type !== 'pointermove') return;
+      if (level === undefined) drag?.cancel();
+      else drag?.move(level);
     }
     function finish(e: PointerEvent) {
       if (released || e.pointerId !== start.pointerId) return;
-      if (e.type === 'pointercancel') { onclose(); return; }
+      if (e.type === 'pointercancel') { cancel(); return; }
       move(e);
       released = true;
-      if (armed) { ondetail(); return; }
-      if (level !== undefined && level !== value && deviceOperable(device.entityId)) {
-        if (device.category === 'cover') setCoverPosition(device.entityId, 'cover', level);
-        else if (level > 0) setBrightness(roomId, device.id, level);
-        else if (mergedLight(roomId, device.id)?.on) toggleLight(roomId, device.id);
+      if (device.category === 'cover') {
+        if (level !== undefined && level !== value && deviceOperable(id)) setCoverPosition(id, 'cover', level);
+      } else {
+        if (level === undefined) drag?.cancel();
+        else drag?.finish(level);
       }
+      if (armed) { ondetail(); return; }
       timeout = setTimeout(onclose, graceMs);
     }
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', finish);
     window.addEventListener('pointercancel', finish);
-    window.addEventListener('blur', onclose);
+    window.addEventListener('blur', cancel);
     return () => {
+      if (!released) drag?.cancel();
       clearTimeout(timeout);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', finish);
       window.removeEventListener('pointercancel', finish);
-      window.removeEventListener('blur', onclose);
+      window.removeEventListener('blur', cancel);
     };
   });
 </script>

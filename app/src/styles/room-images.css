@@ -263,6 +263,11 @@
 .room-image-wizard-head h2,
 .room-image-wizard h3,
 .room-image-wizard p { margin-top: 0; }
+.room-image-wizard-head h2 {
+  font:var(--text-2xl)/var(--leading-tight) var(--font-family-display);
+  text-wrap:balance;
+}
+.room-image-wizard-head .caps-label { color:var(--color-accent-warm); }
 .room-image-wizard-head p { margin-bottom: 0; color: var(--color-text-secondary); }
 .room-image-wizard-grid {
   display: grid;
@@ -880,22 +885,7 @@
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
 }
-.image-workspace-layer :is(.primary-btn,.secondary-btn,a.secondary-btn) {
-  min-height: var(--touch-min);
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--image-workspace-border);
-  border-radius: var(--radius-md);
-  color: var(--image-workspace-foreground);
-  background: var(--image-workspace-control);
-  font: inherit;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-.image-workspace-layer .primary-btn { background: var(--image-workspace-selected); border-color: var(--color-accent-warm); }
-.image-workspace-layer .text-btn { color: var(--image-workspace-foreground); min-height: var(--touch-min); }
+.image-workspace-layer :is(.secondary-btn,.text-btn) { color:var(--image-workspace-foreground); }
 .image-workspace-layer :is(button,a)[aria-pressed='true'] { background: var(--image-workspace-selected); color: var(--image-workspace-foreground); border-color: var(--color-accent-warm); }
 .image-workspace-layer :is(button:disabled,input:disabled) { opacity: .45; cursor: default; }
 @media (max-width:760px) {

@@ -7,9 +7,9 @@ networks, configuration, credentials or persistent volumes.
 
 It is the technical clean-room gate for the first public beta: its purpose is to
 prove installation, wizard, control, reconnect and persistence without source
-edits. It does not prove external-user usability or compatibility with a second
-real device topology; that evidence remains mandatory during beta stabilisation
-before the release candidate.
+edits. It covers the sample household only. The [release criteria](../ROADMAP.md#path-from-private-development-to-v1)
+also require update and recovery checks on fresh installations using
+published images. Feedback from real households is recorded separately.
 
 ## Isolation contract
 

@@ -1,14 +1,18 @@
 ---
 title: Install as a Home Assistant App
-description: The short path on Home Assistant OS and Supervised installations.
+description: Install Hauser on Home Assistant OS, open the web interface and check your first light.
 sidebar:
   order: 2
 ---
 
-This is the recommended way. The App talks to Home Assistant by itself, so there is no URL to type and no token to create.
+Use this path on **Home Assistant OS**. The Supervisor connects Hauser
+to Home Assistant. You do not need a token or a server address.
+For Home Assistant Container, [use Docker Compose](/docs/getting-started/docker-compose/).
 
-:::note
-Apps (add-ons) need Home Assistant OS or a Supervised installation. Home Assistant Container has no app store. Use [Docker Compose](/docs/getting-started/docker-compose/) there.
+:::caution[Before you start]
+Hauser opens port `4173` on the host. By default anyone who can reach it
+can operate your home without a separate login. Use a trusted network
+and never forward this port to the internet.
 :::
 
 ## Steps
@@ -17,10 +21,12 @@ Apps (add-ons) need Home Assistant OS or a Supervised installation. Home Assista
    ```text
    https://github.com/ralleur/hauser
    ```
-   Or use the button on the [project website](https://hauserhome.app/#install).
+   Or [add the repository in Home Assistant](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fralleur%2Fhauser).
 2. Select **Hauser**, choose **Install**, then **Start**.
-3. Choose **Open Web UI** and run the [setup wizard](/docs/getting-started/first-setup/).
-4. At the end the wizard shows the address for phones and tablets, with a QR code.
+3. Choose **Open Web UI**. In the wizard, choose **Scan rooms and devices**.
+   You should see your Home Assistant Areas under **Rooms found**.
+4. [Check the room and test one light](/docs/getting-started/first-setup/).
+   Scanning alone sends no device commands.
 
 ## What the App does
 
@@ -31,11 +37,13 @@ Apps (add-ons) need Home Assistant OS or a Supervised installation. Home Assista
 
 ## Updates
 
-Updates arrive through the normal Home Assistant app update flow. The changelog shipped with the App tells you what changed. Data is kept.
+[Back up Hauser](/docs/getting-started/updates-and-backups/#home-assistant-app) before using the Home Assistant app update flow. Read the App changelog for your version.
 
 ## Security boundary
 
-The published port has **no separate login**. Every device on your network that can reach it can operate Hauser. Keep it on a trusted network and do not forward it through your router. The App has no configuration options, so a reverse proxy with another hostname is not supported here. Use Docker Compose if you need to set your own origins.
+For a shared screen, see [limited displays](/docs/using/edit-and-use-mode/#limited-displays).
+Use mode alone leaves devices operable. The App has no option for custom
+browser origins. Compose lets you set your own.
 
 ## Full packaging details
 

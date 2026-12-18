@@ -12,8 +12,9 @@ are explicitly welcome and will be reviewed as maintainer capacity allows.
 
 The most useful contributions currently are:
 
-- **Installation reports** from real Linux, Docker Engine, `linux/amd64` and
-  `linux/arm64` environments.
+- **Installation reports** from Home Assistant OS, Docker Compose, a browser,
+  the iOS or iPadOS app (including direct Apple Home) or the Android app.
+  Tell us where setup stopped or how your first light responded.
 - **Home Assistant topology findings** involving Areas, entity names,
   capabilities, reconnects or optional integrations.
 - **Small bug fixes** for setup, migration, persistence, recovery and advertised
@@ -26,9 +27,9 @@ The most useful contributions currently are:
   motion.
 - **Tests and release tooling** that make failures reproducible.
 
-Use the issue chooser to open a bug report, installation report,
-documentation/translation report or contribution proposal. Issues may be written
-in English or German.
+[Choose an issue form](https://github.com/ralleur/hauser/issues/new/choose)
+for a bug report, installation report, documentation or translation issue, or
+contribution proposal. You can write in English or German.
 
 ## Before writing code
 
@@ -124,8 +125,8 @@ entire catalogue.
 ## Security and privacy
 
 Do not put real access tokens, private hostnames, household data or unredacted
-logs in an issue or pull request. Report vulnerabilities privately as described
-in [`SECURITY.md`](SECURITY.md).
+logs in an issue or pull request. For suspected vulnerabilities, follow the
+[private reporting instructions](https://github.com/ralleur/hauser/blob/main/SECURITY.md#reporting-a-vulnerability).
 
 ## Licensing and conduct
 

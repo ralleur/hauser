@@ -247,10 +247,8 @@
   margin-bottom: var(--space-5);
 }
 .settings-pane-head h2 {
-  font-size: var(--text-xl);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--tracking-tight);
-  line-height: var(--leading-tight);
+  font: var(--text-2xl)/var(--leading-tight) var(--font-family-display);
+  text-wrap:balance;
 }
 .settings-pane-head p {
   margin-top: 2px;
@@ -426,10 +424,7 @@
   min-width: 0;
 }
 .settings-card-title {
-  font-size: var(--text-md);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--tracking-snug);
-  line-height: var(--leading-tight);
+  font: var(--text-lg)/var(--leading-tight) var(--font-family-display);
 }
 .settings-card-sub {
   color: var(--color-text-secondary);
@@ -566,9 +561,10 @@
    plus `min-width: 0` statt `flex: 1`: Beschriftungen dürfen umbrechen, sonst
    schneidet der Flex-Container sie auf schmalen Viewports ab. */
 .settings-seg {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  display:flex;
+  flex-wrap:wrap;
+  padding:var(--space-1);
+  border-radius:var(--radius-2xl);
 }
 .settings-seg-btn {
   display: flex;
@@ -579,8 +575,8 @@
   min-width: 0;
   min-height: var(--touch-preferred);
   padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border:0;
+  border-radius: var(--radius-full);
   background: transparent;
   color: var(--color-text-secondary);
   font-size: var(--text-sm);
@@ -588,9 +584,9 @@
   text-wrap: pretty;
 }
 .settings-seg-btn.is-active {
-  background: var(--color-surface-inverse);
-  border-color: var(--color-surface-inverse);
-  color: var(--color-text-on-inverse);
+  background:var(--tablet-control);
+  color:var(--color-accent-warm);
+  font-weight:var(--font-weight-semibold);
 }
 
 /* Switch (Demo-Modus) — Toggle-Snap nur über transform (docs/01) */
@@ -915,7 +911,7 @@
   background: var(--color-surface-3);
 }
 .settings-nav-btn.is-active {
-  background: color-mix(in srgb, var(--color-accent-cool) 14%, var(--color-surface-2));
+  background:var(--tablet-control);
 }
 .settings-nav-btn.is-active .settings-nav-label {
   font-weight: var(--font-weight-semibold);
@@ -944,10 +940,26 @@
 .settings-row + .settings-row {
   border-top-color: var(--color-border);
 }
-.settings-row :where(.secondary-btn, .settings-input) {
-  border-color: var(--overlay-border);
-  background: var(--color-surface-2);
+.settings-search, .settings-phone-back, .settings-input, .settings-seg {
+  background:var(--glass-face,var(--color-surface-2));
+  border:var(--story-rule) solid var(--overlay-border);
+  box-shadow:var(--pill-edge,none);
 }
+.settings-search {border-radius:var(--radius-full); min-height:var(--touch-preferred)}
+.settings-input {border-radius:var(--radius-lg); min-inline-size:0; max-inline-size:100%}
+.settings-nav-btn .settings-icon-tile, .settings-result .settings-icon-tile {
+  background:transparent;
+  color:var(--color-text-secondary);
+}
+.settings-nav-btn.is-active :is(.settings-icon-tile,.settings-nav-chev),
+.settings-pane-head .settings-icon-tile {color:var(--color-accent-warm)}
+.settings-pane-head .settings-icon-tile {background:transparent}
+.settings-nav-btn:focus-visible, .settings-result:focus-visible {
+  outline:calc(var(--space-1) / 2) solid var(--color-accent-warm);
+  outline-offset:calc(var(--space-1) * -1);
+}
+.settings-row-actions {max-width:100%}
+.settings-row .secondary-btn {max-width:100%}
 
 /* ── Schmalere Viewports (iPad-Sekundärziel): Sidebar kompakter ── */
 @media (max-width: 1100px) {
@@ -983,10 +995,8 @@
   place-items: center;
   width: var(--touch-preferred);
   height: var(--touch-preferred);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
   color: var(--color-text-primary);
-  background: var(--color-surface-1);
 }
 .settings.is-phone .settings-pane-head {
   align-items: flex-start;

@@ -4,6 +4,8 @@ import { SvelteMap } from 'svelte/reactivity';
 import { imageData, registerFiles } from './assets.ts';
 import type { LocalPreview } from './client.ts';
 import { runtime } from '../../adapter/runtime.svelte.ts';
+import type { LightValue } from '../../adapter/types.ts';
+import { imageLight } from '../../state/immersion-light.svelte.ts';
 import { DEMO_COVER_BINDINGS, DEMO_MOTORS } from '../../demo/demo-covers.ts';
 import { roomHeroConfig, setRoomHeroConfig } from '../../state/room-hero-config.svelte.ts';
 import { appState } from '../../state/app.svelte.ts';
@@ -269,7 +271,7 @@ export function liveFrame(room:string,scene:Scene,bindings:Bindings) {
   const day=100*(simulation.dusk??appState.heroDusk*(condition==='cloudy'?.66:condition==='rainy'?.52:1));
   const frame=project(scene,bindings,id=>{
     if(conflicts.has(id)||!devices.some(d=>d.id===id))return undefined;
-    return runtime.merged(id);
+    return imageLight(id, runtime.merged(id) as LightValue | undefined);
   },day,simulation.weather||settingsValues.ambientWeather?sky:'clear',Math.min(100,45+wind*1.375));
   for (const [id, shade] of Object.entries(frame.shades)) {
     const entityId = bindings[id]?.entityId;

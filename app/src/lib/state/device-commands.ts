@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { runtime } from '../adapter/runtime.svelte.ts';
+import { demoSeeds } from '../demo/recording-mode.ts';
 import type { AlarmValue, LockValue, SwitchValue, TimerValue, VacuumValue } from '../adapter/types.ts';
 import type { Light } from './app.svelte.ts';
 import { toggleCover } from './cover-commands.ts';
@@ -28,10 +29,12 @@ export function toggleDevice(device: Light): void {
   if (domain === 'button' || domain === 'input_button') return pressButton(entityId, domain);
   const cur = runtime.merged(entityId) as SwitchValue | undefined;
   const next: SwitchValue = { on: !cur?.on };
-  runtime.dispatch(
+  const commandId = runtime.dispatch(
     { entityId, domain, service: next.on ? 'turn_on' : 'turn_off', data: {}, queuedAt: Date.now() },
     next,
   );
+  if (import.meta.env.VITE_DEMO === '1' && domain === 'light' && commandId !== undefined)
+    demoSeeds.presentationLamp?.command(entityId, commandId, next.on);
 }
 
 /* ── Staubsauger (R28) ── */

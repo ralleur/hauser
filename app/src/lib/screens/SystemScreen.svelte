@@ -27,6 +27,8 @@
   let { phone = false, titleAnchor = $bindable() }: { phone?: boolean; titleAnchor?: HTMLHeadingElement } = $props();
   let phoneSectionOpen = $state(false);
   let paneEl = $state<HTMLElement>();
+  let settingsEl: HTMLDivElement;
+  let listOffset = 0;
 
   const section = $derived(settingsSection(settingsUi.section));
   const results = $derived(searchSettings(settingsUi.query));
@@ -86,17 +88,37 @@
 
   function openPairing(): void {
     pairingUi.autoStart = true;
-    openSection('services');
+    selectSection('services');
+  }
+
+  function showDetails(): void {
+    if (!phone) {
+      if (paneEl) paneEl.scrollTop = 0;
+      return;
+    }
+    listOffset = settingsEl.scrollTop;
+    phoneSectionOpen = true;
+    settingsEl.scrollTop = 0;
+    void tick().then(() => paneEl?.querySelector<HTMLButtonElement>('.settings-phone-back')?.focus({ preventScroll: true }));
+  }
+
+  async function returnToList(): Promise<void> {
+    phoneSectionOpen = false;
+    await tick();
+    settingsEl.scrollTop = listOffset;
+    const target = settingsEl.querySelector<HTMLElement>('.settings-nav-btn.is-active, .settings-result');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'nearest' });
   }
 
   function selectSection(id: Parameters<typeof openSection>[0]): void {
     openSection(id);
-    if (phone) phoneSectionOpen = true;
+    showDetails();
   }
 
   function selectSetting(id: Parameters<typeof openSetting>[0]): void {
     openSetting(id);
-    if (phone) phoneSectionOpen = true;
+    showDetails();
   }
 
   /* Sprung aus der Suche: Ziel-Zeile zentrieren und kurz aufblitzen lassen */
@@ -119,7 +141,7 @@
      Sidebar mit Suche und nach Gruppen überschriebenen Sektionen links,
      Detailbereich rechts. Die Gruppe ist reine Gliederung — navigiert wird
      immer auf Sektionsebene, also ein Klick pro Ziel. ── -->
-<div class="settings" class:is-phone={phone} data-testid="settings">
+<div class="settings" bind:this={settingsEl} class:is-phone={phone} data-testid="settings">
   <aside class="settings-sidebar" class:is-phone-hidden={phone && phoneSectionOpen} aria-label="Einstellungs-Bereiche">
     <!-- Hauser-Lockup statt Text-Überschrift: Signet folgt via currentColor dem
          Theme (dark: hell, light: dunkel), der Lichtpunkt bleibt gold. -->
@@ -207,7 +229,7 @@
     <div class="settings-pane-content">
       <header class="settings-pane-head">
         {#if phone}
-          <button class="settings-phone-back pressable" type="button" aria-label={m.settings_back_to_system()} onclick={() => (phoneSectionOpen = false)}>
+          <button class="settings-phone-back pressable" type="button" aria-label={m.settings_back_to_system()} onclick={returnToList}>
             <Icon name="i-back" cls="icon icon-md" />
           </button>
         {/if}

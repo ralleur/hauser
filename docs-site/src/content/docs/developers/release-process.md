@@ -16,13 +16,24 @@ Releases are small and frequent. Every release below `1.0.0` is a beta; there is
 
 ## What the workflow does
 
-`quality-and-release.yml` runs on every push and pull request: dependency audit, licence boundary, production and demo builds, tests, type check, the container contract and an upgrade smoke test from the previous release.
+`quality-and-release.yml` runs on pull requests, pushes to `main` and version tags. It checks dependencies, public links and licence boundaries, builds the production app and demo, runs tests and type checks, and verifies the container and upgrade from the previous release.
 
 On a version tag it also publishes the multi-architecture image to `ghcr.io/ralleur/hauser` as `v<version>` and `<version>`. The Home Assistant Supervisor resolves the plain version from the App manifest, so the App update appears once the image exists.
+
+## Before a release candidate
+
+Maintainers start with fresh installations of the Home Assistant App and
+Docker Compose. On each, they save a backup, upgrade to the next published
+version, restore the backup and roll back to the earlier version. They check
+the running version, room and device assignments, pictures and stored data.
+The [roadmap](https://github.com/ralleur/hauser/blob/main/ROADMAP.md#path-from-private-development-to-v1)
+distinguishes these tests from reports of everyday use.
 
 ## Landing page and wiki
 
 `pages.yml` builds the website, the demo and this wiki into one GitHub Pages artifact. It is dispatched by the maintainer after a release.
+
+Both workflows run `python3 scripts/verify-public-urls.py` offline to flag links that still use the old project address or prefix. The Pages build also checks that links in the generated guide use the `/docs/` base only once.
 
 ## Versioning
 

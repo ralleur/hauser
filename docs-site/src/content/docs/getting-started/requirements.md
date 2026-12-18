@@ -1,46 +1,62 @@
 ---
 title: Choose your setup
-description: What you need for Apple Home on iOS, or for a Hauser installation connected to Home Assistant.
+description: Choose Home Assistant OS, Docker Compose or Apple Home and check browser, iOS and Android requirements.
 sidebar:
   label: Choose your setup
   order: 1
 ---
 
-Start with the system that already knows your rooms and devices. Apple Home
-uses the native iOS app. Home Assistant uses a Hauser server, with a web
-interface and optional pairing to the native app.
-
-## Apple Home
-
-You need an **iPhone or iPad with iOS 17 or newer**, a configured Apple Home,
-and access to the Hauser beta through **TestFlight**. Grant Hauser permission
-to read and control your home. Home Assistant and a Hauser server are not
-required.
-
-[Open the iOS setup guide](/docs/integrations/companion-app/#apple-home).
-Apple Intelligence features have additional device and OS requirements; they
-are optional and are not needed to operate your rooms.
+Hauser is free and in public beta. No Hauser subscription or image service
+is required. To try it without installing anything, [try the interactive room](https://hauserhome.app/?lang=en#try)
+or [explore all demo rooms](https://hauserhome.app/demo/#image). Both use
+simulated devices and prepared pictures.
 
 ## Home Assistant
 
-No Home Assistant yet? [Start with your AI agent](/docs/getting-started/agent-guided-setup/)
-to choose hardware and work through installation together.
+You need a working Home Assistant, a place to run the Hauser server
+(`amd64` or `aarch64`) and a current browser on your trusted home network.
+**By default the web port has no separate login.** Keep it off the internet.
 
-You need a working Home Assistant installation, somewhere to run Hauser, and
-a current browser on a device that can reach it.
-
-| Where Home Assistant runs | Install Hauser with |
+| Where you run Hauser | How to connect |
 | --- | --- |
-| Home Assistant OS or Supervised | [The Home Assistant App](/docs/getting-started/home-assistant-app/) — the connection is automatic, with no token to create. |
-| Home Assistant Container, a NAS or another Docker host | [Docker Compose](/docs/getting-started/docker-compose/) — the wizard asks for your Home Assistant URL and a long-lived access token. |
+| [Home Assistant OS](/docs/getting-started/home-assistant-app/) | Install the Hauser App and choose **Open Web UI**. The Supervisor connects it to Home Assistant. |
+| [Docker Compose](/docs/getting-started/docker-compose/) | For Home Assistant Container, a NAS or a separate Docker host. Keep all three volumes. Enter the Home Assistant address and a dedicated long-lived token only in your own wizard. |
 
-Both server packages support `amd64` and `aarch64`. After installation, the
-[setup wizard](/docs/getting-started/first-setup/) discovers your devices.
-**Assigning them to Home Assistant Areas first** gives the clearest starting
-point. You can review and arrange the proposed rooms before activating them.
+Pick a light you can see. Check its Area in Home Assistant, then
+[review the room and test the light](/docs/getting-started/first-setup/).
+You can [add a room photo](/docs/using/room-images/) locally later.
 
-For the native iOS app, install the server first and then
-[pair by QR code](/docs/integrations/companion-app/#pairing-with-a-qr-code).
+### Phones and tablets
+
+- **Browser** — open the [server address](/docs/getting-started/phones-and-panels/)
+  on a trusted device. The address QR code opens the web interface.
+- **iPhone or iPad** — install the TestFlight beta on iOS or iPadOS 17+.
+  [Pair to the server](/docs/integrations/companion-app/#pairing-with-a-qr-code)
+  with a one-time code. On the same phone, use **Open in the app on this device**.
+- **Android** — use a browser or [pair the signed APK](/docs/integrations/companion-app/#android-app).
+  The app needs Android 11+ and a current Android System WebView. It loads your
+  server’s web interface. Install updates manually over the existing app.
+  Android does not connect to Apple Home.
+
+## Apple Home
+
+Use an iPhone or iPad with iOS or iPadOS 17+ and a configured Apple Home.
+[Install the native app through TestFlight](/docs/integrations/companion-app/#apple-home)
+and grant Home permission. This connection works without Home Assistant or
+a Hauser server. The web picture editor described in this guide runs on a
+Hauser server.
+
+## Network rules
+
+Anyone who can reach the default web port can operate the household.
+Do not forward it through your router. [Edit and Use](/docs/using/edit-and-use-mode/)
+change which settings appear on a device. A PIN for editing does not limit
+which lights it can switch.
+
+The Home Assistant App also offers [a limited display](/docs/using/edit-and-use-mode/#limited-displays)
+with specific light permissions. For [remote access](/docs/integrations/remote-access/),
+private Tailscale connections allow browsers on permitted devices. Hauser’s
+experimental Funnel route requires a paired device for protected requests.
 
 ## Optional services
 
@@ -58,16 +74,8 @@ services you want to use; their availability also depends on your platform.
 You can keep the supplied illustrations or upload existing pictures without
 connecting an image provider.
 
-## Network rules
-
-The Hauser server is designed for a **trusted home network**. Its web port has
-no separate login: devices that can reach it can operate the home. Do not
-forward the port through your router. Read the
-[remote-access guide](/docs/integrations/remote-access/) for the separate,
-paired-device path.
-
 ## Before you begin
 
-Hauser is in public beta. Read the [release notes](https://github.com/ralleur/hauser/releases)
-for your server version and the [TestFlight notes](/docs/integrations/companion-app/)
-for the native app. Keep a backup before updating an existing installation.
+Check [published releases](https://github.com/ralleur/hauser/releases) and
+[back up an existing installation](/docs/getting-started/updates-and-backups/).
+If you want help from your own AI agent, [follow the optional setup guide](/docs/getting-started/agent-guided-setup/).

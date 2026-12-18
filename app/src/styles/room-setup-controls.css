@@ -1,0 +1,42 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* The room editor and the embedded first-light exercise share their controls. */
+.room-setup .room-group {
+  padding:var(--space-1);
+  border-radius:var(--radius-2xl);
+  gap:0;
+  width:fit-content;
+  max-width:100%;
+  margin-inline:auto;
+}
+.room-setup .room-group button.secondary-btn {
+  min-height:var(--touch-min);
+  background:transparent;
+  box-shadow:none;
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+  border-color:transparent;
+}
+.room-setup .room-group button.secondary-btn[aria-pressed=true] {
+  background:var(--tablet-control);
+  color:var(--color-accent-warm);
+  border-color:transparent;
+}
+.room-setup .room-field {
+  position:relative;
+  justify-content:flex-start;
+  text-align:start;
+  flex:1 1 calc(4 * var(--space-8));
+  border-radius:var(--radius-xl);
+  border-color:var(--glass-border);
+  padding:var(--space-3) var(--space-4);
+  gap:var(--space-3);
+}
+.room-setup .room-field select {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  opacity:0;
+  cursor:pointer;
+  font:inherit;
+}
