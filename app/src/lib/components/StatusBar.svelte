@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PanelIndicators from './PanelIndicators.svelte';
   import WeatherButton from './WeatherButton.svelte';
   import LockButton from './LockButton.svelte';
   import { clock } from '../state/clock.svelte.ts';
@@ -65,6 +66,7 @@
   </div>
 
   <div class="status-group status-group-end">
+    <PanelIndicators />
     {#if nav.screen==='home'}
       <ArtButton />
     {/if}

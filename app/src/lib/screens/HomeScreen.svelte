@@ -53,8 +53,10 @@
      bleibt draußen; bedient wird über die Geräte im Bild. Ein Wisch wechselt
      den Raum, langer Druck öffnet die Konfiguration. */
   const imageView = $derived(renderedHomeView === 'image');
-  let { onview }: { onview: (image: boolean) => void } = $props();
-  $effect(() => onview(imageView));
+  let { onview, revealDevices = $bindable(false) }: {
+    onview: (image: boolean, room: string | null) => void;
+    revealDevices?: boolean;
+  } = $props();
   // Keep the entire outgoing room alive until the incoming room has a frame.
   const frames = new SvelteMap<string, Selection | null>();
   function frame(id: string, scene: Selection | null | undefined) {
@@ -216,7 +218,8 @@
      einen Moment, was wo liegt, und den Weg zurück zur Leiste
      (ralleur/hauser#42: ohne Geräte im Bild fand man nicht mehr heraus).
      Langer Druck und Wisch zählen nicht als Tipp. */
-  let revealDevices = $state(false);
+  // No scene command while the incoming picture is still loading or sliding.
+  $effect(() => onview(imageView, imageView && panelsHidden && !peer && !viewChanging ? displayed ?? null : null));
   let revealTimer: ReturnType<typeof setTimeout> | undefined;
   let freeDown = { at: 0, x: 0, y: 0 };
   function onFreeDown(event: PointerEvent): void {
@@ -322,7 +325,7 @@
        Kontrollflächen. Controls und Raumkacheln sind keine Nachfahren und können
        den Layout-Long-Press deshalb nicht versehentlich auslösen. -->
   <button type="button" class="hero-config-hitarea" tabindex={imageView && panelsHidden ? 0 : -1}
-          aria-label={imageView ? m.img_device_help() : m.home_free_hero_area()}
+          aria-label={imageView ? m.img_panel_help() : m.home_free_hero_area()}
           use:longpress={{ onLongPress: openConfig }} onpointerdown={onFreeDown} onpointerup={onFreeTap}
           onclick={(event) => { if (!event.detail && imageView && panelsHidden) showHelp(true); }}></button>
 

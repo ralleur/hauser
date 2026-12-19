@@ -217,10 +217,13 @@ export function applyScene(roomId: string, sceneId: SceneId): void {
    geht sofort raus und lässt fünf Sekunden lang den Weg zurück offen. Die
    Live-Vorschau im Editor nutzt bewusst weiter applyScene ohne Streifen —
    sie hat mit restoreScenePreview ihren eigenen Rückweg. */
-export function applySceneWithUndo(roomId: string, sceneId: SceneId): void {
-  const members = sceneMembers(roomId, sceneId);
+export function applySceneWithUndo(roomId: string, sceneId: SceneId, imageRoom?: string): void {
+  const members = sceneMembers(roomId, sceneId).flatMap(id => {
+    const group = deviceManager.config.groups[id]?.members ?? lightGroupMembers(id);
+    return group.length ? group : [id];
+  });
   offerUndo(
-    { kind: 'scene', scene: sceneDefOf(roomId, sceneId)?.label ?? '' },
+    { kind: 'scene', scene: sceneDefOf(roomId, sceneId)?.label ?? '', imageRoom },
     members,
     () => applyScene(roomId, sceneId),
   );

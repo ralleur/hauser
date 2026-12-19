@@ -220,7 +220,7 @@
   to { opacity: 1; transform: none; }
 }
 [data-shell="panel"] .tab-edge-start .climate-dock { view-transition-name: bottom-climate; }
-[data-shell="panel"] .security-bar { view-transition-name: bottom-status; }
+[data-shell="panel"] .image-scenes { view-transition-name: bottom-scenes; }
 
 /* Persistent chrome stays above every room snapshot, without a crossfade. */
 ::view-transition-group(status-bar),
@@ -561,7 +561,7 @@
 }
 /* Mit Shell-Selektor, nicht nur `.tab-bar`: app.css setzt `justify-content:
    center` und liegt im Produktionsbundle hinter dieser Datei — bei gleicher
-   Spezifität rückten Klima-Pille und „Alles ruhig" in die Mitte (v0.15.2,
+   Spezifität rückten Klima-Pille und Szenen in die Mitte (v0.15.2,
    Owner-Befund 2026-09-14 am Panel), in der Werkstatt standen sie außen. */
 [data-shell="panel"] .tab-bar {
   justify-content: space-between;
@@ -582,15 +582,6 @@
   min-width: 84px;
   padding: 0 var(--space-3);
   border-radius: var(--radius-full);
-}
-/* Gleicher Grund wie bei .tab-bar: app.css trägt Flächenfassung und Höhe. */
-[data-shell="panel"] .security-bar {
-  border-color: var(--pill-border);
-  border-radius: var(--radius-full);
-  background: var(--pill-face);
-  box-shadow: var(--pill-edge);
-  height: 60px;
-  padding: 0 var(--space-5);
 }
 .tab-edge {
   flex: 0 0 296px;
@@ -1092,25 +1083,7 @@
 
 }
 
-/* ── Statuspille in der Bottom-Leiste ──
-   Neben sieben Tabs bleibt auf einem Tablet so wenig Rand, dass „Alles ruhig"
-   zu „A." verstümmelt. Statt einer Breiten-Schwelle (die Tab-Anzahl hängt am
-   Haushalt) entscheidet der Rand selbst: wird er zu schmal, bleibt das
-   Symbol. Titel und aria-label tragen die Aussage weiter. */
-.tab-edge-end {
-  container-type: inline-size;
-}
-
-@container (max-width: 132px) {
-  /* Nur der Text — das Symbol ist ebenfalls ein span und muss bleiben. */
-  .security-bar > span:not(.icon) {
-    display: none;
-  }
-
-  .security-bar {
-    padding: 0 var(--space-3);
-  }
-}
+.tab-edge-end { container-type: inline-size; }
 
 /* Auf schmalen Panels entscheidet der gemessene Platz neben den sichtbaren
    Tabs, ob das zentrale Klima-Dock vollständig hineinpasst. */
@@ -1138,8 +1111,8 @@
     min-width: 0;
   }
   /* Der rechte Rand ist ein Größen-Container und meldet deshalb keine
-     Inhaltsbreite — ohne festes Maß schrumpfte er auf null und „Alles ruhig"
-     wurde ein senkrechter Strich. */
+     Inhaltsbreite — ohne festes Maß schrumpfte er auf null und lässt keinen
+     Platz für die Szenen. */
   [data-shell="panel"] .tab-edge-end {
     flex: 0 0 200px;
   }

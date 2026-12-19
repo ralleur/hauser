@@ -15,6 +15,7 @@ type LaundryKind = 'washer' | 'dryer';
 interface StoredNotifications {
   active: HmiNotification[];
   dismissed: string[];
+  read?: Record<string, number>;
 }
 
 const LABELS: Record<LaundryKind, { name: string; icon: string }> = {
@@ -25,6 +26,19 @@ const LABELS: Record<LaundryKind, { name: string; icon: string }> = {
 class NotificationCenter {
   items = $state<HmiNotification[]>([]);
   #dismissed = new Set<string>();
+  #read = $state<Record<string, number>>({});
+
+  get unreadCount(): number {
+    return this.items.filter(item => this.#read[item.id] !== item.createdAt).length;
+  }
+
+  // Local to the display. Only dismiss() acknowledges a notification in HA.
+  markRead(item: HmiNotification): void {
+    if (this.#read[item.id] === item.createdAt) return;
+    this.#read[item.id] = item.createdAt;
+    this.#save();
+  }
+
   #previous = new Map<LaundryKind, NormalizedLaundryState>();
   #initialized = false;
   /** Quittierung eines gespiegelten Eintrags in Home Assistant. */
@@ -39,6 +53,7 @@ class NotificationCenter {
       const now = Date.now();
       this.items = sortNotifications((value.active ?? []).filter((item) => !item.expiresAt || item.expiresAt > now));
       this.#dismissed = new Set(value.dismissed ?? []);
+      this.#read = value.read ?? {};
     } catch { /* Best-effort-Persistenz. */ }
   }
 
@@ -148,6 +163,7 @@ class NotificationCenter {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         active: this.items.filter((item) => !isRemoteNotification(item)),
         dismissed: [...this.#dismissed],
+        read: Object.fromEntries(Object.entries(this.#read).slice(-200)),
       } satisfies StoredNotifications));
     } catch { /* Best-effort-Persistenz. */ }
   }

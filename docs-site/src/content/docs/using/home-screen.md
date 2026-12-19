@@ -20,7 +20,8 @@ In [Edit mode](/docs/using/edit-and-use-mode/), press and hold an empty spot in 
 - **All rooms.** Every room as a tile with picture, name and light status. The control surface belongs to the selected room and carries its name.
 - **Image control.** Tap a mapped lamp to switch it. Hold and drag to dim a
   compatible lamp. Swipe between rooms. Tap an empty spot **once** for names,
-  states and **Show devices**. On a phone, double-tap an empty spot for names
+  states and **Show devices**. The round buttons at the bottom right apply
+  [room scenes](/docs/using/scenes/). On a phone, double-tap an empty spot for names
   and use the eye button to show the controls. See [devices in the picture](/docs/using/room-images/#devices-in-the-picture).
 
 ![Image control in the evening: the living room without a control surface, its lamps and blinds labelled in the picture.](/media/picture-control-1100.webp)

@@ -3,6 +3,23 @@
 All notable user-visible changes to Hauser are documented here. The project uses
 Semantic Versioning for its public release line.
 
+## [0.103.0] - 2026-12-19
+
+### Room scenes in Image control
+
+- Tap an empty spot in the [room picture](https://hauserhome.app/demo/#image)
+  to see the names of the round scene buttons at the bottom right. Tap one
+  to apply it to the room on screen. Tap **Back** within five seconds
+  to restore the previous settings. Rooms with more than three scenes
+  have a **More** button.
+- The panel shows a bell at the top for unread notifications. Reading a
+  message clears its unread status on this display and leaves it in Home
+  Assistant. Open **Notifications** in the room menu to read it again.
+- An open window or door shows a separate window icon. Tap it to check
+  the sensors throughout your home. When everything is closed the icon disappears.
+
+Back up before updating. Keep the web port on a trusted network.
+
 ## [0.102.0] - 2026-12-19
 
 ### From a photo to your first light

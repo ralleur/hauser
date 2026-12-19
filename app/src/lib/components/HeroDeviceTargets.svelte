@@ -176,6 +176,8 @@
     const blocked = zones.map(r => new DOMRect(r.left - padding, r.top - padding, r.width + 2 * padding, r.height + 2 * padding));
     const badge = document.querySelector('.demo-badge')?.getBoundingClientRect();
     if (badge) blocked.push(badge);
+    const scenes = document.querySelector('.image-scenes .scene-help')?.getBoundingClientRect();
+    if (scenes) blocked.push(scenes);
 
     const items = [...container.children] as HTMLElement[];
     if (button) items.unshift(button);

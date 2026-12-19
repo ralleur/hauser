@@ -235,7 +235,7 @@
 
 /* Die Pillen der Fußzeile: dunkles Glas mit heller Schrift — auf jedem Screen,
    nicht nur auf der Bühne (Owner-Ansage 2026-09-12: Leisten überall gleich). */
-:root:not([data-card-style="standard"]) .app:not([data-screen="system"]) .tab-bar {
+:root:not([data-card-style="standard"]) .app:not([data-screen="system"]) :is(.tab-bar, .image-undo) {
   --color-text-primary: #fff;
   --color-text-secondary: rgba(255, 255, 255, 0.78);
   --color-text-tertiary: rgba(255, 255, 255, 0.62);
@@ -255,13 +255,13 @@
 /* Alle drei Pillen tragen dieselbe Scheibe — ausdrücklich, nicht über die
    geerbte Fassung, damit keine ihre eigene Deckkraft mitbringt. */
 :root:not([data-card-style="standard"]) .app:not([data-screen="system"]) .tab-nav,
-:root:not([data-card-style="standard"]) .app:not([data-screen="system"]) .security-bar,
+:root:not([data-card-style="standard"]) .app:not([data-screen="system"]) :is(.scene-key, .scene-menu, .image-undo),
 :root:not([data-card-style="standard"]) .app:not([data-screen="system"]) .tab-edge .climate-dock,
 :root:not([data-card-style="standard"]) .app:not([data-screen="system"]) .security-detail {
   /* Dieselbe Scheibe wie die Gerätesteuerung auf der Bühne (Owner-Ansage
      2026-09-12): ein Frost für alles, keine eigene Dichte für die Pillen. */
   background: var(--glass-face);
-  border-color: rgba(255, 255, 255, 0.22);
+  border-color: var(--glass-border);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
@@ -287,18 +287,10 @@
   padding-top: 0;
   border-top: 0;
 }
-/* Ruhiger Status folgt denselben neutralen Zeichen wie Navigation und Klima.
-   Erst ein offener Kontakt bekommt die semantische Warnfarbe. */
-:root:not([data-card-style="standard"]) .app:not([data-screen="system"]) .security-bar {
-  font-size: var(--text-sm);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-text-secondary);
-}
-:root:not([data-card-style="standard"]) .app:not([data-screen="system"]) .security-bar .icon {
-  color: var(--color-text-secondary);
-}
-:root:not([data-card-style="standard"]) .app:not([data-screen="system"]) .security-bar.has-warning .icon {
-  color: var(--color-warning);
+.app .status-group-end:has(:is(.openings, .notification-bell)) { gap: var(--space-1); }
+:root:not([data-card-style="standard"]) .app:not([data-screen="system"]) .scene-key[aria-pressed=true] {
+  border-color: var(--color-accent-warm);
+  background: color-mix(in srgb, var(--color-accent-warm) 16%, var(--glass-face));
 }
 
 /* „Alle Räume" hat kein Raumbild — Glas braucht aber Struktur dahinter, sonst

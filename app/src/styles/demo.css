@@ -46,6 +46,11 @@
   }
 }
 
+/* Free the area above the scene keys for their names. */
+:root:has(.image-scenes) .demo-badge {
+  inset: auto auto calc(var(--demo-badge-inset) + env(safe-area-inset-bottom)) max(var(--space-3), env(safe-area-inset-left));
+}
+
 .demo-badge::before {
   content: '';
   inline-size: 6px;

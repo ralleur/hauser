@@ -5,6 +5,7 @@
   import { untrack } from 'svelte';
   import NotificationTile from './NotificationTile.svelte';
   import Icon from './Icon.svelte';
+  import { uiMode } from '../state/ui-mode.svelte.ts';
   import { nav } from '../state/nav.svelte.ts';
   import { ambientState, standbyDisplay } from '../state/ambient.svelte.ts';
   import { layoutManager } from '../state/layout-manager.svelte.ts';
@@ -62,6 +63,8 @@
     return () => { window.removeEventListener('hauser:notifications', open); window.removeEventListener('resize', resize); };
   });
   let Inbox = $state<Component<{ onclose: () => void }> | null>(null);
+  const activePanel = $derived(uiMode.effective === 'panel' && !ambientState.active);
+  const tiles = $derived(activePanel ? notifications.items.filter(item => item.type === 'critical') : notifications.items);
   const sidebar = $derived(width >= 768 && nav.screen === 'home' && !ambientState.active);
 
   $effect(() => {
@@ -190,16 +193,16 @@
 </script>
 
 
-{#if !standbyDisplay.shared && notifications.items.length > 0}
+{#if !standbyDisplay.shared && tiles.length > 0}
   <aside bind:this={layer} class="notification-layer" class:is-sidebar={sidebar} class:is-hidden={hidden} class:is-ambient={ambientState.active} aria-label={m.settings_section_notifications_label()}>
-    {#if !ambientState.active}
+    {#if !ambientState.active && !activePanel}
     <button class="notification-inbox-button secondary-btn pressable" type="button" onclick={() => { inboxOpen = true; }}>
-      <Icon name="i-bell" cls="icon icon-md" /> {m.settings_section_notifications_label()} · {notifications.items.length}
-      {#if !sidebar && notifications.items.length > 2}<span>+{notifications.items.length - 2}</span>{/if}
+      <Icon name="i-bell" cls="icon icon-md" /> {m.settings_section_notifications_label()} · {tiles.length}
+      {#if !sidebar && tiles.length > 2}<span>+{tiles.length - 2}</span>{/if}
     </button>
     {/if}
     <div class="notification-stack">
-    {#each (sidebar ? notifications.items : notifications.items.slice(0, 2)) as item (item.id)}
+    {#each (sidebar ? tiles : tiles.slice(0, 2)) as item (item.id)}
       <NotificationTile {item} {now}
                         ondismiss={() => notifications.dismiss(item.dedupeKey)}
                         onactivate={() => { inboxOpen = true; }} />

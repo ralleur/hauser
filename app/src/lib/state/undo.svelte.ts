@@ -26,6 +26,7 @@ export interface UndoSubject {
   kind: UndoKind;
   /** Szenenname (Nutzerinhalt) bei `kind: 'scene'`. */
   scene?: string;
+  imageRoom?: string;
 }
 
 type UndoEntry = SceneCommand;

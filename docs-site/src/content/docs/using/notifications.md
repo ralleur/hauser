@@ -35,10 +35,11 @@ Cycle detection stays in Home Assistant.
 
 ## How notifications appear
 
-On the room screen, the panel lists notifications in a scrollable sidebar on
-the right. It follows the control panel's automatic-hide setting and delay;
-a touch brings it back. The notification count remains visible while the
-sidebar is hidden.
+The web panel shows a bell at the top while you have unread notifications.
+Tap it to read them. Messages you see count as read on this display.
+They stay in Home Assistant until dismissed or resolved. In Image control,
+use the room menu to reopen **Notifications** even when the bell is hidden.
+Critical notifications can still appear over the room picture.
 
 On the phone in the browser, the first two tiles flow with the content. Tap
 **Notifications**, including the **+N** count, to read every active message

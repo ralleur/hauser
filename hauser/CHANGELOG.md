@@ -1,3 +1,9 @@
+## 0.103.0 - 2026-12-19
+
+- In Image control, tap an empty spot to reveal scene names. Use the round buttons at the bottom right to switch scenes. Tap **Back** within five seconds to undo the change.
+- The bell at the top appears for unread notifications. Read messages again from the room menu. The separate window icon shows when a window or door is open and opens the sensor list.
+- Back up before updating. Keep the web port on a trusted network.
+
 ## 0.102.0 - 2026-12-19
 
 - See the brightness change while you drag the dimmer. Setup and the room picture editor now use the same controls.

@@ -725,66 +725,21 @@ body.theme-fade.is-dusk { --duration-theme-fade: var(--duration-dusk); }
 }
 .section-label { margin: var(--space-5) 0 var(--space-4); }
 
-/* ── SecurityPresence: Status-Bar-Variante ── */
-.security-bar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  height: var(--touch-preferred);
-  padding: 0 var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-1);
-  font-size: var(--text-sm);
-  color: var(--color-text-secondary);
-}
-/* Mehrsprachig (ADR-021): Der Statustext ist je Sprache unterschiedlich lang
-   („Alles ruhig" gegen „Wszystko spokojnie"). Die Bar bleibt innerhalb ihrer
-   240-px-Randzone (siehe .tab-edge) und der Text kürzt, statt sie aufzuweiten —
-   sonst verlieren die Tabs ihre Mitte. Der volle Text steht im title-Attribut. */
-.security-bar {
-  max-inline-size: 100%;
-  min-inline-size: 0;
-}
-
-.security-bar > span {
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.security-bar .icon { color: var(--color-success); flex: none; }
-.security-bar.has-warning { color: var(--color-text-primary); }
-.security-bar.has-warning .icon { color: var(--color-warning); }
-
-/* Als Knopf (nur mit zugeordneten Sensoren, sonst reine Anzeige): Button-Reset,
-   damit die Bar in beiden Varianten identisch aussieht. */
-button.security-bar {
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.security-bar.is-active { background: var(--color-surface-2); }
-
-/* ── SecurityPresence: Detail-Liste (docs/06 §5) ──
-   Öffnet über der Leiste, damit die Tab-Bar nicht wächst. */
+/* Hausweite Kontakte unter dem Fenstersymbol der Kopfzeile. */
 .security-detail {
-  position: absolute;
-  inset-block-end: calc(100% + var(--space-2));
-  inset-inline-end: 0;
-  z-index: 40;
-  min-inline-size: 280px;
-  max-inline-size: 360px;
-  max-block-size: 50vh;
+  position: fixed;
+  inset: calc(var(--bar-top) + var(--space-2)) var(--space-4) auto auto;
+  margin: 0;
+  inline-size: min(var(--tablet-device-width), 90vw);
+  max-block-size: 50dvh;
   overflow-y: auto;
   padding: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-1);
-  box-shadow: var(--shadow-lg, 0 12px 32px rgb(0 0 0 / 35%));
+  border: 1px solid var(--pill-border);
+  border-radius: var(--radius-2xl);
+  color: var(--color-text-primary);
+  background: var(--pill-face);
+  box-shadow: var(--pill-edge);
 }
-.tab-edge-end { position: relative; }
 .security-list { list-style: none; margin: 0; padding: 0; }
 .security-row {
   display: flex;
@@ -794,7 +749,7 @@ button.security-bar {
   padding: 0 var(--space-3);
 }
 .security-row-label { flex: 1; min-inline-size: 0; display: flex; flex-direction: column; }
-.security-row-name { font-size: var(--text-sm); color: var(--color-text-primary); }
+.security-row-name { overflow-wrap: anywhere; font-size: var(--text-sm); color: var(--color-text-primary); }
 .security-row-room { font-size: var(--text-2xs); color: var(--color-text-secondary); }
 .security-row-state { font-size: var(--text-sm); color: var(--color-text-secondary); flex: none; }
 .security-dot {

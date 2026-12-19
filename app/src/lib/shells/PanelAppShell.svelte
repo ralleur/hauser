@@ -19,6 +19,8 @@
   import StandbyFab from '../components/StandbyFab.svelte';
   import HomeScreen from '../screens/HomeScreen.svelte';
   let imageView = $state(false);
+  let sceneRoom = $state<string | null>(null);
+  let revealDevices = $state(false);
   import { SCREENS, nav, endTransition, type ScreenId } from '../state/nav.svelte.ts';
   import { connection } from '../state/connection.svelte.ts';
   import { authState } from '../state/auth.svelte.ts';
@@ -258,7 +260,7 @@
                  if (nav.entering === screen.id && event.target === event.currentTarget) endTransition();
                }}>
         {#if screen.id === 'home'}
-          <ScreenBoundary><HomeScreen onview={(image) => { imageView = image; }} /></ScreenBoundary>
+          <ScreenBoundary><HomeScreen bind:revealDevices onview={(image, room) => { imageView = image; sceneRoom = room; }} /></ScreenBoundary>
         {:else}
           {#await loadScreen(screen.id as LazyScreenId, screenRetryVersions[screen.id as LazyScreenId] ?? 0)}
             <p role="status" aria-live="polite">{m.shell_loading()}</p>
@@ -274,8 +276,9 @@
     {/each}
   </main>
 
-  <TabBar {imageView} />
+  <TabBar {imageView} {sceneRoom} reveal={revealDevices} onscene={() => { revealDevices = false; }} />
   <StandbyFab />
+  {#if UndoToastComponent}<UndoToastComponent />{/if}
 </div>
 
 {#if deviceDetail.mode !== 'hidden'}
@@ -315,7 +318,6 @@
   {:catch}{@render layerLoadState('layout', true)}{/await}
 {/if}
 {#if AmbientLayerComponent}<AmbientLayerComponent />{/if}
-{#if UndoToastComponent}<UndoToastComponent />{/if}
 {#if ClockZoomComponent && clockZoom.active}<ClockZoomComponent />{/if}
 {#if DiagnosticsComponent && diagnostics.active}<DiagnosticsComponent />{/if}
 {#if FeedbackComponent && feedback.active}<FeedbackComponent />{/if}

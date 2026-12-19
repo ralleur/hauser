@@ -1,11 +1,11 @@
 ---
 title: Windows and motion
-description: Contacts and detectors feed the status strip of every room.
+description: Check open windows, doors and motion sensors on the panel.
 sidebar:
   order: 10
 ---
 
-Every room can show a status strip at the bottom right: windows open or closed, motion or presence. The values come live from Home Assistant.
+When a window or door is open, a window icon appears at the top of the panel. Tap it to see each sensor, its room and its current state.
 
 ## What feeds it
 
@@ -13,11 +13,9 @@ Window and door contacts and motion or presence detectors found during setup. **
 
 ## What you see
 
-- **All quiet** when nothing is open and nobody moves.
-- Otherwise a summary that names windows and doors apart, for example "1 window open", "2 doors open" or "1 window open, 1 door open". Hauser takes the kind from the sensor's Home Assistant device class: `door` and `garage_door` are doors, `window` and `opening` are windows. A contact whose class Hauser does not know yet counts as a window. The count is per room: a room with two open windows adds one window.
+- The window icon disappears when the last window or door closes. Motion alone does not show it.
+- Reading a message under the bell leaves the window icon in place while the contact is open.
 - On the phone, a room card shows "Window open" and "Door open" as separate notes. The heating warning in the room names the door when only a door is open.
-- The strip is a button that opens a list with one line per sensor, its room and its state.
-- Rooms without an assigned sensor keep the strip as a plain display.
 
 ## Related
 
