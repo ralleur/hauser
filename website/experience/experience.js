@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { scenes, narrative } from './tour.js?v=rooms-4';
+import { scenes, narrative } from './tour.js?v=rooms-6';
 import { copy } from './copy.js?v=rooms-5';
 import { createExample } from './example.js?v=rooms-4';
 
@@ -78,45 +78,36 @@ function renderLoading() {
 }
 
 function describeScene() {
-  const [chapter, title, text = ''] = n()[scene.id];
-  if (failed || loading) return [chapter, ''];
+  const [, title, text = ''] = n()[scene.id];
+  if (failed || loading) return [failed ? n().error : n().loading, ''];
   if (!scene.room) return [title, text];
-  if (lamp?.here === false) return [chapter, n().away];
   const words = n().lamp;
   if (!lamp || lamp.phase === 'idle') return [lastConfirmed ? words.again : title, ''];
   if (lamp.phase !== 'confirmed') return [words[lamp.phase], ''];
   const name = (lamp.locale === locale && lamp.name?.trim()) || words.light;
-  let result = lamp.on ? words.on : words.off;
-  if (lamp.on && lamp.kind === 'dim') {
-    const level = lamp.brightness;
-    result = Number.isFinite(level) && level > 0 && level <= 100
-      ? words.dim.replace('{level}', new Intl.NumberFormat(locale, { style: 'percent' }).format(level / 100))
-      : words.changed;
-  }
+  const result = !lamp.on ? words.off : lamp.kind === 'dim' ? words.changed : words.on;
   return [result.replace('{lamp}', () => name), lamp.on && lamp.dimmable && lamp.kind === 'toggle' ? words.hold : ''];
 }
 
 function renderGuide() {
+  const guided = mode === 'story' && lamp?.here !== false;
+  $('guide').hidden = !guided;
+  $('mode').hidden = mode === 'welcome' || guided;
+  $('mode').textContent = '← ' + n().resume;
+  if (!guided) return;
   const [title, text] = describeScene();
-  const retry = failed || lamp?.phase === 'unavailable';
   const chapter = mobile.matches && scene.panel ? n().panel : n()[scene.id][0];
   $('chapter-kicker').textContent = t().demo + ' · ' + chapter;
-  $('chapter-title').textContent = title;
+  if ($('chapter-title').textContent !== title) $('chapter-title').textContent = title;
   $('chapter-text').textContent = text;
   $('chapter-text').hidden = !text;
-  $('example').hidden = !scene.room || !lastConfirmed || lamp?.here === false;
+  $('example').hidden = !scene.room || !lastConfirmed;
   $('example').disabled = loading || lamp?.phase === 'pending';
   $('example-question').textContent = n().example;
   $('example-action').textContent = n().preview + ' →';
   $('more').hidden = scene.id !== 'quiet' || loading || failed;
   $('chapters').value = scene.id;
-  $('chapter-more').textContent = n().more;
-  $('mode').textContent = mode === 'explore' ? n().resume : t().explore;
-  $('next').hidden = !scene.next && !retry;
-  $('next').disabled = loading;
-  $('next').textContent = retry ? t().retry : lamp?.here === false ? n().resume : scene.next ? n()[scene.next][0] + ' →' : '';
-  $('next').classList.toggle('highlight', retry);
-  $('playback-status').textContent = mode === 'explore' ? '' : failed ? n().error : loading ? n().loading : '';
+  $('retry-scene').hidden = !failed && lamp?.phase !== 'unavailable';
 }
 
 function localize() {
@@ -130,7 +121,7 @@ function localize() {
     select.previousElementSibling.textContent = locale.toUpperCase();
   }
   frame.title = t().frame;
-  $('chapters').replaceChildren(...scenes.map(({ id }) => new Option(n()[id][0], id)));
+  $('chapters').replaceChildren(...scenes.map(({ id }) => new Option(n()[id][0], id)), new Option(t().explore, 'explore'));
   $('chapters').setAttribute('aria-label', n().chapters);
   renderLoading();
   renderGuide();
@@ -143,8 +134,6 @@ function setMode(next) {
   clearTimeout(sceneTimer);
   mode = document.body.dataset.mode = next;
   $('welcome').hidden = mode !== 'welcome';
-  $('guide').hidden = mode !== 'story';
-  $('controls').hidden = mode === 'welcome';
   frame.inert = mode === 'welcome' || loading || failed;
   frame.tabIndex = frame.inert ? -1 : 0;
   renderGuide();
@@ -321,8 +310,17 @@ window.addEventListener('message', event => {
   }
   if (mode !== 'story' || data.requestId !== request) return;
   if (loading && (data.type === 'scene-ready' || data.type === 'scene-error')) finishScene(data.type === 'scene-ready');
-  if (data.type !== 'lamp' || !scene.room || data.room !== scene.room || typeof data.here !== 'boolean') return;
+  if (data.type !== 'lamp' || !scene.room || typeof data.here !== 'boolean') return;
   if (!['idle', 'pending', 'confirmed', 'failed', 'unavailable'].includes(data.phase)) return;
+  // Keep the last confirmed guide and its button steady until the final echo.
+  if (data.phase === 'pending' && data.kind === 'dim') return;
+  if (data.here && data.room !== scene.room) {
+    const current = scenes.find(item => item.room && item.room === data.room);
+    if (!current) return;
+    scene = current;
+    document.body.dataset.scene = scene.id;
+    clearEntryHash();
+  }
   if (data.here && data.phase === 'confirmed') {
     if (!data.lightId || typeof data.on !== 'boolean' || !['toggle', 'dim'].includes(data.kind)) return;
     lastConfirmed = { room: data.room, lightId: data.lightId };
@@ -333,9 +331,9 @@ window.addEventListener('message', event => {
 
 $('enter').addEventListener('click', () => failed ? loadDemo() : present('illustration'));
 $('skip').addEventListener('click', explore);
-$('mode').addEventListener('click', () => mode === 'explore' ? present(scene.id) : explore());
-$('next').addEventListener('click', () => present(failed || lamp?.phase === 'unavailable' || lamp?.here === false ? scene.id : scene.next));
-$('chapters').addEventListener('change', () => present($('chapters').value));
+$('mode').addEventListener('click', () => present(scene.id));
+$('retry-scene').addEventListener('click', () => present(scene.id));
+$('chapters').addEventListener('change', () => $('chapters').value === 'explore' ? explore() : present($('chapters').value));
 $('more').addEventListener('click', event => { if (event.target.dataset.scene) present(event.target.dataset.scene); });
 $('brand').addEventListener('click', () => {
   ++request;

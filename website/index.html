@@ -10,7 +10,7 @@
   <title>Hauser — Control your lights from a room photo</title>
   <link rel="icon" href="/brand/hauser-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/design-tokens/tokens.css">
-  <link rel="stylesheet" href="/experience/experience.css?v=rooms-4">
+  <link rel="stylesheet" href="/experience/experience.css?v=rooms-6">
   <link rel="stylesheet" href="/experience/example.css?v=rooms-5">
 <link rel="canonical" href="https://hauserhome.app/">
   <link rel="alternate" hreflang="en" href="https://hauserhome.app/">
@@ -68,9 +68,13 @@
     </section>
 
     <aside class="film-copy" id="guide" aria-labelledby="chapter-title" hidden>
-      <p class="eyebrow" id="chapter-kicker"></p>
+      <label class="eyebrow chapter-picker">
+        <span id="chapter-kicker" aria-hidden="true"></span>
+        <select id="chapters"></select>
+      </label>
       <h2 id="chapter-title" aria-live="polite" aria-atomic="true" tabindex="-1"></h2>
       <p id="chapter-text"></p>
+      <button class="text-button" id="retry-scene" data-copy="retry" hidden>Try again</button>
       <button class="primary" id="example" aria-haspopup="dialog" hidden>
         <span id="example-question"></span><span id="example-action"></span>
       </button>
@@ -79,18 +83,10 @@
         <button class="pill" data-scene="commute" data-copy="commute">Commute</button>
       </div>
     </aside>
+    <button class="text-button" id="mode" hidden></button>
     <div class="stage" id="stage">
-      <iframe id="home" data-demo-src="/presentation/?presentation=1&amp;build=f47cdf89796c00126fd7eb62195b81cd20da1f16&amp;idle=240#image" title="Hauser — interactive demo with simulated devices" tabindex="-1" inert></iframe>
+      <iframe id="home" data-demo-src="/presentation/?presentation=1&amp;build=81591be0d2f46f55869179be9330a7ee722c834e&amp;idle=240#image" title="Hauser — interactive demo with simulated devices" tabindex="-1" inert></iframe>
     </div>
-
-    <footer class="experience-footer" id="controls" hidden>
-    <p id="playback-status" role="status"></p>
-    <div class="playback">
-      <button class="play-button" id="next"></button>
-      <label class="chapter-picker"><span id="chapter-more" aria-hidden="true"></span><select id="chapters"></select></label>
-      <button class="mode-button" id="mode"></button>
-    </div>
-    </footer>
   </main>
 
   <dialog id="sheet" aria-labelledby="sheet-title">
@@ -106,6 +102,6 @@
     </div>
   </dialog>
   <noscript><div class="no-script">Hauser is a free, open-source home interface for Home Assistant and Apple Home. This interactive introduction needs JavaScript. <a href="/docs/getting-started/requirements/">Read about Hauser and installation</a>, or <a href="https://github.com/ralleur/hauser">view the source</a>.</div></noscript>
-  <script type="module" src="/experience/experience.js?v=rooms-5"></script>
+  <script type="module" src="/experience/experience.js?v=rooms-6"></script>
 </body>
 </html>

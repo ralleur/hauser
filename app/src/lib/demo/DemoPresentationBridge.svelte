@@ -4,6 +4,7 @@
      come from the normal image controls and their simulated confirmations. */
   import { onMount, tick } from 'svelte';
   import { appState } from '../state/app.svelte.ts';
+  import { dimming } from '../state/immersion-light.svelte.ts';
   import { nav, showScreen, endTransition } from '../state/nav.svelte.ts';
   import { layoutManager } from '../state/layout-manager.svelte.ts';
   import { setAppearanceMode } from '../state/theme.svelte.ts';
@@ -24,15 +25,18 @@
   import type { LightValue } from '../adapter/types.ts';
 
   const tell = (type: string, data: Record<string, unknown> = {}) => window.parent.postMessage({ source: 'hauser-demo', type, ...data }, location.origin);
-  let tour = $state.raw<{ room: string; requestId: number } | null>(null);
+  let activeRequest = $state<number | null>(null);
   let action = $state.raw<LampAction | null>(null);
-  let restoringRoom = $state(false);
+  let restoringRoom = $state<string | null>(null);
+  // Follow the app's own room switcher without replaying the scene.
+  const selectedRoom = $derived(restoringRoom ?? appState.currentRoom ?? '');
+  const tour = $derived(activeRequest === null ? null : { room: selectedRoom, requestId: activeRequest });
   let hintId = $state('');
   let confirmed = $state(false);
   const here = $derived(!!tour && nav.screen === 'home' && !ambientState.active &&
-    (appState.currentRoom === tour.room || (restoringRoom && !appState.currentRoom)));
+    (tour.room === 'wohnzimmer' || tour.room === 'kinderzimmer'));
   const lamps = $derived.by((): PresentationLamp[] => {
-    if (!tour) return [];
+    if (!tour || !here) return [];
     const room = appState.rooms.find(room => room.id === tour?.room);
     const image = selection(tour.room);
     if (!room || !image?.sample) return [];
@@ -113,6 +117,8 @@
   let lastMessage = '';
   $effect(() => {
     if (!tour || restoringRoom) return;
+    // The slider already shows live values. Describe the result once the drag ends.
+    if (here && action && dimming.has(action.entityId)) return;
     const lamp = !here ? undefined : action
       ? lamps.find(lamp => lamp.entityId === action?.entityId && lamp.lightId === action.lightId)
       : lamps.find(lamp => lamp.lightId === hintId) ?? lamps.find(lamp => !lamp.on) ?? lamps[0];
@@ -142,7 +148,7 @@
     let controller = new AbortController();
     function cancel() {
       controller.abort(); controller = new AbortController();
-      tour = null; restoringRoom = false; lastMessage = '';
+      activeRequest = null; restoringRoom = null; lastMessage = '';
     }
     function alive(signal: AbortSignal) { if (signal.aborted) throw new DOMException('Scene cancelled', 'AbortError'); }
     function waitFor(find: () => Element | null | undefined, signal: AbortSignal): Promise<Element> {
@@ -220,7 +226,7 @@
             .find(button => bound.some(({ id }) => id === button.dataset.demoSource));
         }, signal);
         alive(signal);
-        tour = { room, requestId };
+        activeRequest = requestId;
       }
       await tick(); alive(signal);
     }
@@ -248,7 +254,7 @@
           signal.addEventListener('abort', done, { once: true });
           window.addEventListener('popstate', done, { once: true });
         });
-        restoringRoom = tour?.room === room;
+        restoringRoom = room;
         try {
           sheet.closest<HTMLElement>('.room-sheet-scrim')?.click();
           await Promise.all([closed, changeLocale(data.locale)]);
@@ -257,7 +263,7 @@
           setupRoomSheet.showImage = imageOnly;
           setupRoomSheet.open = true;
         } finally {
-          if (!signal.aborted) restoringRoom = false;
+          if (!signal.aborted) restoringRoom = null;
         }
       }
       if (data.type === 'explore') {

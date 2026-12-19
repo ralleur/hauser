@@ -97,8 +97,13 @@
   let fadeLayer = $state<'a' | 'b' | null>(null);
   let fadeTimer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => () => clearTimeout(fadeTimer));
-  const heroKey = (roomId: string, variant: PhoneHeroVariant) =>
-    [roomId, variant, JSON.stringify(roomHeroConfig(roomId)), JSON.stringify(roomImageFocus(roomId, 'phone'))].join('|');
+  const heroKey = (roomId: string, variant: PhoneHeroVariant) => {
+    // The demo scene paints its own light. Swapping the night backdrop when
+    // the first light comes on would unmount the dimmer under the finger.
+    const backdrop = import.meta.env.VITE_DEMO === '1' && variant === 'dark-off' && selection(roomId)?.sample
+      ? 'dark' : variant;
+    return [roomId, backdrop, JSON.stringify(roomHeroConfig(roomId)), JSON.stringify(roomImageFocus(roomId, 'phone'))].join('|');
+  };
   async function loadHero(roomId: string, variant: PhoneHeroVariant, isCurrent: () => boolean): Promise<HeroImageCandidate | null> {
     const [resolution, { loadRoomHero }, { decodeHeroImageOffThread }] = await Promise.all([
       resolvePhoneHero(import.meta.env.BASE_URL, roomId, variant, roomHeroConfig(roomId)),
