@@ -321,7 +321,7 @@ export default defineConfig({
           groups: [
             {
               name: 'shell-labels',
-              test: /\/src\/paraglide\/messages\/(?:cat_|nav_|conn_|shell_load|pwa_update_|status_(?:window|door)_open_|phone_(?:home|presence_|view_|lights_(?:summary_|none|unknown_extra)|temp_|window_closed|room_(?:window|door)_open)|common_close|ha_device_name_empty)/,
+              test: /\/src\/paraglide\/messages\/(?:cat_|nav_|conn_|connection_status_copy|shell_load|pwa_update_|status_(?:window|door)_open_|phone_(?:home|presence_|view_|lights_(?:summary_|none|unknown_extra)|temp_|window_closed|room_lights_on|room_(?:window|door)_open)|common_close|ha_device_name_empty)/,
             },
             {
               // Auch auf eingeschränkten Displays verwendet.
@@ -340,7 +340,12 @@ export default defineConfig({
             {
               // Small controls used together on the first frame of both shells.
               name: 'shell-state',
-              test: /\/src\/lib\/(?:format|state\/(?:card-style|clock|edit-mode|overlay|room-hero-config|pwa-update-prompt|undo)\.svelte)\.ts$/,
+              test: /\/src\/lib\/(?:format|state\/(?:camera-popup-events|entity-restore|(?:card-style|clock|edit-mode|overlay|room-hero-config|pwa-update-prompt|undo)\.svelte))\.ts$/,
+            },
+            {
+              // These small modules are already used before the first interactive screen.
+              name: 'shell-runtime',
+              test: /\/src\/lib\/(?:native\/bridge|data\/revalidation|state\/(?:phase4-metrics|standalone)\.svelte)\.ts$/,
             },
             {
               name: 'shell-gestures',

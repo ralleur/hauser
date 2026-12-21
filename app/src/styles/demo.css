@@ -47,8 +47,12 @@
 }
 
 /* Free the area above the scene keys for their names. */
-:root:has(.image-scenes) .demo-badge {
+:root:has([data-shell="panel"] .image-scenes) .demo-badge {
   inset: auto auto calc(var(--demo-badge-inset) + env(safe-area-inset-bottom)) max(var(--space-3), env(safe-area-inset-left));
+}
+
+:root:has(.picture-editor.is-open, .sheet-image-scenes) .demo-badge {
+  inset:max(var(--space-3), env(safe-area-inset-top)) auto auto max(var(--space-3), env(safe-area-inset-left));
 }
 
 .demo-badge::before {

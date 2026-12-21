@@ -36,8 +36,8 @@ name and entity ID. Choose **Skip and open room** for a tile test. If the
 wizard offers **Open Hauser** instead, open the room yourself.
 
 1. If the panel shows only a picture, tap an empty spot once and choose
-   **Show devices**. On a phone, use the eye button for **Show controls**
-   if needed. Find the floor lamp’s tile and check its reported state.
+   **All devices**. On a phone, you can also use the eye button to show
+   the controls. Find the floor lamp’s tile and check its reported state.
 2. **Tap the tile once when you want the real lamp to switch.** The tile
    reacts immediately. Wait for the lamp itself to change and check that
    Home Assistant reports the new state. Only the chosen lamp should change.

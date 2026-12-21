@@ -4682,8 +4682,11 @@ select optgroup {
 }
 .re-metric-box + .re-metric-box { margin-top: var(--space-3); }
 .re-metric-head { align-items: center; }
+.re-metric-box > summary { cursor: pointer; line-height: var(--touch-min); }
 .re-metric-sensor {
-  display: block;
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr);
   margin-top: var(--space-3);
 }
 .re-metric-sensor .re-search { width: 100%; }

@@ -1,11 +1,6 @@
 <script lang="ts">
-  import { fitOverlay } from '../actions/fit-overlay.ts';
-  /* Szenen-Editor (Long-Press auf eine Szenen-Pille, analog Raum-Geräte-Editor):
-     Modal mit den Mitgliedern der Szene (Default: alle Raum-Lichter) und einer
-     Suche, die Lichter/Schalter zum Hinzufügen vorschlägt — nie die komplette
-     Entity-Liste. Die Szene ist oben per Tabs umschaltbar; „Zurücksetzen"
-     verwirft die Abweichungen vom Default. Reuse des overlay-scrim/modal- und
-     re-*-Listenmusters (RoomEdit). */
+  import { editMode } from '../state/edit-mode.svelte.ts';
+  import EditorPicture from './EditorPicture.svelte';
   import { untrack } from 'svelte';
   import Icon from './Icon.svelte';
   import { dragreorder } from '../actions/dragreorder.ts';
@@ -20,7 +15,7 @@
     sceneMembers, sceneDefaults, sceneCustomized,
     addToScene, removeFromScene, resetScene,
     memberCapabilities, memberState, memberTarget, setMemberState,
-    previewMember, previewScene,
+    saveSceneDraft, lightGroupMembers,
     scenes, sceneDefOf, createScene, renameScene, removeScene, reorderMember,
     importHaScene, sceneImportCandidates,
     type SceneMemberCapabilities,
@@ -51,6 +46,7 @@
      Zustand — deshalb der Hinweis über der Liste. */
   let importOpen = $state(false);
   let importScenes = $state<HaScene[] | null>(null);
+  let confirmImport = $state('');
   let importBusy = $state('');
   let importFailed = $state(false);
   const importCandidates = $derived(
@@ -58,6 +54,7 @@
   );
 
   async function toggleImport() {
+    confirmImport = '';
     importOpen = !importOpen;
     if (!importOpen || importScenes) return;
     importFailed = false;
@@ -71,6 +68,8 @@
 
   async function runImport(haScene: HaScene) {
     if (importBusy) return;
+    if (confirmImport !== haScene.entityId) { confirmImport = haScene.entityId; return; }
+    confirmImport = '';
     importBusy = haScene.entityId;
     importFailed = false;
     try {
@@ -115,10 +114,7 @@
   let query = $state('');
   let searchEl = $state<HTMLInputElement>();
 
-  /* ── Zielzustand je Gerät (Apple-Home-Muster) ──
-     Eine Zeile ist aufgeklappt; die Änderung landet in der Config UND fährt
-     sofort live aufs Gerät (Vorschau). Beim Schließen des Overlays nimmt der
-     Manager die Vorschau zurück. */
+  // Die Regler verändern nur den lokalen Szenenentwurf.
   let expanded = $state('');
   let dragBri = $state<number | null>(null);
   let dragTemp = $state<number | null>(null);
@@ -199,7 +195,6 @@
   function add(item: EntityCatalogItem) {
     if (!room) return;
     addToScene(room.id, sceneEdit.sceneId, item.entityId);
-    previewMember(room.id, sceneEdit.sceneId, item.entityId);
     query = '';
     searchEl?.focus();
   }
@@ -214,23 +209,30 @@
     dragTemp = null;
     confirmDelete = false;
     importOpen = false;
+    confirmImport = '';
     importFailed = false;
     // untrack: der Name ändert sich beim Tippen — sonst liefe der Effect mit.
     untrack(() => { nameDraft = scenes(sceneEdit.roomId).length ? sceneDefOf(sceneEdit.roomId, sceneId)?.label ?? '' : ''; });
   });
 
-  /* Die gewählte Szene wird als Vorschau gefahren (Öffnen + Tab-Wechsel).
-     untrack: die Vorschau liest die Config — ohne das liefe der Effect nach
-     jeder Zustandsänderung erneut und schaltete beim Einstellen einer Lampe
-     den ganzen Raum noch einmal durch. */
   $effect(() => {
-    if (sceneEdit.mode !== 'open') return;
-    const roomId = sceneEdit.roomId;
-    const sceneId = sceneEdit.sceneId;
-    untrack(() => {
-      if (scenes(roomId).some((option) => option.id === sceneId)) previewScene(roomId, sceneId);
-    });
+    if (!editMode.active && sceneEdit.mode === 'open') closeSceneEdit(true);
   });
+  let saveFailed = $state(false);
+  const targets = $derived.by(() => {
+    const values: Record<string,SceneMemberState> = {};
+    for (const id of members) {
+      const value = memberTarget(sceneEdit.roomId, sceneEdit.sceneId, id);
+      for (const child of deviceManager.config.groups[id]?.members ?? lightGroupMembers(id)) values[child] ??= value;
+      values[id] = value;
+    }
+    return values;
+  });
+  function save() {
+    if (importBusy) return;
+    if (saveSceneDraft()) closeSceneEdit();
+    else saveFailed = true;
+  }
 
   // animationend-Fallback (deckt prefers-reduced-motion: 0ms ab)
   $effect(() => {
@@ -246,29 +248,57 @@
   });
 
   function onKeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape' && sceneEdit.mode === 'open') closeSceneEdit();
+    if (!importBusy && e.key === 'Escape' && sceneEdit.mode === 'open') closeSceneEdit();
   }
 </script>
 
 <svelte:window onkeydown={onKeydown} />
 
-<div class="room-edit scene-edit" class:is-open={sceneEdit.mode === 'open'}
+<div class="room-edit scene-edit picture-editor" class:is-open={sceneEdit.mode === 'open'}
      class:is-closing={sceneEdit.mode === 'closing'} hidden={sceneEdit.mode === 'hidden'}>
+  {#if room && sceneEdit.mode !== 'hidden'}<EditorPicture roomId={room.id} draft={targets} />{/if}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions
        — Scrim ist bewusst kein Button (Tap außerhalb schließt, docs/07) -->
-  <div class="overlay-scrim" onclick={() => closeSceneEdit()}></div>
-  <div class="room-edit-panel overlay-panel on-image" use:fitOverlay role="dialog" aria-modal="true"
-       aria-label="Szenen in {room?.name ?? 'Raum'} bearbeiten" tabindex="-1" bind:this={panelEl}
+  <div class="picture-shade" onclick={() => !importBusy && closeSceneEdit()}></div>
+  <div class="room-edit-panel overlay-panel on-image" role="dialog" aria-modal="true"
+       aria-label="{m.scene_scenes()} · {room?.name ?? ''}" tabindex="-1" bind:this={panelEl}
        onanimationend={(e) => { if (sceneEdit.mode === 'closing' && e.target === e.currentTarget) finishSceneEditClose(); }}>
     {#if room}
       {#key room.id}
-        <header class="ld-header">
-          <h2 class="ld-title">{room.name} <span class="re-subtitle">{m.scene_scenes()}</span></h2>
-          <button class="ld-close pressable" type="button" aria-label={m.common_close()}
-                  onclick={() => closeSceneEdit()}>×</button>
-        </header>
-
-        <div class="ld-body">
+        <div class="edit-title">
+          <span class="edit-caption">{m.scene_scenes()} · {room.name}</span>
+          <span class="edit-caption">{m.scene_image_preview()}</span>
+        </div>
+        {#if !sceneEdit.advanced && scene && members.length}
+          <div class="edit-title">
+            <button type="button" class="pressable" aria-label={m.scene_name()} onclick={() => sceneEdit.advanced = true}>
+              <h2>{scene.label}</h2><Icon name="i-pencil" cls="icon icon-sm" />
+            </button>
+            <button type="button" class="edit-action pressable" onclick={() => sceneEdit.advanced = true}>{m.room_options_other()} <Icon name="i-chevron-right" cls="icon icon-sm" /></button>
+          </div>
+          <div class="quick-members">
+            {#each members as id (id)}
+              {@const value = targets[id]}
+              {@const name = viewOf(id).name}
+              {@const level = value.on ? value.brightness ?? 100 : 0}
+              {#if memberCapabilities(id).dimmable}
+                <label>
+                  <span>{name}</span><b>{level ? Math.round(level)+' %' : m.dev_off()}</b>
+                  <input type="range" min="0" max="100" step="1" value={level} aria-label={name}
+                    oninput={(event) => {
+                      const next = event.currentTarget.valueAsNumber;
+                      patchState(id, { on:next > 0, brightness:Math.max(1,next) });
+                    }}/>
+                </label>
+              {:else}
+                <button type="button" class="pressable" aria-pressed={value.on} onclick={() => patchState(id, {on:!value.on})}>
+                  <span>{name}</span><b>{value.on ? m.dev_on() : m.dev_off()}</b>
+                </button>
+              {/if}
+            {/each}
+          </div>
+        {:else}
+        <div class="ld-body" inert={!!importBusy}>
           <!-- Raster mit drei Szenen je Zeile; „Neue Szene" ist die letzte
                Kachel und rückt mit jeder angelegten Szene eine weiter. -->
           <div class="se-tabs" role="group" aria-label={m.scene_pick()}>
@@ -307,6 +337,7 @@
                         </span>
                         <span class="re-label">
                           <span class="re-name">{haScene.name}</span>
+                          {#if confirmImport === haScene.entityId}<strong>{m.scene_trigger_import()}</strong>{/if}
                           <small class="re-meta">
                             {haScene.members.length === 1
                               ? m.scene_import_members_one({ count: haScene.members.length })
@@ -510,7 +541,34 @@
           </section>
           {/if}
         </div>
+        {/if}
+        {#if saveFailed}<p role="alert">{m.scene_save_failed()}</p>{/if}
+        <footer class="edit-actions">
+          {#if sceneEdit.advanced && scene && members.length}
+            <button type="button" class="pressable edit-action" disabled={!!importBusy} onclick={() => sceneEdit.advanced = false}>
+              <Icon name="i-chevron-left" cls="icon icon-sm" /> {scene.label}
+            </button>
+          {:else}
+            <span></span>
+          {/if}
+          <button type="button" class="pressable edit-action" disabled={!!importBusy} onclick={() => closeSceneEdit()}>{m.setup_cancel()}</button>
+          <button type="button" class="pressable edit-action primary" disabled={!!importBusy} onclick={save}>{m.grp_save()}</button>
+        </footer>
       {/key}
     {/if}
   </div>
 </div>
+
+<style>
+  .quick-members {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2) var(--space-6);overflow:auto;max-height:42dvh}
+  .quick-members :is(label,button) {display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;align-items:center;gap:0 var(--space-2);
+    border:none;background:none;min-height:var(--touch-min);text-align:left;color:inherit;font:inherit;font-size:var(--text-xs)}
+  .quick-members span {text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+  .quick-members b {font-weight:var(--font-weight-medium);font-variant-numeric:tabular-nums}
+  .quick-members button[aria-pressed=true] b {color:var(--color-accent-warm)}
+  .quick-members input {grid-column:1/-1;width:100%;margin:0;height:var(--touch-min);accent-color:var(--color-accent-warm);touch-action:pan-y}
+  .picture-editor .ld-body {min-height:0;max-height:60dvh;overflow:auto;padding:0}
+  .picture-editor .edit-title button.edit-action {padding:0;font-size:var(--text-xs)}
+  .edit-actions button:first-child {max-width:100%;overflow-wrap:anywhere}
+  @media(max-width:540px){.quick-members{grid-template-columns:minmax(0,1fr);gap:0}.edit-title h2{font-size:var(--text-md)}}
+</style>

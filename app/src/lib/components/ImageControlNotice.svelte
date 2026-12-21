@@ -2,7 +2,13 @@
 <script lang="ts">
   import { m } from '../../paraglide/messages.js';
   import { imageControlStatus, layoutManager } from '../state/layout-manager.svelte.ts';
-  const mapping = $derived(imageControlStatus());
+  import { selection } from '../room-images/scene/state.svelte.ts';
+  const mapping = $derived(imageControlStatus(roomId => {
+    const active = selection(roomId);
+    if (!active) return undefined;
+    return new Set(Object.values(active.bindings).flatMap(binding =>
+      binding?.entityId && binding.type !== 'none' ? [binding.entityId] : []));
+  }));
 </script>
 {#if layoutManager.applied.homeView === 'image' && mapping.missing > 0}
   <p class="mapping-notice" role="status">{m.img_control_mapping_notice({ count: mapping.missing })}</p>

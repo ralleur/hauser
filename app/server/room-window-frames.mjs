@@ -37,8 +37,8 @@ function interrupted(a,b,{data,info:{width,height}}) {
   return false;
 }
 
-export async function continuousPanes(image, panes, sharp) {
-  if(panes.length<2)return panes;
+export async function continuousPanes(image, panes, sharp, refine) {
+  if(!panes.length || (!refine && panes.length<2))return panes;
   const pixels=await sharp(image).resize(1536,1536,{fit:'inside',withoutEnlargement:true})
     .removeAlpha().greyscale().raw().toBuffer({resolveWithObject:true});
   const result=panes.slice();
@@ -61,5 +61,7 @@ export async function continuousPanes(image, panes, sharp) {
       index=result.indexOf(merged);
     }
   }
-  return result;
+  if(!refine)return result;
+  const {data,info:{width,height}}=pixels;
+  return result.map(pane=>refine(pane,index=>data[index],width,height));
 }

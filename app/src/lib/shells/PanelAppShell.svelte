@@ -245,8 +245,8 @@
 <!-- Gesperrt, solange keine Verbindung steht (auch beim Reconnect, nicht erst
      bei harter Trennung). Kein Banner mehr über der Bühne: die Titelleiste
      trägt Ursache und Wiederverbinden ohnehin schon (R2). -->
-<div class="app" data-shell="panel" data-screen={nav.screen} class:is-disconnected={conn.banner !== null}>
-  <StatusBar />
+<div class="app" inert={roomEdit.mode !== 'hidden' || sceneEdit.mode !== 'hidden'} data-shell="panel" data-screen={nav.screen} class:is-disconnected={conn.banner !== null}>
+  <StatusBar image={!!sceneRoom} bind:reveal={revealDevices} />
   <main class="screens" data-direction={nav.direction === 1 ? 'forward' : 'back'}>
     {#each visiblePanelScreens as screen (screen.id)}
       <section class="screen" data-screen={screen.id} data-tab={screen.tab}

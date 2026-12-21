@@ -7,10 +7,7 @@
    Szenen-Logik in den Startup-Chunk — gemessen 4 KiB gzip, die den kombinierten
    Phone-Startup über sein Budget hoben (docs/03).
 
-   Das Verlassen muss die Live-Vorschau zurücknehmen, was Manager-Wissen ist.
-   Statt hier darauf zu importieren, meldet der Manager beim Laden seinen Hook
-   an — er ist geladen, sobald der Editor je offen war, und ohne offenen Editor
-   gibt es auch keine Vorschau zurückzunehmen. */
+   Der Manager verwirft den lokalen Entwurf beim Verlassen. */
 
 import { m } from '../../paraglide/messages.js';
 import type { SceneId } from './scene-config.ts';
@@ -18,17 +15,19 @@ import type { SceneId } from './scene-config.ts';
 export const sceneEdit = $state({
   mode: 'hidden' as 'hidden' | 'open' | 'closing',
   roomId: '',
+  advanced: false,
   sceneId: 'gemuetlich' as SceneId,
 });
 
 let onLeave: (() => void) | null = null;
 
-/** Der Szenen-Manager hängt hier das Zurücknehmen der Vorschau ein. */
+/** Der Szenen-Manager hängt hier das Verwerfen des Entwurfs ein. */
 export function setSceneEditLeaveHook(hook: () => void): void {
   onLeave = hook;
 }
 
-export function openSceneEdit(roomId: string, sceneId: SceneId): void {
+export function openSceneEdit(roomId: string, sceneId: SceneId, advanced = false): void {
+  sceneEdit.advanced = advanced;
   sceneEdit.roomId = roomId;
   sceneEdit.sceneId = sceneId;
   sceneEdit.mode = 'open';
@@ -37,8 +36,6 @@ export function openSceneEdit(roomId: string, sceneId: SceneId): void {
 
 export function closeSceneEdit(instant = false): void {
   if (sceneEdit.mode === 'hidden' || sceneEdit.mode === 'closing') return;
-  // Verlassen heißt: die Vorschau zurücknehmen — die Szene ist konfiguriert,
-  // nicht angewendet.
   onLeave?.();
   sceneEdit.mode = instant ? 'hidden' : 'closing';
 }

@@ -29,8 +29,8 @@
   import { showScreen } from '../../state/nav.svelte.ts';
   import { energyImageUi } from '../../state/energy-marks.svelte.ts';
 
-  let { roomId, ondevices, onarrange, onleave, initialAction = null, page = $bindable('overview'), nested = false }: {
-    roomId: string; ondevices?: () => void; onarrange?: () => void; onleave?: () => void;
+  let { roomId, deviceShortcut = false, ondevices, onarrange, onleave, initialAction = null, page = $bindable('overview'), nested = false }: {
+    roomId: string; deviceShortcut?: boolean; ondevices?: () => void; onarrange?: () => void; onleave?: () => void;
     initialAction?: 'generate' | 'manual' | 'library' | null; page?: RoomImageEditorPage; nested?: boolean;
   } = $props();
   let wizardOpen = $state(false);
@@ -57,6 +57,7 @@
     if(localWorkshop)page=section==='light'?'correct':'devices';
     else {editScene=section;upgradeOpen=true;}
   }
+  onMount(() => { if (deviceShortcut) adjust('devices'); });
   let gallery=$state(false);
   const master=$derived(active?.scene.master);
   const assetId=$derived(localWorkshop?master:config?.assetId);
@@ -142,7 +143,7 @@
             {@render entry('i-lightbulb',m.pictures_lights(),()=>adjust('light'))}
             {@render entry('i-cursor-default-click',m.room_assign_lamps(),()=>adjust('devices'))}
           {/if}
-          {#if !localWorkshop}
+          {#if !localWorkshop || !active}
             {@render entry('i-cursor-default-click',m.img_setup(),setup)}
           {/if}
         {:else}

@@ -138,7 +138,7 @@
         <!-- Schlecht gepflegter Raum in HA: statt einer leeren Fläche eine
              Kachel im Geräte-Stil, die den Raum-Editor öffnet (wie Long-Press). -->
         <button class="light-tile is-placeholder pressable" type="button"
-                onclick={() => openRoomEdit(room.id)}>
+                onclick={whenEditable(() => openRoomEdit(room.id, 'devices'))}>
           <span class="light-tile-icon" aria-hidden="true"><Icon name="i-plus" /></span>
           <span class="light-tile-label">
             <span class="light-tile-name">{m.room_add_device()}</span>

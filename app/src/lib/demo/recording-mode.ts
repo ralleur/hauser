@@ -11,6 +11,7 @@ export const demoSeeds: {
   applyNames?: typeof import('./demo-names.ts').applyDemoNames;
   presentationLamp?: ReturnType<typeof import('./presentation-lamp.ts').watchLampActions>;
   lights?: Record<string, number>;
+  climate?: typeof import('./demo-names.ts').demoClimateSeed;
   energy?: typeof import('./demo-mode.ts').demoEnergySeed;
   todo?: typeof import('./demo-mode.ts').demoTodoSeed;
   people?: typeof import('./demo-mode.ts').DEMO_REMINDER_PERSONS;

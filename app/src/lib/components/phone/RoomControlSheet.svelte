@@ -3,6 +3,10 @@
   import { m } from '../../../paraglide/messages.js';
   import { onDestroy, onMount, tick } from 'svelte';
   import { roomDirection } from '../room-direction.ts';
+  import ImageScenes from '../ImageScenes.svelte';
+  import { longpress } from '../../actions/longpress.ts';
+  import { noteBlockedConfigAttempt } from '../../state/edit-mode.svelte.ts';
+  import { roomEdit } from '../../state/overlay.svelte.ts';
   import RoomControls from '../RoomControls.svelte';
   import HeroDeviceTargets from '../HeroDeviceTargets.svelte';
   import { simulator } from '../../state/hud.svelte.ts';
@@ -67,27 +71,15 @@
   });
   let headActions = $state<HTMLDivElement>();
   let revealDevices = $state(false);
-  let revealTimer: ReturnType<typeof setTimeout> | undefined;
-  let lastFreeTap: { at: number; x: number; y: number } | null = null;
-  function onFreeTap(event: MouseEvent): void {
-    if (!event.detail || (lastFreeTap && event.timeStamp - lastFreeTap.at < 450
-      && Math.hypot(event.clientX - lastFreeTap.x, event.clientY - lastFreeTap.y) < 40)) {
-      lastFreeTap = null;
-      revealDevices = true;
-      clearTimeout(revealTimer);
-      revealTimer = setTimeout(() => { revealDevices = false; }, 2600);
-    } else {
-      lastFreeTap = { at: event.timeStamp, x: event.clientX, y: event.clientY };
-    }
+  function configureRoom() {
+    if (!editMode.active) { noteBlockedConfigAttempt(true); return; }
+    revealDevices = false;
+    openRoomEdit(room.id, 'overview', 'sheet');
   }
   $effect(() => {
-    // Keine Tipps oder Hilfen in den nächsten Raum bzw. Bedienmodus übernehmen.
     room.id;
     controlsHidden;
-    lastFreeTap = null;
     revealDevices = false;
-    clearTimeout(revealTimer);
-    return () => clearTimeout(revealTimer);
   });
   let front = $state<'a' | 'b'>('a');
   const visibleScene = $derived(scenes[front]);
@@ -399,17 +391,17 @@
        seiner Höhe — dieselbe Geste wie zum Öffnen, nur zurück. Sie gilt auf der
        ganzen Fläche, nicht nur am Kopf: solange die Liste oben steht, gehört
        die Abwärtsbewegung dem Sheet, danach wieder dem Scrollen. -->
-  <div class="room-sheet on-image" class:has-hero={shownHero !== null} class:is-controls-hidden={controlsHidden} bind:this={dialog} role="dialog" aria-modal="true" aria-labelledby={controlsHidden ? undefined : 'room-sheet-title'} aria-label={controlsHidden ? room.name : undefined} tabindex="-1" onkeydown={onkeydown} out:sheetExit
+  <div inert={sceneEdit.mode !== 'hidden' || roomEdit.mode !== 'hidden'} class="room-sheet on-image" class:has-hero={shownHero !== null} class:is-controls-hidden={controlsHidden} bind:this={dialog} role="dialog" aria-modal="true" aria-labelledby={controlsHidden ? undefined : 'room-sheet-title'} aria-label={controlsHidden ? room.name : undefined} tabindex="-1" onkeydown={onkeydown} out:sheetExit
        use:swipedown={{ onSwipe: () => onclose('close'), surface: () => dialog,
                         atTop: (t) => Boolean(t?.closest('.room-sheet-title'))
                                       || (scrollEl?.scrollTop ?? 0) <= 0,
-                        ignore: SHEET_SWIPE_IGNORE + ', .quick-dim-hit, .quick-dimmer, .sheet-room-bar' }}
+                        ignore: SHEET_SWIPE_IGNORE + ', .quick-dim-hit, .quick-dimmer, .sheet-room-bar, .sheet-image-scenes' }}
        use:swipeleft={{ onSwipe: () => switchRoom(1), move: false, threshold: 48, angle: 60,
-                        enabled: Boolean(onswitch), ignore: SHEET_SWIPE_IGNORE + ', .quick-dim-hit, .quick-dimmer, .sheet-room-bar',
+                        enabled: Boolean(onswitch), ignore: SHEET_SWIPE_IGNORE + ', .quick-dim-hit, .quick-dimmer, .sheet-room-bar, .sheet-image-scenes',
                         onDrag: (travel) => { dragging = true; dragLeft = travel; if (travel) lastTravel = travel; },
                         onDragEnd: endDrag }}
        use:swipeleft={{ onSwipe: () => switchRoom(-1), move: false, threshold: 48, angle: 60, direction: 'right',
-                        enabled: Boolean(onswitch), ignore: SHEET_SWIPE_IGNORE + ', .quick-dim-hit, .quick-dimmer, .sheet-room-bar',
+                        enabled: Boolean(onswitch), ignore: SHEET_SWIPE_IGNORE + ', .quick-dim-hit, .quick-dimmer, .sheet-room-bar, .sheet-image-scenes',
                         onDrag: (travel) => { dragging = true; dragRight = travel; if (travel) lastTravel = travel; },
                         onDragEnd: endDrag }}>
     <!-- Vordere Ebene folgt dem Finger; die hintere zeigt am Rand schon das
@@ -439,9 +431,9 @@
     {/if}
 
     {#if controlsHidden && shownHero && !dragging && !leaving}
-      <button class="room-sheet-image-area" type="button" aria-label={m.img_device_help()} onclick={onFreeTap}></button>
+      <button class="room-sheet-image-area" type="button" aria-label={m.img_device_help()} use:longpress={{ onLongPress: configureRoom }} onclick={() => { revealDevices = !revealDevices; }}></button>
       {#if !revealDevices}{#key room.id}<RoomLightingHint roomId={room.id} />{/key}{/if}
-      <HeroDeviceTargets phone quickDim {headActions} position={shownHero.position} reveal={revealDevices} scene={visibleScene} />
+      <HeroDeviceTargets phone quickDim {headActions} onedit={configureRoom} onshow={() => { controlsHidden = false; }} position={shownHero.position} reveal={revealDevices} scene={visibleScene} />
     {/if}
 
     <div class="room-sheet-scroll" class:is-following={dragging} bind:this={scrollEl}
@@ -461,7 +453,7 @@
               </button>
               {#if !controlsHidden && editMode.active}
                 <!-- Drei Punkte öffnen die Raumkonfig; geschlossen wird per Wisch oder Tipp daneben. -->
-                <button class="room-sheet-more pressable" type="button" aria-label={m.room_edit_devices_label({ room: room.name })} onclick={() => openRoomEdit(room.id, 'devices', 'sheet')}>
+                <button class="room-sheet-more pressable" type="button" aria-label={m.room_edit_devices_label({ room: room.name })} onclick={configureRoom}>
                   <Icon name="i-dots-horizontal" cls="icon icon-md" />
                 </button>
               {/if}
@@ -478,6 +470,11 @@
       {/key}
     </div>
     {#if controlsHidden}
+      {#if shownHero && !dragging && !leaving && !entering && room.id === appState.currentRoom}
+        <div class="sheet-image-scenes">
+          {#key room.id}<ImageScenes roomId={room.id} reveal={revealDevices} onscene={() => { revealDevices = false; }} />{/key}
+        </div>
+      {/if}
       <nav class="sheet-room-bar" aria-label={m.home_room_pages()}>
         <RoomBar onroom={(id) => switchRoom(roomDirection(appState.rooms, room.id, id), id)}>
           {#snippet menu(close)}
@@ -530,6 +527,17 @@
 {/if}
 
 <style>
+  .sheet-image-scenes {
+    position: absolute;
+    display: flex;
+    justify-content: center;
+    bottom: calc(var(--tablet-dock-height) + var(--space-5));
+    z-index: 3;
+    width: 100%;
+    container-type: inline-size;
+    pointer-events: none;
+  }
+  .sheet-image-scenes :global(.image-scenes) { pointer-events: auto; }
   .sheet-room-bar {
     position: absolute;
     display: flex;

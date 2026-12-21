@@ -529,6 +529,7 @@ export const seed = new Map<string, unknown>([
   // Demo-Build: Energie-Sensoren bekommen Startwerte, sonst zeigt der Screen
   // nur „—" (leer außerhalb der Demo).
   ...(demoSeeds.energy?.() ?? []),
+  ...(demoSeeds.climate?.() ?? []),
 ]);
 
 // Seed the simulated lamps themselves so their first echo keeps the displayed

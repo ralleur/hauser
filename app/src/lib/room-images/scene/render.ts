@@ -3,6 +3,7 @@ import { color, daylight, indirect, validScene, type Frame, type Scene } from '.
 import type { Point } from '../object-shapes.ts';
 
 import { imageData } from './assets.ts';
+import { alignScene, nominalOpening } from './alignment.ts';
 import type { ArtStyle } from './art.svelte.ts';
 import { inkShader, printLight } from './art-light.ts';
 import { artMix } from './art-mix.ts';
@@ -24,11 +25,11 @@ function clipGlass(c:CanvasRenderingContext2D, scene:Scene, width:number, height
     c.clip(path(w.frame));
     for (const poly of w.visible) c.fill(path(poly));
     c.restore();
-    // Keep the outside exposure inside the pane. Otherwise two separately
-    // antialiased edges leave a bright fringe on closed shutters.
+    // Half a texel for the filtered mask, independent of screen size.
+    // A wide inset lets reflected indoor light leak back into the pane.
     c.save();
     c.globalCompositeOperation='destination-out';
-    c.lineWidth=Math.max(2,width/350);
+    c.lineWidth=1;
     for(const rim of [w.frame,...w.visible,...w.holes])c.stroke(path(rim));
     for (const hole of w.holes) c.fill(path(hole));
     c.restore();
@@ -251,7 +252,7 @@ type Painter={
 
 // The server revision covers room, scene, maps and bindings. Light levels
 // and daylight are checked again when a tile becomes visible.
-type Surface={canvas:HTMLCanvasElement; painter:Painter; field?:WindowLight; last:string};
+type Surface={scene:Scene; canvas:HTMLCanvasElement; painter:Painter; field?:WindowLight; last:string};
 export type TileKey={room:string;revision:string};
 export const tileSize=384;
 // Keep only the current tile per room, even after activation and restore.
@@ -280,6 +281,7 @@ function tileBytes(canvas:HTMLCanvasElement,scene:Scene) {
   return canvas.width*canvas.height*(4*(5+2*scene.lights.length)+8)+samples*4*(1+scene.lights.length);
 }
 function parkTile({room,revision}:TileKey, surface:Surface, scene:Scene) {
+  scene=surface.scene;
   const {canvas,painter}=surface;
   painter.finish?.();
   mounted.delete(canvas);
@@ -550,6 +552,26 @@ async function gpu(gl:WebGL2RenderingContext,{base,sun,beams,openings,stamps,w,h
   };
 }
 
+// Read the unlit source once per scene, before the lighting maps are
+// downsampled. Only the small set of normalized contours survives.
+const aligned=new WeakMap<Scene,Scene>();
+function measuredScene(scene:Scene,master:ImageBitmap) {
+  const cached=aligned.get(scene);
+  if(cached)return cached;
+  if(!scene.windows.length && !scene.lights.some(nominalOpening))return scene;
+  const scale=Math.min(1,2048/Math.max(master.width,master.height));
+  const source=document.createElement('canvas');
+  const w=source.width=Math.round(master.width*scale),h=source.height=Math.round(master.height*scale);
+  const ctx=source.getContext('2d',{willReadFrequently:true})!;
+  ctx.drawImage(master,0,0,w,h);
+  const pixels=ctx.getImageData(0,0,w,h).data;
+  source.width=0;
+  const result=alignScene(scene,pixels,w,h);
+  releasePixels(pixels);
+  aligned.set(scene,result);
+  return result;
+}
+
 async function prepareSurface(scene:Scene, signal:AbortSignal, tile:boolean):Promise<Surface> {
   // Check geometry once when preparing a version, not on each scroll or return.
   if(!validScene(scene))throw Error('invalid scene');
@@ -563,6 +585,7 @@ async function prepareSurface(scene:Scene, signal:AbortSignal, tile:boolean):Pro
       if(images.length===1 ? (img.width!==scene.width||img.height!==scene.height)
         : Math.abs(img.width/img.height-scene.width/scene.height)>.02) throw Error('shape');
     }
+    scene=measuredScene(scene,images[0]);
     let canvas=document.createElement('canvas');
     if(!tile && !cpuOnly && new URLSearchParams(location.search).get('renderer')!=='cpu')
       gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false});
@@ -586,7 +609,7 @@ async function prepareSurface(scene:Scene, signal:AbortSignal, tile:boolean):Pro
       }
     } else painter=cpu(canvas,maps);
     canvas.dataset.renderer=gl?.canvas===canvas?'webgl2':'cpu';
-    return {canvas,painter,field:maps.field,last:''};
+    return {scene,canvas,painter,field:maps.field,last:''};
   } catch(error) {
     gl?.getExtension('WEBGL_lose_context')?.loseContext();
     throw error;
@@ -603,6 +626,7 @@ export async function loadRenderer(host:HTMLElement, scene:Scene, signal:AbortSi
     }
   }
   const surface=saved??await prepareSurface(scene,signal,!!tile);
+  scene=surface.scene;
   const {canvas,painter}=surface;
   if(signal.aborted){painter.dispose();signal.throwIfAborted();}
   if(tile)mounted.set(canvas,{revision:tile.revision,bytes:tileBytes(canvas,scene)});
@@ -634,7 +658,7 @@ export async function loadRenderer(host:HTMLElement, scene:Scene, signal:AbortSi
     return previous;
   }
   return {
-    field:surface.field,
+    scene,field:surface.field,
     async original(signal:AbortSignal) {
       return canvas.dataset.renderer==='webgl2'?undefined:decode(scene.master,signal);
     },

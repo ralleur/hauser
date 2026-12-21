@@ -15,7 +15,11 @@
   let ready=$state(false);
   let painter=$state.raw<Awaited<ReturnType<typeof loadRenderer>>>();
   let paint=$state.raw<ReturnType<typeof glass>>();
-  function report(ok:boolean) { ready=ok; onready?.(ok); }
+  function report(ok:boolean) {
+    ready=ok;
+    onready?.(ok);
+    if(ok && painter && painter.scene!==scene)onlayout?.(painter.scene);
+  }
   $effect(()=>{
     const current=scene;
     const ctrl=new AbortController();
@@ -27,7 +31,7 @@
       if(ctrl.signal.aborted){result.dispose();return;}
       painter=result;
       const restored=(host.firstElementChild as HTMLElement).dataset.art as ArtStyle|undefined;
-      paint=glass(overlay,current,result.field,restored);
+      paint=glass(overlay,result.scene,result.field,restored);
     }).catch(fail);
     return ()=>{ctrl.abort();painter?.dispose();painter=undefined;paint=undefined;ready=false;};
   });
@@ -36,7 +40,7 @@
   const showing=$derived(Boolean(frame));
   $effect(()=>{
     if(artMaster && painter && paint && ready && showing){
-      const renderer=painter, windows=paint, original=scene;
+      const renderer=painter, windows=paint, original=renderer.scene;
       const active=artPlayer(host,artMaster,!!tile,renderer.original,({image,mask,lamps,guard,layout,blinds},duration,id)=>{
         const shown=printedScene(original,layout);
         const stroke=windows.restyle(id,shown,duration?mask:undefined,guard,blinds,lamps);

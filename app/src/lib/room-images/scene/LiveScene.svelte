@@ -10,14 +10,15 @@
   import { onMount } from 'svelte';
   import SceneView from './SceneView.svelte';
 
-  let { roomId, focus, phone=false, failedFrame=$bindable(false), visible=$bindable(null) }:{
-    roomId:string;focus:{x:number;y:number};phone?:boolean;failedFrame?:boolean;visible?:Selection|null;
+  let { roomId, focus, draft, onstyle, phone=false, failedFrame=$bindable(false), visible=$bindable(null) }:{
+    onstyle?:()=>void;
+    roomId:string;draft?:Record<string,import('../../state/scene-config.ts').SceneMemberState>;focus:{x:number;y:number};phone?:boolean;failedFrame?:boolean;visible?:Selection|null;
   }=$props();
   // A missing file can return without a change to the manifest (HTTP 304).
   let failed=$state.raw<Selection|null>(null);
   $effect(()=>followScene(roomId,roomHeroConfig(roomId)?.assetId,()=>{failed=null;}));
   const active=$derived(selection(roomId));
-  const frame=$derived(active?liveFrame(roomId,active.scene,active.bindings):null);
+  const frame=$derived(active?liveFrame(roomId,active.scene,active.bindings,draft):null);
   const ratio=$derived(active?active.scene.width/active.scene.height:1);
   // Share the exact selection that drew the first frame with this stage's hit layer.
   function ready(ok:boolean){
@@ -41,7 +42,7 @@
     <div class="scene-stage" class:phone>
       <div class="hero-image-space" style:--hero-focus-x={focus.x} style:--hero-focus-y={focus.y}
         style:width={'max(100cqw, '+100*ratio+'cqh)'} style:height={'max(100cqh, '+100/ratio+'cqw)'}>
-        <SceneView scene={active.scene} artMaster={active.scene.master} asset={active.assetId} design={active.design} {frame} paused={ambientState.active} onready={ready}
+        <SceneView scene={active.scene} artMaster={active.scene.master} asset={active.assetId} design={active.design} {frame} paused={ambientState.active} onready={ready} {onstyle}
           onlayout={scene=>{if(active)visible=scene===active.scene?active:{...active,scene};}}/>
       </div>
       {#if visible && (runtime.connectionStatus!=='connected'||Object.values(frame.shades).some(s=>s.type!=='none' && s.closed===null))}

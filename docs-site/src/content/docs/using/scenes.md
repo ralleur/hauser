@@ -15,8 +15,8 @@ The active scene is highlighted when the room actually matches it.
 
 ## Switch scenes in the room picture
 
-In **Image control** on the web panel, tap an empty spot. For four seconds
-you can see the names of the round buttons at the bottom right. Tap a button
+In **Image control**, tap an empty spot to reveal the names of the round
+buttons at the bottom right. Tap empty space again to hide them. Tap a button
 to switch that room immediately. You can also tap the button without showing
 the names first. **Back** above the room picker restores the previous settings
 if you tap it within five seconds. When there are more than three scenes,
@@ -24,11 +24,17 @@ if you tap it within five seconds. When there are more than three scenes,
 
 ## Your own scenes
 
-Long-press a scene on the control surface in edit mode to open the scene editor.
+In [Edit mode](/docs/using/edit-and-use-mode/), hold a scene button in the
+picture or in **More**. Adjust the lights and check the preview in the room
+picture. The actual lights stay as they are. Choose **Save** to keep your
+changes or **Cancel** to discard them.
+
+Open **More settings** for the full editor.
 
 - **Add new scene** creates a room scene. Add lights and switches with the search, set brightness and colour temperature per device.
-- **From Home Assistant** lists your existing Home Assistant scenes, the room's own first. Hauser applies the scene once in the room to read back the states, then stores them as a Hauser scene.
-- Changes are applied live in the room while you edit. Closing restores the previous state.
+- **From Home Assistant** lists your existing scenes, the room's own first.
+  **Import runs the scene once in the room.** Hauser reads the resulting states
+  and then restores the previous state of known devices.
 - **Reset to default** returns the built-in scenes to their defaults.
 
 ## Undo instead of confirm

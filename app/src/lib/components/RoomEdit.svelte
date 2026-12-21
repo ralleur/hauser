@@ -4,6 +4,8 @@
      und einer Suche, die Katalog-Vorschläge zum Hinzufügen einblendet — nie
      die komplette Entity-Liste. Reuse des overlay-scrim/modal-Musters. */
   import Icon from './Icon.svelte';
+  import { editMode } from '../state/edit-mode.svelte.ts';
+  import EditorPicture from './EditorPicture.svelte';
   import '../../styles/room-images.css';
   import { tilereorder } from '../actions/tilereorder.ts';
   import ClimateCard from './ClimateCard.svelte';
@@ -63,8 +65,6 @@
     weatherWholeImage,
     setContactIds,
     setSensorId,
-    setShowsMetric,
-    showsMetric,
     ROOM_METRICS,
     type RoomMetric,
   } from '../state/room-display-config.svelte.ts';
@@ -73,13 +73,6 @@
   import { ROOM_NAME_MAX, cleanRoomName, renameRoom } from '../state/room-rename.ts';
   import { cardsAroundTiles } from '../state/room-cards.ts';
   import { layoutManager } from '../state/layout-manager.svelte.ts';
-  import {
-    AUTO_HIDE_SECONDS_MAX, AUTO_HIDE_SECONDS_MIN, DEFAULT_LAYOUT_CONFIG, ROOMS_ROWS_MAX,
-    layoutHomeView, panelSizeForPercent, panelSizeOf, widthPreset, type HomeViewId,
-  } from '../state/layout-config.ts';
-  import { PANEL_ROOMS_PER_PAGE_MAX, PANEL_ROOMS_PER_PAGE_MIN } from '../state/panel-room-pages.ts';
-  import PanelRoomSelector from './PanelRoomSelector.svelte';
-  import TickScale from './TickScale.svelte';
   import '../../styles/room-edit-mirror.css';
 
   const room = $derived(appState.rooms.find((r) => r.id === roomEdit.roomId));
@@ -96,7 +89,13 @@
      ins Feld und verschwinden, sobald ein Buchstabe fällt. */
   let searchOpen = $state(false);
   let categoryFilter = $state<DeviceCategory | null>(null);
-  let view = $state<'devices' | 'immersion' | 'background'>('devices');
+  let view = $state<'overview' | 'scenes' | 'devices' | 'immersion' | 'background'>('overview');
+  const fromImage = $derived(roomEdit.view === 'overview' || roomEdit.view === 'devices');
+  $effect(() => {
+    if (fromImage && !editMode.active && roomEdit.mode === 'open') closeRoomEdit(true);
+  });
+  const compact = $derived(view === 'overview' || view === 'scenes');
+  let deviceShortcut = $state(false);
   let selectedLightId = $state('');
   let imagePage = $state<RoomImageEditorPage>('overview');
   /* „Geräte zuweisen“ steht wieder in den Raumeinstellungen (simon42,
@@ -269,7 +268,9 @@
     categoryFilter = null;
     adding = false;
     releaseSearchLift();
+    deviceShortcut = false;
     view = requestedView === 'correct' ? 'background' : requestedView;
+    if (requestedView === 'devices') void startAdding();
     imagePage = requestedView === 'correct'
       ? studioEnabled && new URLSearchParams(location.search).has('geraete') ? 'devices' : 'correct'
       : 'overview';
@@ -286,10 +287,16 @@
     const roomId = room.id;
     closeRoomEdit(true);
     // Ohne Szenen öffnet der Editor leer und bietet direkt „Neue Szene“ an.
-    openSceneEdit(roomId, scenes(roomId)[0]?.id ?? 'gemuetlich');
+    openSceneEdit(roomId, scenes(roomId)[0]?.id ?? 'gemuetlich', true);
   }
 
   function openImmersionEditor(back: 'devices' | 'background' = 'background') {
+    if (room && selection(room.id) && back === 'devices') {
+      deviceShortcut = true;
+      view = 'background';
+      imagePage = 'overview';
+      return;
+    }
     if(studioEnabled && room && selection(room.id)) {
       view = 'background';
       imagePage = 'devices';
@@ -301,6 +308,7 @@
   }
 
   function openBackgroundEditor() {
+    deviceShortcut = false;
     view = 'background';
     imagePage = 'overview';
     selectedLightId = '';
@@ -405,61 +413,6 @@
      hinter dem letzten Gerät öffnet die Suche; der Schnelleinstieg folgt
      darunter. Dieselben Klassen wie im Raumblatt tragen das Aussehen. */
   const mirrored = $derived(view === 'devices');
-  /* ── Gespiegelte Ansicht am Wandpanel (wie die iOS-App) ──
-     Die Geräte-Ansicht liegt als Kontrollfläche genau dort, wo die Steuerung
-     stand: dieselbe Spalte, dieselbe Breite aus dem Layout-Menü, dieselben
-     Klassen (`.home-panel`, `.panel-controls`). Raumbild, Lampen und
-     Einstellungen stehen daneben statt darunter. Immersionslicht und
-     Raumbild bleiben das Fenster in der Mitte. */
-  const panelMirror = $derived(!onPhone && mirrored);
-
-  /* ── Ein Konfigurationsmodus (Owner 2026-10-19) ──
-     Was früher in der Leiste von rechts lag, steht jetzt hier, an der Stelle,
-     die es verändert: die Breite an einer Pille neben der Spalte, die Ansicht
-     oben in der Mitte (wo sonst das h steht), das Raster unter den Räumen.
-     Ausblenden, zweite Fläche und Zurücksetzen stehen in der Seitenspalte.
-     Jede Einstellung gilt sofort, wie in der alten Leiste. */
-  const homeView = $derived(layoutHomeView(layoutManager.applied));
-  const layout = $derived(layoutManager.applied);
-  const secondSlot = $derived(layout.slots[1] ?? null);
-  const HOME_VIEWS: readonly { id: HomeViewId; label: () => string }[] = [
-    { id: 'fullscreen', label: m.layout_home_view_fullscreen },
-    { id: 'rooms', label: m.layout_home_view_rooms },
-    { id: 'image', label: m.layout_home_view_image },
-  ];
-  let columnEl = $state<HTMLElement>();
-  let widthDragging = $state(false);
-
-  /* Die Pille zieht die rechte Kante der Spalte: aus der Fingerposition wird
-     der Anteil an der Fensterbreite, daraus die Größe des Layouts. */
-  function startWidthDrag(event: PointerEvent): void {
-    event.preventDefault();
-    (event.currentTarget as Element).setPointerCapture(event.pointerId);
-    widthDragging = true;
-  }
-  function moveWidthDrag(event: PointerEvent): void {
-    if (!widthDragging || !columnEl) return;
-    const width = event.clientX - columnEl.getBoundingClientRect().left - 8;
-    layoutManager.setPanelSize(panelSizeForPercent((width / window.innerWidth) * 100));
-  }
-  function endWidthDrag(): void {
-    widthDragging = false;
-  }
-  function widthKey(event: KeyboardEvent): void {
-    const step = event.key === 'ArrowRight' ? 5 : event.key === 'ArrowLeft' ? -5 : 0;
-    if (!step) return;
-    event.preventDefault();
-    layoutManager.setPanelSize(panelSizeOf(layout) + step);
-  }
-  function roomForNewSlot(): string | null {
-    const fallback = appState.rooms[0]?.id ?? null;
-    const occupied = new Set(layout.slots.map((slot) => slot.roomId ?? fallback));
-    return appState.rooms.find((candidate) => !occupied.has(candidate.id))?.id ?? fallback;
-  }
-  const panelColumn = $derived.by(() => {
-    const preset = widthPreset(layoutManager.applied);
-    return `max(${preset.slotMinPx}px, min(${preset.totalPercent}vw, calc(100vw - ${preset.heroMinPx}px - var(--space-8))))`;
-  });
   /* Eine Kachel in der Hand gehört dem Ordnen — dort greifen weder Raumwechsel noch Schließen. */
   const MIRROR_SWIPE_IGNORE = `${SHEET_SWIPE_IGNORE}, [data-reorder-tile], .room-image-windows-stage, dialog`;
   /* Wie das Raumblatt: die Demo hat Kameras ohne Bild und zeigt sie deshalb nicht. */
@@ -520,15 +473,6 @@
     if (!room || !target) return;
     moveDevice(entityId, room.lights.findIndex((device) => device.entityId === target.entityId));
   }
-  /* Raumauswahl in der Spalte am Panel: dieselbe Wahl wie in der Steuerung,
-     hier stellt sie die Konfiguration des gewählten Raums ein. */
-  function showRoom(roomId: string): void {
-    if (roomId === roomEdit.roomId) return;
-    view = 'devices';
-    selectedLightId = '';
-    releaseSearchLift();
-    roomEdit.roomId = roomId;
-  }
   function openSceneFromRow(sceneId: string) {
     if (!room) return;
     const roomId = room.id;
@@ -555,7 +499,7 @@
   let blueprint = $state<{ url: string; position: string } | null>(null);
   let blueprintKey = '';
   $effect(() => {
-    if (roomEdit.mode === 'hidden' || !room || firstLight) return;
+    if (roomEdit.mode === 'hidden' || !room || firstLight || fromImage) return;
     const roomId = room.id;
     const config = roomHeroConfig(roomId);
     const phone = onPhone;
@@ -585,7 +529,7 @@
   let dragging = $state(false);
   const dragX = $derived(dragLeft + dragRight);
   let slideFrom = 0;
-  const roomSwipeEnabled = $derived(onPhone && view !== 'immersion' && imagePage !== 'correct' && imagePage !== 'devices');
+  const roomSwipeEnabled = $derived(onPhone && !fromImage && view !== 'immersion' && imagePage !== 'correct' && imagePage !== 'devices');
   function endRoomDrag(): void { dragLeft = 0; dragRight = 0; dragging = false; }
   function switchRoom(delta: 1 | -1): void {
     const ids = appState.rooms.map((entry) => entry.id);
@@ -705,28 +649,20 @@
     <RoomImageSetup roomId={room.id} {firstLight} onhandover={handOver} oncancel={() => closeRoomEdit(true)} />
   </RoomImageEditorDialog>
 {:else}
-<div class="room-edit" class:is-open={roomEdit.mode === 'open'} class:is-phone={onPhone}
-     class:is-panel-mirror={panelMirror} style:--re-column={panelMirror ? panelColumn : undefined}
+<div class="room-edit" class:is-open={roomEdit.mode === 'open'} class:is-phone={onPhone && !fromImage}
+     class:picture-editor={fromImage} class:deep={fromImage && !compact}
      class:is-from-sheet={roomEdit.origin === 'sheet'} class:has-blueprint={blueprint !== null}
      style:--re-blueprint={blueprint ? `url("${blueprint.url}")` : undefined}
      style:--re-blueprint-focus={blueprint?.position}
      class:is-closing={roomEdit.mode === 'closing'} hidden={roomEdit.mode === 'hidden'}>
+  {#if fromImage && room && roomEdit.mode !== 'hidden'}<EditorPicture roomId={room.id} />{/if}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions
        — Scrim ist bewusst kein Button (Tap außerhalb schließt, docs/07) -->
-  <div class="overlay-scrim" onclick={() => closeRoomEdit()}></div>
-  {#if panelMirror && !adding}
-    <!-- Oben in der Mitte, wo sonst das h steht: welche Ansicht die Startseite zeigt. -->
-    <div class="re-view-toggle choice-pill on-image" role="radiogroup" aria-label={m.layout_home_view()}>
-      {#each HOME_VIEWS.filter(view => layout.sidebar || view.id !== 'fullscreen') as option (option.id)}
-        <button class="choice-seg pressable" type="button" role="radio" aria-checked={homeView === option.id}
-                onclick={() => layoutManager.setHomeView(option.id)}>{option.label()}</button>
-      {/each}
-    </div>
-  {/if}
+  <div class={fromImage ? 'picture-shade' : 'overlay-scrim'} onclick={() => closeRoomEdit()}></div>
   <div class="room-edit-panel overlay-panel on-image" class:is-immersion={view === 'immersion'} class:is-background={view === 'background'}
-       class:is-blueprint={onPhone} class:has-blueprint={blueprint !== null}
+       class:is-blueprint={onPhone && !fromImage} class:has-blueprint={blueprint !== null}
        role="dialog" aria-modal="true"
-       aria-label={view === 'background' ? `${room?.name ?? ''} · ${m.img_and_style()}` : m.room_edit_devices_label({ room: room?.name ?? '' })} tabindex="-1" bind:this={panelEl}
+       aria-label={compact ? m.room_edit_title() : view === 'background' ? `${room?.name ?? ''} · ${m.img_and_style()}` : m.room_edit_devices_label({ room: room?.name ?? '' })} tabindex="-1" bind:this={panelEl}
        use:swipedown={{ onSwipe: () => closeRoomEdit(), surface: () => panelEl,
                         atTop: (t) => Boolean(t?.closest('.ld-header'))
                                       || (panelEl?.scrollTop ?? 0) <= searchAnchor,
@@ -763,7 +699,15 @@
         {/snippet}
         {#snippet editHeader()}
           <header class="ld-header">
-            {#if view !== 'devices'}
+            {#if fromImage}
+              <button type="button" class="re-btn pressable" aria-label={m.room_edit_title()} onclick={() => {
+                if (adding) stopAdding();
+                else if (view === 'background' && imagePage !== 'overview' && !deviceShortcut) imagePage = 'overview';
+                else if (view === 'immersion' && immersionBack === 'background') view = 'background';
+                else view = 'overview';
+                deviceShortcut = false; selectedLightId = '';
+              }}><Icon name="i-chevron-left" cls="icon icon-md" /></button>
+            {:else if view !== 'devices'}
               <button class="re-btn pressable" type="button" aria-label={(view === 'immersion' && immersionBack === 'background') || imagePage !== 'overview' ? m.img_and_style() : m.room_back_to_devices()}
                       onclick={() => { if (view === 'background' && imagePage !== 'overview') imagePage = 'overview'; else view = view === 'immersion' ? immersionBack : 'devices'; selectedLightId = ''; }}>
                 <Icon name="i-chevron-left" cls="icon icon-md" />
@@ -781,7 +725,7 @@
               {:else}
                 <button class="re-rename pressable" type="button" aria-label={m.room_rename()} onclick={startRename}>{room.name}<Icon name="i-pencil" cls="icon icon-sm" /></button>
               {/if}
-              <span class="re-subtitle">{view === 'immersion' ? m.img_setup() : view === 'background' ? m.img_and_style() : m.room_devices()}</span></h2>
+              <span class="re-subtitle">{view === 'immersion' ? m.img_setup() : view === 'background' ? m.img_and_style() : fromImage && !adding ? m.player_settings() : m.room_devices()}</span></h2>
             <button class="ld-close pressable" type="button" aria-label={m.common_close()}
                     onclick={() => closeRoomEdit()}>×</button>
           </header>
@@ -891,8 +835,7 @@
           </div>
         {/snippet}
         {#snippet quickSection()}
-        <!-- Schnelleinstieg: die vier Einstiege als 2×2-Raster, damit die
-             Geräteliste darunter ohne Scrollen sichtbar bleibt. -->
+        {#if !fromImage || cameraDevices.length > 1}
         <section class="ld-section">
           <span class="caps-label">{m.room_quick_setup()}</span>
           {#if cameraDevices.length > 1}
@@ -912,6 +855,7 @@
               </button>
             </div>
           {/if}
+          {#if !fromImage}
           <div class="re-quick-grid">
             <button class="re-quick-entry pressable" type="button" onclick={openBackgroundEditor}>
               <span class="re-icon" aria-hidden="true"><Icon name="i-image" /></span>
@@ -938,13 +882,11 @@
               <Icon name="i-chevron-right" cls="icon icon-md" />
             </button>
           </div>
+          {/if}
         </section>
+        {/if}
         {/snippet}
         {#snippet advancedSection()}
-        <!-- Wie in der iOS-App direkt unter den Einstiegen, ohne eigene Seite:
-             was die Raum-Kachel auf dem Home-Screen zeigt. Der Sensor kommt
-             automatisch aus der HA-Bereichszuordnung; die Auswahl ist nur
-             nötig, wenn mehrere infrage kommen oder HA nichts weiß. -->
         <section class="ld-section re-advanced-section">
           <!-- Ein Klimagerät, das HA dem Raum zugeordnet hat, ist nicht
                immer seine Heizung — eine Wärmepumpe etwa. -->
@@ -981,68 +923,51 @@
               </button>
             </div>
           </div>
-          {#each ROOM_METRICS as metric (metric)}
-            {@const candidates = roomSensorCandidates(room.id, metric)}
-            {@const others = otherSensorCandidates(room.id, metric)}
-            {@const auto = autoSensorId(room.id, metric)}
-            {@const chosen = sensorIdFor(room.id, metric)}
-            {@const shown = showsMetric(room.id, metric)}
-            <div class="re-metric-box">
-              <div class="re-row re-metric-head">
-                <span class="re-icon" aria-hidden="true">
-                  <Icon name={METRIC_ICON[metric]} />
-                </span>
-                <span class="re-label">
+          <details class="re-metric-box">
+            <summary class="re-name">{m.energy_menu_sensors()}</summary>
+            {#each ROOM_METRICS as metric (metric)}
+              {@const candidates = roomSensorCandidates(room.id, metric)}
+              {@const others = otherSensorCandidates(room.id, metric)}
+              {@const auto = autoSensorId(room.id, metric)}
+              {@const chosen = sensorIdFor(room.id, metric)}
+              <div class="re-metric-sensor">
+                <div class="re-row re-metric-head">
+                  <span class="re-icon" aria-hidden="true"><Icon name={METRIC_ICON[metric]} /></span>
                   <span class="re-name">{metricLabel(metric)}</span>
-                  <small class="re-meta">
-                    {metric === 'temperature' ? m.room_display_temp_hint() : m.room_display_humidity_hint()}
-                  </small>
-                </span>
-                <button class="re-toggle pressable" type="button" role="switch" aria-checked={shown}
-                        class:is-on={shown}
-                        aria-label={metricLabel(metric)}
-                        onclick={() => setShowsMetric(room.id, metric, !shown)}>
-                  <span class="re-toggle-knob"></span>
-                </button>
-              </div>
-
-              {#if shown}
-                <div class="re-metric-sensor">
-                  <span class="caps-label">{m.room_display_sensor()}</span>
-                  {#if candidates.length === 0 && others.length === 0 && !chosen}
-                    <p class="re-empty">{m.room_display_sensor_none()}</p>
-                  {:else}
-                    <input class="re-search" type="search" bind:value={sensorSearch[metric]}
-                           aria-label={`${metricLabel(metric)} · ${m.room_search_device()}`}
-                           placeholder={m.room_search_placeholder()} />
-                    <select class="re-search" value={sensorIsAutomatic(room.id, metric) ? '' : chosen}
-                            aria-label={`${metricLabel(metric)} · ${m.room_display_sensor()}`}
-                            onchange={(e) => setSensorId(room.id, metric, e.currentTarget.value || undefined)}>
-                      <option value="">
-                        {m.room_display_sensor_auto()}{auto ? ` · ${sensorName(auto)}` : ''}
-                      </option>
-                      {#each candidates as item (item.entityId)}
-                        {#if item.entityId === chosen || matchesSensor(item, metric)}
-                          <option value={item.entityId}>{item.name} · {item.entityId}</option>
-                        {/if}
-                      {/each}
-                      <!-- Der Rest des Hauses: ein selbst angelegter Raum hat
-                           keinen HA-Bereich, sein Fühler hängt woanders. -->
-                      {#if others.length > 0}
-                        <optgroup label={m.room_display_sensor_others()}>
-                          {#each others as item (item.entityId)}
-                            {#if item.entityId === chosen || matchesSensor(item, metric)}
-                              <option value={item.entityId}>{item.name}{item.area ? ` · ${item.area}` : ''} · {item.entityId}</option>
-                            {/if}
-                          {/each}
-                        </optgroup>
-                      {/if}
-                    </select>
-                  {/if}
                 </div>
-              {/if}
-            </div>
-          {/each}
+                {#if candidates.length === 0 && others.length === 0 && !chosen}
+                  <p class="re-empty">{m.room_display_sensor_none()}</p>
+                {:else}
+                  <input class="re-search" type="search" bind:value={sensorSearch[metric]}
+                         aria-label={`${metricLabel(metric)} · ${m.room_search_device()}`}
+                         placeholder={m.room_search_placeholder()} />
+                  <select class="re-search" value={sensorIsAutomatic(room.id, metric) ? '' : chosen}
+                          aria-label={`${metricLabel(metric)} · ${m.room_display_sensor()}`}
+                          onchange={(e) => setSensorId(room.id, metric, e.currentTarget.value || undefined)}>
+                    <option value="">
+                      {m.room_display_sensor_auto()}{auto ? ` · ${sensorName(auto)}` : ''}
+                    </option>
+                    {#each candidates as item (item.entityId)}
+                      {#if item.entityId === chosen || matchesSensor(item, metric)}
+                        <option value={item.entityId}>{item.name} · {item.entityId}</option>
+                      {/if}
+                    {/each}
+                    <!-- Der Rest des Hauses: ein selbst angelegter Raum hat
+                         keinen HA-Bereich, sein Fühler hängt woanders. -->
+                    {#if others.length > 0}
+                      <optgroup label={m.room_display_sensor_others()}>
+                        {#each others as item (item.entityId)}
+                          {#if item.entityId === chosen || matchesSensor(item, metric)}
+                            <option value={item.entityId}>{item.name}{item.area ? ` · ${item.area}` : ''} · {item.entityId}</option>
+                          {/if}
+                        {/each}
+                      </optgroup>
+                    {/if}
+                  </select>
+                {/if}
+              </div>
+            {/each}
+          </details>
 
           <!-- Kontakte und Melder (docs/06 §5): sie speisen die
                Sicherheitsleiste der Tab-Bar. Auch hier kommt die Zuordnung
@@ -1151,141 +1076,52 @@
         </section>
         {/snippet}
 
-        {#snippet viewSection()}
-        <!-- Aus der alten Leiste von rechts: was nicht an einer Stelle im Bild
-             hängt, steht hier — Ausblenden, zweite Fläche, Zurücksetzen. -->
-        <section class="ld-section re-view-section">
-          <div class="re-row re-metric-head">
-            <span class="re-icon" aria-hidden="true"><Icon name="i-view-dashboard-outline" /></span>
-            <span class="re-label"><span class="re-name">{m.layout_sidebar()}</span></span>
-            <button class="re-toggle pressable" type="button" role="switch" aria-checked={layout.sidebar}
-                    class:is-on={layout.sidebar} aria-label={m.layout_sidebar()}
-                    onclick={() => layoutManager.setSidebar(!layout.sidebar)}>
-              <span class="re-toggle-knob"></span>
-            </button>
-          </div>
-          {#if layout.sidebar}
-          <div class="re-metric-box">
-            <div class="re-row re-metric-head">
-              <span class="re-icon" aria-hidden="true"><Icon name="i-eye-off" /></span>
-              <span class="re-label"><span class="re-name">{m.layout_auto_hide()}</span></span>
-              <button class="re-toggle pressable" type="button" role="switch" aria-checked={layout.panelAutoHide}
-                      class:is-on={layout.panelAutoHide} aria-label={m.layout_auto_hide()}
-                      onclick={() => layoutManager.setPanelAutoHide(!layout.panelAutoHide)}>
-                <span class="re-toggle-knob"></span>
+        {#if compact}
+          {#if view === 'overview'}
+            <div class="edit-caption">{m.room_edit_title()}</div>
+            <div class="edit-title">
+              {#if renaming}
+                <input class="re-rename-input" type="text" maxlength={ROOM_NAME_MAX} aria-label={m.room_rename()}
+                  bind:value={renameDraft} use:focusSelect onkeydown={renameKeydown} onblur={() => void finishRename(true)} />
+              {:else}
+                <button class="pressable" type="button" aria-label={m.room_rename()} onclick={startRename}>
+                  <h2>{room.name}</h2><Icon name="i-pencil" cls="icon icon-sm" />
+                </button>
+              {/if}
+              <button class="pressable" type="button" aria-label={m.common_close()} onclick={() => closeRoomEdit()}>
+                <Icon name="i-close" cls="icon icon-md" />
               </button>
             </div>
-            {#if layout.panelAutoHide}
-              <div class="re-layout-setting">
-                <span>{m.layout_auto_hide_after()}</span>
-                <TickScale ariaLabel={m.layout_auto_hide_after()} orientation="horizontal" mode="fill"
-                           value={layout.panelAutoHideSeconds}
-                           min={AUTO_HIDE_SECONDS_MIN} max={AUTO_HIDE_SECONDS_MAX} step={5} keyStep={5}
-                           onInput={(value) => layoutManager.setPanelAutoHide(true, value)}
-                           format={(value) => `${Math.round(value)} s`} />
-              </div>
-            {/if}
-          </div>
-          <div class="re-metric-box">
-            {#if secondSlot}
-              <div class="re-row re-metric-head">
-                <span class="re-icon" aria-hidden="true"><Icon name="i-view-split-vertical" /></span>
-                <span class="re-label"><span class="re-name">{m.layout_second_room()}</span></span>
-                <button class="text-btn danger-btn pressable" type="button" aria-label={m.layout_remove_second()}
-                        onclick={() => layoutManager.removeSlot()}>{m.layout_remove_short()}</button>
-              </div>
-              <div class="layout-room-choice" role="radiogroup" aria-label={m.layout_second_room()}>
-                {#each appState.rooms as option (option.id)}
-                  <button class="choice-seg pressable" type="button" role="radio" aria-checked={secondSlot.roomId === option.id}
-                          onclick={() => layoutManager.setRoom(secondSlot.id, option.id)}>{option.name}</button>
-                {/each}
-              </div>
-            {:else}
-              <button class="secondary-btn pressable" type="button"
-                      onclick={() => layoutManager.addSlot(roomForNewSlot())}>{m.layout_add_second()}</button>
-            {/if}
-          </div>
-          {/if}
-          <button class="text-btn pressable re-layout-reset" type="button"
-                  onclick={() => layoutManager.reset()}>{m.layout_reset()}</button>
-        </section>
-        {/snippet}
-
-        {#if panelMirror}
-        <!-- Am Wandpanel (wie die iOS-App): die Konfiguration steht in der
-             Spalte der Kontrollfläche, in ihrem Maß und mit ihren Klassen —
-             jede Kachel bleibt beim Überblenden an ihrem Platz. Raumbild,
-             Lampen und Einstellungen stehen rechts daneben. -->
-        <div class="home-panel on-image re-panel-column" bind:this={columnEl}>
-          <!-- Oben dieselbe Raumauswahl bzw. derselbe Kopf wie in der Steuerung,
-               damit die Kacheln darunter auf derselben Höhe beginnen; ein Tipp
-               auf einen anderen Raum stellt dessen Konfiguration ein. -->
-          {#if adding}
-            {@render editHeader()}
-          {:else if homeView === 'rooms'}
-            <header class="panel-head"><h2 class="panel-title">{room.name}</h2></header>
-          {:else}
-            <PanelRoomSelector rooms={appState.rooms} selectedId={room.id}
-                               maxPerPage={layoutManager.applied.roomsPerPageMax} onselect={showRoom} />
-          {/if}
-          {#if !adding}
-            <!-- Unter den Räumen: wie viele davon auf einmal zu sehen sind. -->
-            <div class="re-layout-settings">
-              {#if homeView === 'rooms'}
-                <div class="re-layout-setting">
-                  <span>{m.layout_rooms_per_row()}</span>
-                  <TickScale ariaLabel={m.layout_rooms_per_row()} orientation="horizontal" mode="fill"
-                             value={layout.roomsPerRow} min={1} max={4} step={1} keyStep={1} tickCount={4}
-                             onInput={(value) => layoutManager.setRoomsPerRow(Math.round(value))}
-                             format={(value) => String(Math.round(value))} />
-                </div>
-                <div class="re-layout-setting">
-                  <span>{m.layout_rooms_rows()}</span>
-                  <TickScale ariaLabel={m.layout_rooms_rows()} orientation="horizontal" mode="fill"
-                             value={layout.roomsRows} min={1} max={ROOMS_ROWS_MAX} step={1} keyStep={1} tickCount={ROOMS_ROWS_MAX}
-                             onInput={(value) => layoutManager.setRoomsRows(Math.round(value))}
-                             format={(value) => String(Math.round(value))} />
-                </div>
-              {:else}
-                <div class="re-layout-setting">
-                  <span>{m.layout_rooms_per_page()}</span>
-                  <TickScale ariaLabel={m.layout_rooms_per_page()} orientation="horizontal" mode="fill"
-                             value={layout.roomsPerPageMax}
-                             min={PANEL_ROOMS_PER_PAGE_MIN} max={PANEL_ROOMS_PER_PAGE_MAX} step={1} keyStep={1}
-                             tickCount={PANEL_ROOMS_PER_PAGE_MAX - PANEL_ROOMS_PER_PAGE_MIN + 1}
-                             onInput={(value) => layoutManager.setRoomsPerPageMax(Math.round(value))}
-                             format={(value) => String(Math.round(value))} />
-                </div>
-              {/if}
+            {#if renameFailed}<p role="alert">{m.room_rename_failed()}</p>{/if}
+            <div class="edit-grid">
+              <button class="pressable" type="button" onclick={() => view = 'devices'}>
+                <Icon name="i-tune" cls="icon icon-lg" />{m.player_settings()}
+              </button>
+              <button class="pressable" type="button" onclick={() => { if (roomScenes.length) view = 'scenes'; else openScenes(); }}>
+                <Icon name="i-palette" cls="icon icon-lg" />{m.scene_scenes()}
+              </button>
+              <button class="pressable" type="button" onclick={openBackgroundEditor}>
+                <Icon name="i-image" cls="icon icon-lg" />{m.room_background()}
+              </button>
             </div>
+          {:else}
+            <div class="edit-title">
+              <button class="pressable" type="button" onclick={() => view = 'overview'}>
+                <Icon name="i-chevron-left" cls="icon icon-md" /><h2>{m.scene_scenes()} · {room.name}</h2>
+              </button>
+              <button type="button" class="pressable" aria-label={m.common_close()} onclick={() => closeRoomEdit()}><Icon name="i-close" cls="icon icon-md" /></button>
+            </div>
+            <div class="edit-grid">
+              {#each roomScenes as option (option.id)}
+                <button type="button" class="pressable" onclick={() => openSceneFromRow(option.id)}>
+                  <Icon name="i-pencil" cls="icon icon-md" />{option.label}
+                </button>
+              {/each}
+            </div>
+            <button type="button" class="pressable edit-action" onclick={openScenes}>{m.room_options_other()} <Icon name="i-chevron-right" cls="icon icon-sm" /></button>
           {/if}
-          <div class="panel-controls">
-            {#if adding}
-              {@render addSection()}
-            {:else}
-              {@render mirrorControls(true)}
-            {/if}
-          </div>
-        </div>
-        {#if !adding}
-          <!-- Die Pille rechts neben der Spalte: halten und ziehen stellt die Breite. -->
-          <div class="re-width-grip">
-            <button class="re-width-pill" class:is-dragging={widthDragging} type="button"
-                    aria-label={m.layout_size_aria()}
-                    onpointerdown={startWidthDrag} onpointermove={moveWidthDrag}
-                    onpointerup={endWidthDrag} onpointercancel={endWidthDrag} onkeydown={widthKey}></button>
-          </div>
-          <div class="re-panel-side">
-            {@render mirrorHead()}
-            {#if renameFailed}<p class="re-empty re-rename-failed" role="alert">{m.room_rename_failed()}</p>{/if}
-            {@render quickSection()}
-            <!-- Kopf und Einstiege bleiben oben stehen, nur die Einstellungen
-                 darunter scrollen (hauser#27). -->
-            <div class="re-panel-side-scroll">{@render advancedSection()}{@render viewSection()}</div>
-          </div>
-        {/if}
         {:else}
-        {#if mirrored && !adding}{@render mirrorHead()}{:else}{@render editHeader()}{/if}
+        {#if mirrored && !adding && !fromImage}{@render mirrorHead()}{:else}{@render editHeader()}{/if}
         {#if renameFailed}<p class="re-empty re-rename-failed" role="alert">{m.room_rename_failed()}</p>{/if}
 
         <div class="ld-body">
@@ -1293,7 +1129,7 @@
           {#if mirrored && !adding}
           <!-- Gespiegelte Ansicht: Aufbau und Klassen des Raumblatts, damit jede
                Kachel genau dort steht, wo man sie bedient. -->
-          <div class="room-sheet on-image re-mirror">{@render mirrorControls(false)}</div>
+          <div class="room-sheet on-image re-mirror">{@render mirrorControls(!onPhone)}</div>
           {@render quickSection()}
           {@render advancedSection()}
           {:else}
@@ -1392,7 +1228,7 @@
             </RoomImageSetup>
           {:else}
             <section class="re-background-editor">
-              <RoomImageEditor roomId={room.id} nested bind:page={imagePage} ondevices={openImmersionEditor} />
+              <RoomImageEditor roomId={room.id} nested {deviceShortcut} bind:page={imagePage} ondevices={openImmersionEditor} />
             </section>
           {/if}
         </div>

@@ -1,5 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
+  import { longpress } from '../actions/longpress.ts';
+  import { openSceneEdit } from '../state/scene-edit-overlay.svelte.ts';
+  import { editMode, noteBlockedConfigAttempt } from '../state/edit-mode.svelte.ts';
   import Icon from './Icon.svelte';
   import { appState } from '../state/app.svelte.ts';
   import { connection } from '../state/connection.svelte.ts';
@@ -15,6 +18,14 @@
   const direct = $derived(more ? options.slice(0, 2) : options);
   const title = $derived(`${m.scene_scenes()} · ${room?.name}`);
   const icons: Record<string, string> = { gemuetlich: 'i-floor-lamp-outline', hell: 'i-weather-sunny', aus: 'i-moon' };
+
+  function edit(id: string) {
+    if (!room || room.id !== appState.currentRoom) return;
+    menu?.hidePopover();
+    if (!editMode.active) { noteBlockedConfigAttempt(true); return; }
+    onscene();
+    openSceneEdit(roomId, id);
+  }
 
   function activate(id: string) {
     if (!room || room.id !== appState.currentRoom || !connection().online) return;
@@ -36,24 +47,26 @@
     {#each direct as scene, index (scene.id)}
       <button type="button" class="scene-key pressable" aria-label={scene.label} title={scene.label}
               aria-pressed={isSceneActive(roomId, scene.id)} disabled={!connection().online}
-              onclick={() => activate(scene.id)}>
+              use:longpress={{ onLongPress: () => edit(scene.id) }} onclick={() => activate(scene.id)}>
         {#if icons[scene.id]}
           <Icon name={icons[scene.id]} cls="icon icon-lg" />
         {:else}
           <Icon name="i-creation" cls="icon icon-md" />
           {#if options.filter(s => !icons[s.id]).length > 1}<small>{index + 1}</small>{/if}
         {/if}
+        <span class="key-label">{scene.label}</span>
       </button>
     {/each}
     {#if more}
       <button type="button" class="scene-key pressable" aria-label={m.nav_more()} popovertarget={menuId} onclick={onscene}>
         <Icon name="i-dots-horizontal" cls="icon icon-lg" />
+        <span class="key-label">{m.nav_more()}</span>
       </button>
       <div id={menuId} popover="auto" class="scene-menu" bind:this={menu}>
         <strong>{title}</strong>
         {#each options as scene (scene.id)}
           <button type="button" class="pressable" aria-pressed={isSceneActive(roomId, scene.id)}
-                  disabled={!connection().online} onclick={() => activate(scene.id)}>{scene.label}</button>
+                  disabled={!connection().online} use:longpress={{ onLongPress: () => edit(scene.id) }} onclick={() => activate(scene.id)}>{scene.label}</button>
         {/each}
       </div>
     {/if}
@@ -62,11 +75,40 @@
 
 <style>
   .image-scenes {
-    --key: calc(var(--touch-preferred) + var(--space-2));
-    --gap: var(--space-4);
+    --key: var(--touch-preferred);
+    --gap: var(--space-5);
     display: flex;
     position: relative;
+    padding: 0 var(--space-1) var(--space-4);
     gap: var(--gap);
+  }
+  .key-label {
+    transition: opacity var(--duration-enter) var(--ease-in-out);
+    position: absolute;
+    top: calc(100% + var(--space-1));
+    max-width: calc(var(--key) + var(--gap) - var(--space-1));
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: var(--text-2xs);
+    line-height: var(--leading-tight);
+    font-weight: var(--font-weight-medium);
+    text-shadow: 0 1px var(--space-1) var(--color-surface-0);
+  }
+  @media(min-width:769px) { .reveal .key-label { opacity: 0; } }
+  @media(max-width:768px) { .image-scenes .scene-help { display:none; } }
+  .scene-key[aria-pressed=true]::after {
+    content: '✓';
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    font-size: var(--text-2xs);
+    line-height: var(--space-4);
+    width: var(--space-4);
+    color: var(--color-surface-0);
+    background: var(--color-accent-warm);
+    border-radius: var(--radius-full);
+
   }
   .scene-key {
     position: relative;
@@ -76,7 +118,9 @@
     width: var(--key);
     height: var(--key);
     border-radius: var(--radius-full);
-    background: var(--pill-face);
+    background: var(--glass-face, var(--pill-face));
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
     border: 1px solid var(--pill-border);
     box-shadow: var(--pill-edge);
     color: var(--color-text-primary);
@@ -87,7 +131,18 @@
     background: color-mix(in srgb, currentColor 16%, var(--pill-face));
   }
   button:disabled { opacity: .5; }
-  .reveal .scene-key { outline: 2px solid var(--color-text-primary); outline-offset: 1px; }
+  .scene-key::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    outline: 1px solid var(--glass-border);
+    outline-offset: 1px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--duration-enter) var(--ease-in-out);
+  }
+  .reveal .scene-key::before { opacity: 1; }
   .scene-help {
     position: absolute;
     bottom: calc(100% + var(--space-2));
@@ -99,7 +154,7 @@
     justify-items: end;
     gap: var(--space-2);
     opacity: 0;
-    transition: opacity var(--duration-normal) var(--ease-out);
+    transition: opacity var(--duration-enter) var(--ease-in-out);
   }
   .reveal .scene-help, .image-scenes:has(:focus-visible) .scene-help { opacity: 1; }
   .names {
@@ -141,7 +196,9 @@
     overflow: auto;
     overflow-wrap: anywhere;
     padding: var(--space-3);
-    background: var(--pill-face);
+    background: var(--glass-face, var(--pill-face));
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
     border: 1px solid var(--pill-border);
     border-radius: var(--radius-2xl);
     box-shadow: var(--pill-edge);

@@ -24,7 +24,7 @@
     {@const image = !!undoOffer.subject?.imageRoom}
     <div class="undo-toast" class:image-undo={image} role="status" aria-live="polite" style={`--undo-window:${UNDO_WINDOW_MS}ms`}>
       <span class="undo-label">{label(undoOffer.subject)}</span>
-      <button class="pressable" class:primary-btn={!image} class:undo-back={image} type="button" onclick={runUndo}>{image ? m.player_back() : m.undo_action()}</button>
+      <button class="pressable" class:primary-btn={!image} class:undo-back={image} type="button" onclick={runUndo}>{m.undo_action()}</button>
       <button class="undo-close pressable" type="button" aria-label={m.common_close()} onclick={dismissUndo}>×</button>
       {#if !still}<span class="undo-bar" aria-hidden="true"></span>{/if}
     </div>
@@ -61,6 +61,9 @@
     background: var(--pill-face);
     border-color: var(--pill-border);
     box-shadow: var(--pill-edge);
+  }
+  :global(body:has(.sheet-image-scenes)) .image-undo {
+    bottom: calc(var(--bar-bottom) + var(--tablet-app-height) + env(safe-area-inset-bottom, 0px));
   }
   .undo-back {
     flex: none;

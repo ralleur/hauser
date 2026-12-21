@@ -285,4 +285,7 @@ if (session.mode !== 'private') {
   });
 }
 
+// Native scrolling is available immediately. Load the edge animations after paint.
+afterFirstPaint(() => { void import('./lib/motion/scroll-bounce.js'); });
+
 export default mountedApp;

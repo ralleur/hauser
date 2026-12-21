@@ -194,12 +194,7 @@
     `--layout-total:${preset.totalPercent}%;--slot-min:${preset.slotMinPx}px;--hero-min:${preset.heroMinPx}px;--slot-count:${layoutManager.preview.slots.length}`,
   );
 
-  /* Ein Konfigurationsmodus (Owner 2026-10-19): langer Druck auf den
-     Hintergrund und der Wisch nach links öffnen den Raum-Konfigurationsmodus
-     des gezeigten Raums. Dort stehen auch Breite, Ansicht und Raster, die
-     früher in der Leiste von rechts lagen. Im Bedienen-Modus zählt es als
-     Versuch; in der Bildsteuerung erklärt schon der erste den Weg übers h,
-     damit der Weg zur Freigabe erkennbar bleibt. */
+  // Halten bezieht sich auf den sichtbaren Raum. Die Ansicht hat ihren eigenen Dialog.
   function openConfig(): void {
     if (!editMode.active) { noteBlockedConfigAttempt(imageView); return; }
     const roomId = appState.currentRoom ?? appState.rooms[0]?.id;
@@ -215,12 +210,11 @@
   }
 
   /* Bildsteuerung: ein kurzer Tipp auf eine Stelle ohne Gerät zeigt für
-     einen Moment, was wo liegt, und den Weg zurück zur Leiste
+     die Gerätenamen und den Weg zurück zur Leiste
      (ralleur/hauser#42: ohne Geräte im Bild fand man nicht mehr heraus).
      Langer Druck und Wisch zählen nicht als Tipp. */
   // No scene command while the incoming picture is still loading or sliding.
   $effect(() => onview(imageView, imageView && panelsHidden && !peer && !viewChanging ? displayed ?? null : null));
-  let revealTimer: ReturnType<typeof setTimeout> | undefined;
   let freeDown = { at: 0, x: 0, y: 0 };
   function onFreeDown(event: PointerEvent): void {
     freeDown = { at: event.timeStamp, x: event.clientX, y: event.clientY };
@@ -231,24 +225,18 @@
     showHelp();
   }
   function showHelp(keyboard = false): void {
-    revealDevices = true;
-    if (keyboard) void tick().then(() => stageEl?.querySelector<HTMLButtonElement>('.image-control-hint')?.focus({ preventScroll: true }));
-    clearTimeout(revealTimer);
-    revealTimer = setTimeout(() => {
-      const focused = stageEl?.querySelector('.image-control-hint:focus-visible');
-      if (focused) focused.addEventListener('blur', () => { revealDevices = false; }, { once: true });
-      else revealDevices = false;
-    }, 4000);
+    revealDevices = !revealDevices;
+    if (revealDevices && keyboard) void tick().then(() => stageEl?.querySelector<HTMLButtonElement>('.image-control-hint')?.focus({ preventScroll: true }));
   }
   $effect(() => {
     appState.currentRoom;
     panelsHidden;
     imageView;
     revealDevices = false;
-    return () => clearTimeout(revealTimer);
   });
 
   async function showDevices(event: MouseEvent) {
+    revealDevices = false;
     panelsHidden = false;
     if (event.detail === 0) {
       await tick();
@@ -340,7 +328,7 @@
   {/if}
 
   {#if !roomsView && displayed && !peer}
-    <HeroDeviceTargets reveal={imageView && panelsHidden && revealDevices} scene={frames.get(displayed) ?? null} quickDim={imageView} onshow={sidebar ? showDevices : undefined} />
+    <HeroDeviceTargets reveal={imageView && panelsHidden && revealDevices} scene={frames.get(displayed) ?? null} quickDim={imageView} onshow={showDevices} onedit={openConfig} />
   {/if}
 
   <div class="camera-popout-layer">
@@ -351,10 +339,13 @@
     {/each}
   </div>
 
-  {#if sidebar}
-  <div class="home-panels" inert={panelsHidden} class:is-hidden={panelsHidden} aria-label={m.home_control_surfaces()}
+  {#if sidebar || (imageView && !panelsHidden)}
+  <div class="home-panels"  inert={panelsHidden} class:is-hidden={panelsHidden} aria-label={m.home_control_surfaces()}
        use:swipeleft={{ onSwipe: () => { panelsHidden = true; }, angle: 55, enabled: !panelsHidden }}>
-    {#each layoutManager.preview.slots as slot, index (slot.id)}
+    {#if imageView && !panelsHidden}
+      <button type="button" class="image-back pressable" onclick={() => { panelsHidden = true; }}>{m.standby_edit_done()}</button>
+    {/if}
+    {#each layoutManager.preview.slots.slice(0, sidebar ? undefined : 1) as slot, index (slot.id)}
       {@const selected = slotRoom(slot.roomId)}
       <aside class="home-panel on-image" aria-label={m.home_control_surface({ number: index + 1 })}>
         {#if roomsView}

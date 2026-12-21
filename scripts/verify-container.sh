@@ -47,7 +47,7 @@ docker compose exec -T hauser sh -ec '
     test -s "./licenses/$tool.txt"
   done
   for file in licenses/NOTICE server/room-scenes.mjs server/room-scene-render.mjs \
-      room-image-contract/scene/model.js room-image-contract/scene/mounting.js; do
+      room-image-contract/scene/model.js room-image-contract/scene/alignment.js room-image-contract/scene/mounting.js; do
     test -s "$file"
   done
 '

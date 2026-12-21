@@ -261,7 +261,7 @@ export function devicesIn(room:string) {
   }
   return [...items.values()];
 }
-export function liveFrame(room:string,scene:Scene,bindings:Bindings) {
+export function liveFrame(room:string,scene:Scene,bindings:Bindings,draft?:Record<string,import('../../state/scene-config.ts').SceneMemberState>) {
   const devices=devicesIn(room);
   const conflicts=overlaps(bindings,devices);
   const condition=resolvedWeatherCondition(simulation.weather,location.search,outdoor.condition);
@@ -271,7 +271,7 @@ export function liveFrame(room:string,scene:Scene,bindings:Bindings) {
   const day=100*(simulation.dusk??appState.heroDusk*(condition==='cloudy'?.66:condition==='rainy'?.52:1));
   const frame=project(scene,bindings,id=>{
     if(conflicts.has(id)||!devices.some(d=>d.id===id))return undefined;
-    return imageLight(id, runtime.merged(id) as LightValue | undefined);
+    return draft?.[id] ?? imageLight(id, runtime.merged(id) as LightValue | undefined);
   },day,simulation.weather||settingsValues.ambientWeather?sky:'clear',Math.min(100,45+wind*1.375));
   for (const [id, shade] of Object.entries(frame.shades)) {
     const entityId = bindings[id]?.entityId;
@@ -282,10 +282,10 @@ export function liveFrame(room:string,scene:Scene,bindings:Bindings) {
   const preview=simulation.scene;
   if(preview?.room===room && preview.master===scene.master) {
     Object.assign(frame.shades,preview.shades);
-    Object.assign(frame.lights,preview.lights);
+    if (!draft) Object.assign(frame.lights,preview.lights);
     if(preview.sky)frame.sky=preview.sky;
     frame.intensity=preview.intensity;
   }
-  if(simulation.lightsOff)for(const id in frame.lights)frame.lights[id]={...frame.lights[id],level:0};
+  if(!draft && simulation.lightsOff)for(const id in frame.lights)frame.lights[id]={...frame.lights[id],level:0};
   return frame;
 }

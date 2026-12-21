@@ -24,9 +24,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 .hero-device-target:focus-visible { outline: 2px solid var(--color-accent-warm); outline-offset: 2px; }
-/* Bildsteuerung: Tipp (Panel) bzw. Doppeltipp (Telefon) auf eine freie Stelle
-   zeigt kurz, was wo liegt —
-   Zonen und Punkte als helle Umrisse, darüber die Namen. Kommt und geht weich. */
+/* Konturen und Beschriftungen blenden beim Tipp ins freie Bild gemeinsam ein und aus. */
 .hero-device-target::after {
   content: '';
   position: absolute;
@@ -35,14 +33,16 @@
   border: 2px dashed color-mix(in srgb, #fff 85%, transparent);
   background: color-mix(in srgb, var(--color-accent-warm) 18%, transparent);
   opacity: 0;
-  transition: opacity var(--duration-dusk) var(--ease-in-out);
+  transition: opacity var(--duration-enter) var(--ease-in-out);
   pointer-events: none;
 }
 .room-hero-targets.is-revealed .hero-device-target::after {
   opacity: 1;
-  transition: opacity var(--duration-enter) var(--ease-out);
 }
+.room-hero-targets.is-revealed .hero-device-help { opacity: 1; }
 .hero-device-help {
+  opacity: 0;
+  transition: opacity var(--duration-enter) var(--ease-in-out);
   position: absolute;
   inset: calc(var(--bar-top) + var(--space-3)) var(--space-3) calc(var(--bar-bottom) + var(--space-3));
   gap: var(--space-2);
@@ -72,6 +72,7 @@
 }
 .hero-device-label strong { font-weight: var(--font-weight-semibold); }
 .hero-device-help .image-control-hint {
+  color: var(--glass-text);
   min-height: var(--touch-min);
   padding-inline: var(--space-4);
   border: 1px solid var(--pill-border);
@@ -81,8 +82,8 @@
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   font-weight: var(--font-weight-medium);
-  pointer-events: auto;
 }
+.is-revealed .hero-device-help .image-control-hint { pointer-events: auto; }
 .hero-config-hitarea {
   background: transparent;
   padding: 0;
@@ -144,7 +145,7 @@
   stroke-width: 2;
   stroke-dasharray: 6 4;
   opacity: 0;
-  transition: opacity var(--duration-dusk) var(--ease-in-out);
+  transition: opacity var(--duration-enter) var(--ease-in-out);
   pointer-events: none;
 }
 .room-hero-targets.is-revealed .hero-device-polygon-outline,
@@ -172,3 +173,14 @@
   vector-effect: non-scaling-stroke;
   pointer-events: all;
 }
+
+.status-group .image-device-toggle {
+  display:flex; gap:var(--space-2); width:auto; padding-inline:var(--space-2); font-size:var(--text-sm);
+}
+.status-group .image-device-toggle[aria-pressed=true] { color:var(--color-accent-warm); }
+.home-panels .image-back {
+  position:absolute; z-index:2; left:calc(100% + var(--space-2)); top:0; min-height:var(--touch-min);
+  background:var(--glass-face,var(--pill-face)); border:1px solid var(--pill-border); border-radius:var(--radius-full);
+  box-shadow:var(--pill-edge); color:var(--glass-text); padding-inline:var(--space-4); backdrop-filter:var(--glass-blur);
+}
+.is-phone .hero-device-help { bottom:calc(var(--tablet-dock-height) + var(--tablet-app-height) + var(--space-3)); }

@@ -2,21 +2,10 @@
   /* ── Darstellung · Layout & Bedienung ── */
   import Icon from '../Icon.svelte';
   import { layoutManager } from '../../state/layout-manager.svelte.ts';
-  import { appState } from '../../state/app.svelte.ts';
-  import { showScreen } from '../../state/nav.svelte.ts';
-  import { openRoomEdit } from '../../state/overlay.svelte.ts';
   import { widthPreset } from '../../state/layout-config.ts';
   import { settingsValues, setOffConfirmBefore } from '../../state/settings.svelte.ts';
   import { confirmThen, isConfirming } from '../../state/settings-actions.svelte.ts';
   import { m } from '../../../paraglide/messages.js';
-
-  /* Ein Konfigurationsmodus (Owner 2026-10-19): Breite, Ansicht und Raster
-     stehen im Raum-Konfigurationsmodus auf der Startseite. */
-  function configureOnHome(): void {
-    const roomId = appState.currentRoom ?? appState.rooms[0]?.id;
-    showScreen('home');
-    if (roomId) openRoomEdit(roomId);
-  }
 
   const layoutSummary = $derived(!layoutManager.applied.sidebar
     ? (layoutManager.applied.homeView === 'rooms' ? m.layout_home_view_rooms() : m.layout_home_view_image())
@@ -37,10 +26,10 @@
   <div class="settings-row" data-setting-id="layout-config">
     <span class="settings-row-icon"><Icon name="i-tune" cls="icon icon-md" /></span>
     <div class="settings-row-text">
-      <span class="settings-row-label">{m.sys_control_surfaces()}</span>
+      <span class="settings-row-label">{m.display_settings()}</span>
       <span class="settings-row-sub">{layoutSummary}</span>
     </div>
-    <button class="secondary-btn pressable" type="button" onclick={configureOnHome}>{m.sys_configure()}</button>
+    <button class="secondary-btn pressable" type="button" onclick={() => layoutManager.show()}>{m.sys_configure()}</button>
   </div>
 
   <div class="settings-row" data-setting-id="layout-reset">

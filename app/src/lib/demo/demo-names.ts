@@ -79,32 +79,22 @@ export function applyDemoNames(rooms: DemoRoom[]): void {
   if (!IS_DEMO) return;
   translateDemoNames(rooms);
   const present = new Set(['wohnzimmer', 'kueche']);
+  for (const item of rooms) item.presence = present.has(item.id);
+}
+
+/** Seed the simulated thermostats themselves so a setpoint change keeps the measured value. */
+export function demoClimateSeed(): [string, unknown][] {
   const climate: Readonly<Record<string, { target: number; current: number }>> = {
     wohnzimmer: { target: 21, current: 23.5 },
     schlafzimmer: { target: 18, current: 22.5 },
     bad: { target: 21, current: 22 },
   };
-  const store = (window as unknown as {
-    __hmi?: { runtime?: { store?: {
-      get: (entityId: string) => { value?: unknown } | undefined;
-      set: (entityId: string, value: unknown) => void;
-    } } };
-  }).__hmi?.runtime?.store;
-  const merge = (entityId: string, value: Record<string, unknown>) => {
-    const current = store?.get(entityId)?.value;
-    store?.set(entityId, {
-      ...(current && typeof current === 'object' && !Array.isArray(current) ? current : {}),
-      ...value,
-    });
-  };
-
-  for (const item of rooms) {
-    item.presence = present.has(item.id);
-
-    const configured = demoHouseholdConfig.rooms.find(({ id }) => id === item.id);
-    const climateEntity = configured?.visibleEntities.find(({ role }) => role === 'climate');
-    if (climateEntity && climate[item.id]) {
-      merge(climateEntity.entityId, { ...climate[item.id], hvac: 'heat' });
+  const seed: [string, unknown][] = [];
+  for (const room of demoHouseholdConfig.rooms) {
+    const thermostat = room.visibleEntities.find(({ role }) => role === 'climate');
+    if (thermostat && climate[room.id]) {
+      seed.push([thermostat.entityId, { ...climate[room.id], hvac: 'heat' }]);
     }
   }
+  return seed;
 }

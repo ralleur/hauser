@@ -61,6 +61,9 @@ const {
 export const {
   deriveRoomImagePhoneVariants,
 } = await import(`${roomImageContractBase}/room-image-phone-derivation-policy-v1.${roomImageContractExtension}`);
+export const { opening, alignPane } = await import(
+  `${roomImageContractBase}/scene/alignment.${roomImageContractExtension}`
+);
 export const { validScene } = await import(
   `${roomImageContractBase}/scene/model.${roomImageContractExtension}`
 );

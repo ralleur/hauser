@@ -169,6 +169,7 @@ export function haToClimate(raw: RawEntity): ClimateValue {
   const target = typeof t === 'number' ? t : 20;
   const hvac: ClimateValue['hvac'] = HVAC_MODES.has(raw.state as HvacMode) ? (raw.state as HvacMode) : 'off';
   const v: ClimateValue = { target, hvac };
+  if (typeof t !== 'number' || raw.state === 'unavailable' || raw.state === 'unknown') v.targetUnknown = true;
   // Ist-Temperatur (read-only): nur übernehmen, wenn die Entität sie meldet —
   // sonst bleibt `current` undefined und die Anzeige greift auf den nächsten
   // Fallback zurück (roomTemperature()).

@@ -10,7 +10,7 @@
    Fenster" reicht ein Bruchteil der Pixel. */
 
 import { continuousPanes } from './room-window-frames.mjs';
-import { sharp } from './runtime-env.mjs';
+import { alignPane, sharp } from './runtime-env.mjs';
 import { detectRoomImageRegions, regionsRecord } from './room-image-regions.mjs';
 
 /* Gemessen am 2026-09-06: Mit 1024 px übersah das Modell in einer dreiteiligen
@@ -72,9 +72,10 @@ export async function detectRegionsForAsset(assetId, {
 
   const windows = detection.regions.filter(r => r.kind === 'window' && r.points.length === 4);
   let regions = detection.regions;
-  if (windows.length > 1) {
+  if (windows.length) {
     const panes = windows.map(region => ({ region, frame: region.points, visible: [region.points], holes: [] }));
-    const checked = await continuousPanes(prepared, panes, sharp);
+    // Snap new proposals once, before they can become editable local regions.
+    const checked = await continuousPanes(prepared, panes, sharp, alignPane);
     const kept = new Map(checked.map(p => [p.region, p.frame]));
     regions = regions.filter(r => !windows.includes(r) || kept.has(r))
       .map(r => kept.has(r) ? { ...r, points: kept.get(r) } : r);

@@ -21,6 +21,7 @@ import {roomArtService,roomDesign} from '../../../../server/room-art.mjs';
 // @ts-expect-error Server modules are native ESM.
 import {readScene,renderLightMap,saveScene,transitionScene} from '../../../../server/room-scenes.mjs';
 import {LocalPreview} from './client.ts';
+import {alignScene} from './alignment.ts';
 import {lightProfile,localScene,place} from './mounting.ts';
 import {validScene,type Lamp,type Scene} from './model.ts';
 import {rectangle} from '../object-shapes.ts';
@@ -42,6 +43,29 @@ const digest=(bytes:Uint8Array)=>createHash('sha256').update(bytes).digest('hex'
 const marker=(id:string,x:number,y:number,radius=.018):Lamp=>({id,x,y,radius,kelvin:3000,gain:2.2,pass:'',direction:null});
 
 describe('Local aperture measurement',()=>{
+  it('refits nominal openings from the image without replacing saved geometry or manual corrections',()=>{
+    const w=400,h=250;
+    const rgba=new Uint8ClampedArray(4*w*h).fill(180);
+    const scene=localScene('a'.repeat(64),w,h);
+    const lamp=marker('shade',.49,.5,40/w);
+    lamp.direction=0;
+    lamp.glow=lightProfile(lamp,w/h,[.78*40/w,.78*9/h,0]);
+    place(scene,lamp,lamp);
+    scene.lights=[lamp];
+    for(let i=0;i<w*h;i++){
+      const dx=i%w+.5-200,dy=Math.floor(i/w)+.5-125;
+      if((dx/40)**2+((dy+.19*dx)/9)**2<1)rgba.fill(32,4*i,4*i+3);
+    }
+    const before=structuredClone(scene);
+    const fitted=alignScene(scene,rgba,w,h).lights[0];
+    expect(fitted.x*w).toBeCloseTo(200);
+    expect(fitted.glow![0]*w).toBeCloseTo(40,0);
+    expect(fitted.glow![2]*h/w).toBeCloseTo(-.19,2);
+    expect(scene).toEqual(before);
+    lamp.glow[0]=.08;
+    expect(alignScene(scene,rgba,w,h).lights[0]).toBe(lamp);
+  });
+
   it('distinguishes tilted dark and bright ellipses from weak, rectangular, circular and open contours',async()=>{
     const w=256,h=160;
     for(const shape of ['dark','bright','ink','weak','box','globe','open']) {

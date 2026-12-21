@@ -13,7 +13,7 @@ import { runtime } from '../adapter/runtime.svelte.ts';
 import { dispatchScene } from '../adapter/scene-check.ts';
 import { offerUndo } from './undo.svelte.ts';
 import type { HaScene } from '../adapter/types.ts';
-import { setSceneEditLeaveHook } from './scene-edit-overlay.svelte.ts';
+import { sceneEdit, setSceneEditLeaveHook } from './scene-edit-overlay.svelte.ts';
 import { appState, type Room } from './app.svelte.ts';
 import { deviceManager } from './device-manager.svelte.ts';
 import {
@@ -49,6 +49,19 @@ export const sceneManager = $state({
   config: loadSceneConfig(),
 });
 
+// Alle Mutationen erzeugen eine neue Konfiguration. Erst Speichern veröffentlicht sie.
+let draft = $state<SceneConfig | null>(null);
+let editSession = 0;
+function workingConfig(): SceneConfig { return draft ?? sceneManager.config; }
+
+export function saveSceneDraft(): boolean {
+  if (!draft) return true;
+  if (!saveSceneConfig(draft)) return false;
+  sceneManager.config = draft;
+  draft = null;
+  return true;
+}
+
 function roomById(roomId: string): Room | undefined {
   return appState.rooms.find((r) => r.id === roomId);
 }
@@ -58,37 +71,37 @@ function roomById(roomId: string): Room | undefined {
 
 /** Die wählbaren Szenen eines Raums, in Anzeigereihenfolge. */
 export function scenes(roomId: string): SceneDef[] {
-  return sceneList(sceneManager.config, roomId);
+  return sceneList(workingConfig(), roomId);
 }
 
 /** Definition einer Szene in einem Raum. */
 export function sceneDefOf(roomId: string, sceneId: SceneId): SceneDef | undefined {
-  return sceneDefIn(sceneManager.config, roomId, sceneId);
+  return sceneDefIn(workingConfig(), roomId, sceneId);
 }
 
 /** Neue eigene Szene in diesem Raum anlegen und ihre Id liefern. */
 export function createScene(roomId: string, label: string): SceneId {
-  const { config, id } = addCustomScene(sceneManager.config, roomId, label);
+  const { config, id } = addCustomScene(workingConfig(), roomId, label);
   updateConfig(config);
   return id;
 }
 
 /** Szene in diesem Raum umbenennen — auch eine der eingebauten. */
 export function renameScene(roomId: string, sceneId: SceneId, label: string): void {
-  updateConfig(setSceneName(sceneManager.config, roomId, sceneId, label));
+  updateConfig(setSceneName(workingConfig(), roomId, sceneId, label));
 }
 
 /** Szene aus diesem Raum löschen und die Id der danach anzuzeigenden liefern. */
 export function removeScene(roomId: string, sceneId: SceneId): SceneId | null {
-  const next = deleteScene(sceneManager.config, roomId, sceneId);
-  if (next === sceneManager.config) return sceneId;
+  const next = deleteScene(workingConfig(), roomId, sceneId);
+  if (next === workingConfig()) return sceneId;
   updateConfig(next);
   return scenes(roomId)[0]?.id ?? null;
 }
 
 /** Mitglied innerhalb der Szene an eine neue Position schieben. */
 export function reorderMember(roomId: string, sceneId: SceneId, entityId: string, targetIndex: number): void {
-  updateConfig(reorderSceneMember(sceneManager.config, roomId, sceneId, entityId, targetIndex, sceneDefaults(roomId)));
+  updateConfig(reorderSceneMember(workingConfig(), roomId, sceneId, entityId, targetIndex, sceneDefaults(roomId)));
 }
 
 /** Default-Mitglieder (alle Raum-Lichter) der Szene eines Raums. */
@@ -99,28 +112,28 @@ export function sceneDefaults(roomId: string): string[] {
 
 /** Aufgelöste Mitglieder (Default ± Overrides) einer Szene. */
 export function sceneMembers(roomId: string, sceneId: SceneId): string[] {
-  return resolveSceneMembers(sceneDefaults(roomId), sceneOverride(sceneManager.config, roomId, sceneId));
+  return resolveSceneMembers(sceneDefaults(roomId), sceneOverride(workingConfig(), roomId, sceneId));
 }
 
 export function sceneCustomized(roomId: string, sceneId: SceneId): boolean {
-  return isSceneCustomized(sceneManager.config, roomId, sceneId);
+  return isSceneCustomized(workingConfig(), roomId, sceneId);
 }
 
 export function addToScene(roomId: string, sceneId: SceneId, entityId: string): void {
-  updateConfig(addSceneMember(sceneManager.config, roomId, sceneId, entityId, sceneDefaults(roomId)));
+  updateConfig(addSceneMember(workingConfig(), roomId, sceneId, entityId, sceneDefaults(roomId)));
 }
 
 export function removeFromScene(roomId: string, sceneId: SceneId, entityId: string): void {
-  updateConfig(removeSceneMember(sceneManager.config, roomId, sceneId, entityId, sceneDefaults(roomId)));
+  updateConfig(removeSceneMember(workingConfig(), roomId, sceneId, entityId, sceneDefaults(roomId)));
 }
 
 export function resetScene(roomId: string, sceneId: SceneId): void {
-  updateConfig(resetSceneOverride(sceneManager.config, roomId, sceneId));
+  updateConfig(resetSceneOverride(workingConfig(), roomId, sceneId));
 }
 
 /** Gesetzter Zielzustand eines Mitglieds (undefined = Szenen-Default). */
 export function memberState(roomId: string, sceneId: SceneId, entityId: string): SceneMemberState | undefined {
-  return sceneMemberState(sceneManager.config, roomId, sceneId, entityId);
+  return sceneMemberState(workingConfig(), roomId, sceneId, entityId);
 }
 
 /** Zielzustand, den die Szene für das Mitglied fährt (Default eingerechnet). */
@@ -130,19 +143,18 @@ export function memberTarget(roomId: string, sceneId: SceneId, entityId: string)
   return scene ? sceneMemberTarget(scene, state) : (state ?? { on: false });
 }
 
-/** Zielzustand setzen (undefined = zurück auf den Szenen-Default) und ihn
-    sofort auf das Gerät fahren, damit die Wirkung sichtbar ist. */
+/** Zielzustand setzen, undefined übernimmt den Szenenstandard. */
 export function setMemberState(
   roomId: string,
   sceneId: SceneId,
   entityId: string,
   state: SceneMemberState | undefined,
 ): void {
-  updateConfig(setSceneMemberState(sceneManager.config, roomId, sceneId, entityId, state));
-  previewMember(roomId, sceneId, entityId);
+  updateConfig(setSceneMemberState(workingConfig(), roomId, sceneId, entityId, state));
 }
 
 function updateConfig(config: SceneConfig): void {
+  if (sceneEdit.mode === 'open') { draft = config; return; }
   sceneManager.config = config;
   saveSceneConfig(config);
 }
@@ -213,10 +225,7 @@ export function applyScene(roomId: string, sceneId: SceneId): void {
   }
 }
 
-/* Undo statt Bestätigen (Paket 6): der Szenenwechsel aus der Szenenleiste
-   geht sofort raus und lässt fünf Sekunden lang den Weg zurück offen. Die
-   Live-Vorschau im Editor nutzt bewusst weiter applyScene ohne Streifen —
-   sie hat mit restoreScenePreview ihren eigenen Rückweg. */
+// Nur das Ausführen einer Szene löst Gerätebefehle und den Rückweg aus.
 export function applySceneWithUndo(roomId: string, sceneId: SceneId, imageRoom?: string): void {
   const members = sceneMembers(roomId, sceneId).flatMap(id => {
     const group = deviceManager.config.groups[id]?.members ?? lightGroupMembers(id);
@@ -266,17 +275,14 @@ export function isSceneActive(roomId: string, sceneId: SceneId): boolean {
   return members.every((entityId) => memberMatchesTarget(entityId, memberTarget(roomId, sceneId, entityId)));
 }
 
-/* ── Live-Vorschau im Editor ──
-   Der Editor fährt jede Änderung sofort auf die Geräte (Apple-Home-Gefühl).
-   Vor dem ersten Eingriff pro Entität wird der aktuelle Zustand gemerkt; beim
-   Verlassen des Overlays stellt restoreScenePreview() ihn wieder her. */
+// Nur der ausdrücklich bestätigte HA-Import benötigt reale Gerätezustände.
 const previewSnapshot = new Map<string, unknown>();
 
 /* Eine Lichtgruppe aus Home Assistant steht oft neben ihren Lampen im Raum.
    Ihr Sammelwert heißt „an“, sobald eine brennt — zurückgestellt schaltete sie
    beim Verlassen auch die Lampen wieder an, die vorher aus waren (simon42,
    Cpt.Hardy, 0.47.0). Deshalb werden ihre Lampen einzeln gemerkt. */
-function lightGroupMembers(entityId: string): readonly string[] {
+export function lightGroupMembers(entityId: string): readonly string[] {
   return deviceManager.catalog.find((i) => i.entityId === entityId)?.capabilities?.members ?? [];
 }
 
@@ -298,29 +304,7 @@ function restoredByMembers(entityId: string): boolean {
   return members.length > 0 && members.every((id) => previewSnapshot.has(id));
 }
 
-/** Ein einzelnes Mitglied auf seinen Szenen-Zielzustand fahren. */
-export function previewMember(roomId: string, sceneId: SceneId, entityId: string): void {
-  const scene = sceneDefOf(roomId, sceneId);
-  if (!scene) return;
-  rememberPreview(entityId);
-  const [cmd] = buildSceneCommands(scene, [memberInfo(roomId, sceneId, entityId)]);
-  if (cmd) runtime.dispatch(cmd.command, cmd.optimistic);
-}
-
-/** Die ganze Szene als Vorschau fahren (Öffnen, Szenen-Tab-Wechsel). */
-export function previewScene(roomId: string, sceneId: SceneId): void {
-  for (const entityId of sceneMembers(roomId, sceneId)) rememberPreview(entityId);
-  applyScene(roomId, sceneId);
-}
-
-/* ── Szenen aus Home Assistant übernehmen ──
-   Wer in HA schon Szenen gepflegt hat, soll sie nicht nachbauen müssen. Die
-   Mitglieder stehen in der Szene selbst; die Zielzustände gibt Home Assistant
-   über den WebSocket nicht heraus, deshalb wird die Szene EINMAL gefahren und
-   der erreichte Zustand der Mitglieder übernommen. Das ist im Editor kein
-   Fremdkörper: er fährt ohnehin jede Änderung live auf die Geräte, und beim
-   Schließen stellt restoreScenePreview() den Zustand von vorher wieder her. */
-
+/* HA liefert keine Zielwerte. Nur beim Import wird einmalig ausgelöst. */
 /** Wartezeit zwischen `scene.turn_on` und dem Auslesen — Lampen brauchen einen
     Moment, bis der neue Zustand in Home Assistant steht. */
 const IMPORT_SETTLE_MS = 1200;
@@ -348,6 +332,17 @@ export function sceneImportCandidates(roomId: string, haScenes: readonly HaScene
 export async function importHaScene(roomId: string, scene: HaScene): Promise<SceneId | null> {
   const members = scene.members.filter(isSceneCapableEntity);
   if (members.length === 0) return null;
+  const session = editSession;
+  for (const entityId of members) rememberPreview(entityId);
+  let values;
+  try {
+    await runtime.activateScene(scene.entityId);
+    await new Promise((resolve) => setTimeout(resolve, IMPORT_SETTLE_MS));
+    values = await runtime.readStates(members);
+  } finally {
+    restoreScenePreview();
+  }
+  if (session !== editSession) return null;
   const sceneId = createScene(roomId, scene.name);
 
   // Mitgliedschaft: exakt die der HA-Szene — Raum-Lichter, die sie nicht kennt,
@@ -357,20 +352,15 @@ export async function importHaScene(roomId: string, scene: HaScene): Promise<Sce
   }
   for (const entityId of members) addToScene(roomId, sceneId, entityId);
 
-  // Vor dem Fahren merken, damit das Schließen des Editors zurücknimmt.
-  for (const entityId of members) rememberPreview(entityId);
-  await runtime.activateScene(scene.entityId);
-  await new Promise((resolve) => setTimeout(resolve, IMPORT_SETTLE_MS));
-  const values = await runtime.readStates(members);
   for (const entityId of members) {
     const state = sceneMemberStateFromValue(values[entityId]);
-    if (state) updateConfig(setSceneMemberState(sceneManager.config, roomId, sceneId, entityId, state));
+    if (state) updateConfig(setSceneMemberState(workingConfig(), roomId, sceneId, entityId, state));
   }
   return sceneId;
 }
 
-/** Zustand von vor dem Öffnen des Editors wiederherstellen. */
-export function restoreScenePreview(): void {
+/** Zustand vor dem Import wiederherstellen. */
+function restoreScenePreview(): void {
   for (const [entityId, value] of previewSnapshot) {
     if (restoredByMembers(entityId)) continue;
     const restore = buildRestoreCommand(entityId, value);
@@ -379,11 +369,8 @@ export function restoreScenePreview(): void {
   previewSnapshot.clear();
 }
 
-/* Der Overlay-Zustand liegt in scene-edit-overlay.svelte.ts, damit die Shells
-   ihn lesen können, ohne die Szenen-Logik in den Startup-Chunk zu ziehen
-   (docs/03). Hier wird nur das Zurücknehmen der Vorschau eingehängt und die
-   Overlay-API weitergereicht, damit Aufrufer eine Import-Quelle behalten. */
-setSceneEditLeaveHook(restoreScenePreview);
+// Schließen, Escape und ein Wechsel der Ansicht verwerfen den Entwurf.
+setSceneEditLeaveHook(() => { draft = null; editSession++; });
 
 export {
   sceneEdit,

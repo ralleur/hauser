@@ -14,6 +14,8 @@ import {
 } from '../../../server/room-image-regions.mjs';
 // @ts-expect-error Serverquellen sind JavaScript ohne Typdeklarationen.
 import { assetsWithoutRegions, detectRegionsForAsset } from '../../../server/room-image-region-service.mjs';
+// @ts-expect-error Serverquellen sind JavaScript ohne Typdeklarationen.
+import { sharp } from '../../../server/runtime-env.mjs';
 
 /* Paket 13: Der Server fragt einmal pro Bildset, wo die Fenster sind. Was
    zurückkommt, ist die Antwort eines Modells — also grundsätzlich verdächtig. */
@@ -78,7 +80,11 @@ describe('Erkennung eines Bildsets', () => {
     setRegions: vi.fn(),
     ...overrides,
   });
-  const prepare = async () => new Uint8Array([9]);
+  // One pane, inset by two pixels in the detector's proposal.
+  const prepare = async () => sharp({
+    create: { width: 1000, height: 600, channels: 3, background: 'black' },
+  }).composite([{ input: { create: { width: 404, height: 304, channels: 3, background: 'white' } },
+    left: 98, top: 58 }]).png().toBuffer();
 
   it('schreibt das Ergebnis in den Katalog', async () => {
     const assetStore = store();
@@ -91,6 +97,11 @@ describe('Erkennung eines Bildsets', () => {
     });
     expect(result.ok).toBe(true);
     expect(assetStore.setRegions).toHaveBeenCalledWith('abc', expect.objectContaining({ source: 'model' }));
+    const [opening] = result.regions.regions;
+    expect(opening.points[0].x * 1000).toBeCloseTo(97.5);
+    expect(opening.points[0].y * 600).toBeCloseTo(57.5);
+    expect(opening.points[2].x * 1000).toBeCloseTo(502.5);
+    expect(opening.points[2].y * 600).toBeCloseTo(362.5);
   });
 
   it('lässt den Katalog in Ruhe, wenn das Modell nicht antwortet', async () => {

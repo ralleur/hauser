@@ -36,13 +36,14 @@
   /* Bildsteuerung: ein Tipp (Panel) bzw. Doppeltipp (Telefon) auf eine
      freie Stelle zeigt für einen Moment Zonen, Punkte und Namen; die Dauer
      hält der Aufrufer. */
-  let { reveal = false, phone = false, quickDim = false, position, headActions, onshow, scene: dynamic }: {
+  let { reveal = false, phone = false, quickDim = false, position, headActions, onshow, onedit, scene: dynamic }: {
     scene: Selection | null;
     reveal?: boolean;
     phone?: boolean;
     quickDim?: boolean;
     headActions?: HTMLDivElement;
     onshow?: (event: MouseEvent) => void;
+    onedit?: () => void;
     /** Tatsächlich gezeigter Bildausschnitt, auch beim Projekt-Fallback. */
     position?: string;
   } = $props();
@@ -144,9 +145,8 @@
 
   let help = $state<HTMLDivElement>();
   $effect(() => {
-    if (!help || !hitLayer) return;
+    if (!help || !hitLayer || (!reveal && !headActions)) return;
     const container = help, layer = hitLayer, button = headActions;
-    reveal;
     hitTargets;
     panelFocus;
     phoneFocus;
@@ -155,7 +155,7 @@
     const observer = new ResizeObserver(update);
     observer.observe(container);
     if (button) observer.observe(button);
-    for (const child of container.children) observer.observe(child);
+    if (reveal) for (const child of container.children) observer.observe(child);
     return () => {
       observer.disconnect();
       if (button) button.style.translate = '';
@@ -176,10 +176,11 @@
     const blocked = zones.map(r => new DOMRect(r.left - padding, r.top - padding, r.width + 2 * padding, r.height + 2 * padding));
     const badge = document.querySelector('.demo-badge')?.getBoundingClientRect();
     if (badge) blocked.push(badge);
-    const scenes = document.querySelector('.image-scenes .scene-help')?.getBoundingClientRect();
-    if (scenes) blocked.push(scenes);
+    for (const scenes of document.querySelectorAll('.sheet-image-scenes, .image-scenes .scene-help')) {
+      if (scenes.clientHeight) blocked.push(scenes.getBoundingClientRect());
+    }
 
-    const items = [...container.children] as HTMLElement[];
+    const items = reveal ? [...container.children] as HTMLElement[] : [];
     if (button) items.unshift(button);
     const sizes = items.map(node => node.getBoundingClientRect());
     let index = 0;
@@ -227,7 +228,7 @@
   }
 </script>
 
-{#if room && (targets.length > 0 || reveal || headActions)}
+{#if room}
   <!-- Beim Bildwechsel auch einen laufenden Druck auf die alte Zuordnung beenden. -->
   {#key dynamic ?? room.id}
   <div class="room-hero-targets" class:is-revealed={reveal} class:is-phone={phone} style:--hero-parallax={`${heroParallax.offsetPx}px`}>
@@ -283,11 +284,12 @@
       <QuickDimmer {...active} {phone} onclose={() => { quick = null; }}
                    ondetail={() => { hold(active.device); quick = null; }} />
     {/if}
-    {#if reveal || headActions}
-      <div class="hero-device-help" bind:this={help}>
-      {#if reveal}
+    <div class="hero-device-help" bind:this={help} inert={!reveal}>
         {#if onshow}
-          <button type="button" class="image-control-hint pressable" onclick={onshow}>{m.img_control_way_back()}</button>
+          <button type="button" class="image-control-hint pressable" onclick={onshow}>{m.room_all_devices()}</button>
+        {/if}
+        {#if onedit}
+          <button type="button" class="image-control-hint pressable" onclick={onedit}>{m.room_edit_title()}</button>
         {/if}
         <span class="hero-empty" role="status">{targets.length ? m.img_outside() : m.img_no_devices()}</span>
         {#each targets as target (target.key)}
@@ -297,9 +299,7 @@
             {#if state}<span>{state}</span>{/if}
           </span>
         {/each}
-      {/if}
-      </div>
-    {/if}
+    </div>
   </div>
   {/key}
 {/if}

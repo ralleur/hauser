@@ -98,7 +98,7 @@ The native app has its own features and release schedule.
 
 ## Status and expectations
 
-The server source in this tree targets **v0.103.0**. Check
+The server source in this tree targets **v0.104.0**. Check
 [published releases](https://github.com/ralleur/hauser/releases) for installable
 versions and [changes by version](CHANGELOG.md). The
 [feature index](https://hauserhome.app/docs/overview/features/) and

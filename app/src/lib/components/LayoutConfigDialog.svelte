@@ -12,12 +12,7 @@
   import TickScale from './TickScale.svelte';
   import { tick } from 'svelte';
 
-  /* Owner-Entscheidung 2026-09-11: kein Titel, kein Übernehmen, kein
-     Abbrechen — jede Einstellung gilt sofort. Der Dialog bleibt rechts und
-     fliegt von dort herein, über allem, statt etwas zu verschieben. Zu geht
-     er per Wisch nach rechts, Tipp daneben oder Escape; auf geht er auch per
-     Wisch von rechts nach links auf der Bühne (HomeScreen). */
-
+  // Anzeigeeinstellungen gelten sofort. Ein Tipp daneben oder Escape schließt.
   let dialog = $state<HTMLElement>();
   let previouslyFocused: HTMLElement | null = null;
   let wasOpen = false;
@@ -85,14 +80,16 @@
   <div class="layout-dialog-scrim" class:has-two-slots={config.slots.length === 2}
        role="presentation" onclick={closeOnScrim}>
     <div class="layout-dialog" class:is-closing={layoutManager.closing}
-         role="dialog" aria-modal="true" aria-label={m.layout_title()}
+         role="dialog" aria-modal="true" aria-label={m.display_settings()}
          tabindex="-1" bind:this={dialog}
          use:swipeleft={{ onSwipe: close, direction: 'right', angle: 70, ignore: '.tickscale', enabled: !layoutManager.closing }}
          onanimationend={onAnimationEnd}>
-      <!-- Kein Titel: oben rechts steht nur der Weg zurück auf Standard. -->
+
       <header class="layout-dialog-head">
+        <h2 class="ld-title">{m.display_settings()}</h2>
         <button class="text-btn pressable" type="button"
                 onclick={() => layoutManager.reset()}>{m.layout_reset()}</button>
+        <button type="button" class="ld-close pressable" aria-label={m.common_close()} onclick={close}>×</button>
       </header>
 
       <div class="layout-config-section layout-slider-settings">
@@ -117,8 +114,13 @@
                       onclick={() => layoutManager.setHomeView('rooms')}>{m.layout_home_view_rooms()}</button>
             </div>
             <ImageControlNotice />
+            <label class="layout-slider-head">
+              {m.layout_sidebar()}
+              <input type="checkbox" checked={config.sidebar} onchange={() => layoutManager.setSidebar(!config.sidebar)} />
+            </label>
           </div>
 
+          {#if config.sidebar}
           <div class="layout-slider-setting">
             <div class="layout-slider-head">
               <span>{m.layout_size_adjust()}</span>
@@ -135,10 +137,11 @@
                        format={() => `${Math.round(panelWidth)}%`} />
           </div>
 
+          {/if}
           <!-- Vollbild: die Raumauswahl legt ihre Spalten selbst nach der Zahl
                der Räume fest; hier steht nur die Obergrenze je Seite, damit
                es bei vielen Räumen keine Mini-Kacheln gibt (#40). -->
-          {#if config.homeView !== 'rooms'}
+          {#if config.sidebar && config.homeView !== 'rooms'}
             <div class="layout-slider-setting">
               <div class="layout-slider-head">
                 <span>{m.layout_rooms_per_page()}</span>
@@ -189,6 +192,7 @@
             </div>
           {/if}
 
+          {#if config.sidebar}
           <!-- Die Kontrollfläche geht nach einer Weile ohne Berührung aus dem
                Bild, damit das Raumbild wirkt (simon42-Forum 2026-09-26); die
                nächste Berührung holt sie zurück. -->
@@ -239,6 +243,7 @@
           {:else}
             <button class="secondary-btn pressable" type="button"
                     onclick={() => layoutManager.addSlot(roomForNewSlot())}>{m.layout_add_second()}</button>
+          {/if}
           {/if}
       </div>
     </div>

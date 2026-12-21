@@ -16,7 +16,12 @@ Climate changes get the same five-second [Undo](/docs/using/scenes/) as scenes.
 
 ## The whole house
 
-The climate pill in the title bar and in the phone's quick-action row sets every thermostat at once. Two round buttons, one dominant target value, the measured current value behind a fine divider.
+Tap the central temperature reading to open **Room climate**. Compare each
+room's measured temperature with its target. A difference of **+0.5°** means
+the room is half a degree warmer than the target. A dash means a value is
+unavailable. Humidity and CO₂ appear under the room name when available.
+
+Use **−** or **+** to adjust the target for the selected rooms.
 
 A **long press on the reading area** of the pill opens the settings that decide what it controls. This works on the panel and on the phone, from any screen.
 
@@ -24,6 +29,7 @@ A **long press on the reading area** of the pill opens the settings that decide 
 
 If the household configuration binds a vacation switch, the phone's quick actions carry a holiday-mode button next to the climate pill. The quick action next to the temperature can also carry any other device.
 
-## Temperature on tiles
+## Room sensors
 
-A room tile can show its current temperature. Room and outdoor temperature also appear on the [standby screen](/docs/using/standby/), with a rising or falling trend.
+In Edit mode, open **Edit room → Settings** to choose the sensors for each room.
+Room and outdoor temperature also appear on the [standby screen](/docs/using/standby/), with a rising or falling trend.

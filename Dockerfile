@@ -59,6 +59,7 @@ RUN npm run build && \
     ./node_modules/.bin/tsc \
       --ignoreConfig \
       src/lib/room-images/scene/model.ts \
+      src/lib/room-images/scene/alignment.ts \
       src/lib/room-images/scene/mounting.ts \
       src/lib/room-images/sharp-runtime.ts \
       src/lib/room-images/room-image-transform-policy-v1.ts \
@@ -96,7 +97,7 @@ COPY container/build-scene-tools.sh ./
 RUN sh build-scene-tools.sh
 
 FROM image-library-runtime AS runtime
-ARG HAUSER_VERSION=0.103.0
+ARG HAUSER_VERSION=0.104.0
 ARG HAUSER_REVISION=""
 ARG HAUSER_SOURCE_URL=""
 LABEL org.opencontainers.image.title="Hauser" \

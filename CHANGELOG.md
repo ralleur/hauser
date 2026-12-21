@@ -3,6 +3,26 @@
 All notable user-visible changes to Hauser are documented here. The project uses
 Semantic Versioning for its public release line.
 
+## [0.104.0] - 2026-12-21
+
+### Edit a room or scene from its picture
+
+- Tap an empty spot in [Image control](https://hauserhome.app/demo/#image)
+  to see device names, states and scene labels. Tap again to hide them.
+  **All devices** opens the tiles.
+- In Edit mode, hold a room to open **Settings**, **Scenes** or **Room image**.
+  Hold a scene to preview your changes in the picture. **Save** keeps the
+  settings. A short tap still runs the scene. Importing a Home Assistant
+  scene runs it once to read the device states.
+- Tap the central temperature reading to compare each room’s current
+  temperature with its target. Humidity and CO₂ appear where available.
+- Light ovals follow the angle of the lampshade. Window effects reach the
+  edges of the glass more closely. The room picture stays in view while
+  the editor loads.
+- Scrollable lists and the room bar spring back gently at their edges.
+
+Back up before updating. Keep the web port on a trusted network.
+
 ## [0.103.0] - 2026-12-19
 
 ### Room scenes in Image control

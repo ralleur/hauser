@@ -245,6 +245,8 @@ export interface FanValue {
 export type HvacMode = 'heat' | 'cool' | 'off' | 'heat_cool' | 'auto' | 'dry' | 'fan_only';
 export interface ClimateValue {
   target: number;
+  /** Der Regler hat einen Startwert, das Thermostat meldet aber kein Soll. */
+  targetUnknown?: boolean;
   hvac: HvacMode;
   current?: number;
   /* Optimistisch überlagerte Zusatzmodi (nur wenn das Gerät sie meldet). */

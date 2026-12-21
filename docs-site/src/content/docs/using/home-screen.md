@@ -14,36 +14,38 @@ The home screen is where a panel spends its active time. It has two parts.
 
 ## Three views
 
-In [Edit mode](/docs/using/edit-and-use-mode/), press and hold an empty spot in the picture to open the room configuration. The view switch at the top centre chooses between:
+Tap the view switch at the top right to cycle through the three panel views.
 
 - **Full screen.** One room picture, the room picker at the top of the control surface.
 - **All rooms.** Every room as a tile with picture, name and light status. The control surface belongs to the selected room and carries its name.
 - **Image control.** Tap a mapped lamp to switch it. Hold and drag to dim a
   compatible lamp. Swipe between rooms. Tap an empty spot **once** for names,
-  states and **Show devices**. The round buttons at the bottom right apply
-  [room scenes](/docs/using/scenes/). On a phone, double-tap an empty spot for names
-  and use the eye button to show the controls. See [devices in the picture](/docs/using/room-images/#devices-in-the-picture).
+  states and **All devices**. Tap empty space again to hide the labels.
+  The round buttons at the bottom right apply [room scenes](/docs/using/scenes/).
+  See [devices in the picture](/docs/using/room-images/#devices-in-the-picture).
 
 ![Image control in the evening: the living room without a control surface, its lamps and blinds labelled in the picture.](/media/picture-control-1100.webp)
 
 ## Swipe the controls away
 
-Swipe left on the control surface and it flies out of the picture. The stage takes the full width. In image control, swipe in from the left edge or use **Show devices** to bring it back. A tap on a tile also selects that room.
+Swipe left on the control surface to give the picture the full width. In Image control, swipe in from the left edge or use **All devices** to bring it back. Swipe along the bottom bar to find more rooms. Tap a room to select it.
 
-To let it go by itself, set **Hide control surface** to **Automatic** in the room configuration and choose the time without touch, from 5 seconds to 2 minutes.
+To hide the controls after a delay, hold the view switch in Edit mode and set **Hide control surface** to **Automatic**.
 
 ## Room configuration
 
-The room configuration holds the layout as well. Every setting takes effect at once:
+In [Edit mode](/docs/using/edit-and-use-mode/), hold a room in the bottom bar
+or tap an empty spot in the picture and choose **Edit room**.
 
-- the view, at the top centre
-- the width of the control area: drag the pill next to the control surface
-- rooms per page in Full screen, rooms per row and rows at once in All rooms, under the rooms
-- hiding the control surface automatically, a second control surface at the bottom with a fixed room of its own, and **Reset to default**, in the side column
+- **Settings** lets you add and reorder devices and choose room sensors.
+- **Scenes** opens the room's scenes for editing.
+- **Room image** lets you change the picture and [place devices](/docs/using/room-images/#devices-in-the-picture).
+
+Hold the view switch to change the panel layout.
 
 ## Title bar
 
-The title bar carries the connection state, the [edit or use mode](/docs/using/edit-and-use-mode/) mark in the middle, the appearance button, the central climate pill, a question mark and the standby button. The question mark opens a short sheet to [report a problem or make a suggestion](/docs/reference/faq/#how-do-i-report-a-problem-or-make-a-suggestion).
+The title bar shows connection status, the [edit or use mode](/docs/using/edit-and-use-mode/) mark in the middle and the view, help and standby buttons. Tap the question mark to [report a problem or make a suggestion](/docs/reference/faq/#how-do-i-report-a-problem-or-make-a-suggestion). The [central temperature control](/docs/using/climate/#the-whole-house) sits at the bottom left.
 
 ## Idea behind it
 

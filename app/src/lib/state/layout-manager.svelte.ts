@@ -23,11 +23,12 @@ import { roomLightPlacements } from './immersion-light.svelte.ts';
 import { roomImageDevices } from './room-image-devices.ts';
 
 /** Counts missing positions for the optional configuration notice. */
-export function imageControlStatus() {
+export function imageControlStatus(mapped?: (roomId:string) => Set<string> | undefined) {
   const rooms = appState.rooms.map(room => {
     const placements = roomLightPlacements(room.id);
     const devices = roomImageDevices(room);
-    const missing = devices.filter(device => !placements[device.entityId]);
+    const assigned = mapped?.(room.id);
+    const missing = devices.filter(device => assigned ? !assigned.has(device.entityId) : !placements[device.entityId]);
     return { id: room.id, name: room.name, total: devices.length, placed: devices.length - missing.length, missing };
   });
   const total = rooms.reduce((sum, room) => sum + room.total, 0);

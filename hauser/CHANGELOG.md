@@ -1,3 +1,11 @@
+## 0.104.0 - 2026-12-21
+
+- Tap empty space in the room picture to show or hide labels. Select **All devices** to open the tiles.
+- In Edit mode, hold a room to change its settings or hold a scene to preview and save changes. Importing a Home Assistant scene runs it once.
+- Tap the central temperature reading to compare room temperatures and targets, with humidity and CO₂ where available.
+- Lamp light and window effects fit the picture more closely. Scrollable lists spring back at the edges.
+- Back up before updating. Keep the web port on a trusted network.
+
 ## 0.103.0 - 2026-12-19
 
 - In Image control, tap an empty spot to reveal scene names. Use the round buttons at the bottom right to switch scenes. Tap **Back** within five seconds to undo the change.

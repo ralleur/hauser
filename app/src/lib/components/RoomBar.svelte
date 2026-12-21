@@ -2,12 +2,20 @@
 <script lang="ts">
   import { tick, type Snippet } from 'svelte';
   import { scale } from 'svelte/transition';
-  import { prefersReducedMotion, tokenDuration } from '../motion/index.ts';
+  import { createSpring, prefersReducedMotion, tokenDuration } from '../motion/index.ts';
   import { appState } from '../state/app.svelte.ts';
   import { m } from '../../paraglide/messages.js';
+  import { longpress } from '../actions/longpress.ts';
+  import { editMode, noteBlockedConfigAttempt } from '../state/edit-mode.svelte.ts';
+  import { openRoomEdit } from '../state/overlay.svelte.ts';
   import Icon from './Icon.svelte';
 
   import { art, stages } from '../room-images/scene/art.svelte.ts';
+
+  function configure(id: string) {
+    if (editMode.active) openRoomEdit(id);
+    else noteBlockedConfigAttempt(true);
+  }
 
   const illustrated = $derived(stages.size > 0 && art.drawn !== 'comic');
   let { onroom, menu }: {
@@ -88,18 +96,83 @@
 
   // The phone sheet and tablet shell both own horizontal swipes outside the bar.
   // Capture on movement so a drag that ends on a different room never selects it.
-  let drag: { id: number; x: number; left: number; moved: boolean } | undefined;
+  const pull = createSpring(0);
+  let glide = 0;
+  let drag: {
+    id: number; x: number; left: number; moved: boolean;
+    lastX: number; lastTime: number; velocity: number; max: number; limit: number;
+  } | undefined;
+
+  function stopGlide() {
+    cancelAnimationFrame(glide);
+    glide = 0;
+  }
+
+  // Keep the real scroll position in bounds. Only the visible strip stretches,
+  // with diminishing travel up to half a room button beyond either end.
+  function moveTo(left: number, max: number, limit: number) {
+    if (!rail) return;
+    const position = Math.max(0, Math.min(max, left));
+    rail.scrollLeft = position;
+    const extra = position - left;
+    const shift = limit ? extra / (2 + Math.abs(extra) / limit) : 0;
+    if (shift !== pull.current) void pull.set(shift, { instant: true });
+  }
+
   function startDrag(e: PointerEvent) {
     if (!rail || e.button !== 0 || !e.isPrimary) return;
-    drag = { id: e.pointerId, x: e.clientX, left: rail.scrollLeft, moved: false };
+    stopGlide();
+    if (pull.current) pull.target = 0;
+    const max = rail.scrollWidth - rail.clientWidth;
+    const limit = max > 0 && !prefersReducedMotion() ? trigger.offsetWidth : 0;
+    drag = { id: e.pointerId, x: e.clientX, left: rail.scrollLeft, moved: false,
+      lastX: e.clientX, lastTime: e.timeStamp, velocity: 0, max, limit };
   }
   function scrollRooms(e: PointerEvent) {
     if (!rail || !drag || drag.id !== e.pointerId) return;
     const dx = drag.x - e.clientX;
     if (!drag.moved && Math.abs(dx) < 8) return;
-    if (!drag.moved) rail.setPointerCapture(e.pointerId);
-    drag.moved = true;
-    rail.scrollLeft = drag.left + dx;
+    if (!drag.moved) {
+      rail.setPointerCapture(e.pointerId);
+      drag.moved = true;
+      // Pick up a returning strip at its current displacement.
+      if (drag.limit) drag.left -= 2 * pull.current / (1 - Math.abs(pull.current) / drag.limit);
+    }
+    const elapsed = e.timeStamp - drag.lastTime;
+    if (elapsed > 0) {
+      drag.velocity = (drag.lastX - e.clientX) / elapsed;
+      drag.lastX = e.clientX;
+      drag.lastTime = e.timeStamp;
+    }
+    moveTo(drag.left + dx, drag.max, drag.limit);
+  }
+
+  function endDrag(e: PointerEvent) {
+    if (!drag || drag.id !== e.pointerId) return;
+    const { moved, max, limit, velocity, lastTime } = drag;
+    drag = undefined;
+    if (!rail || !moved || !limit) return;
+    const pause = tokenDuration(rail, 'fast');
+    if (pull.current || e.type !== 'pointerup' || e.timeStamp - lastTime >= pause) {
+      pull.target = 0;
+      return;
+    }
+    // Let a flick coast with constant deceleration. At an edge, shorten the
+    // glide and let the same spring as a direct pull bring the strip back.
+    const from = rail.scrollLeft;
+    const duration = tokenDuration(rail, 'enter');
+    const travel = velocity * duration / 2;
+    if (Math.abs(travel) < 1) return;
+    const distance = Math.max(-from - 2 * limit, Math.min(max - from + 2 * limit, travel));
+    const time = Math.max(pause, duration * distance / travel);
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - start) / time));
+      moveTo(from + distance * t * (2 - t), max, limit);
+      if (t < 1) glide = requestAnimationFrame(step);
+      else { glide = 0; pull.target = 0; }
+    };
+    glide = requestAnimationFrame(step);
   }
 
   let previous: string | null = null;
@@ -110,6 +183,8 @@
     if (!node) return;
     close();
     const align = (smooth: boolean) => {
+      stopGlide();
+      void pull.set(0, { instant: true });
       const room = node.querySelector<HTMLElement>('[aria-current="true"]');
       if (!room || room.dataset.room !== id) return;
       const left = room.offsetLeft, right = left + room.offsetWidth;
@@ -125,7 +200,7 @@
     previous = id;
     const observer = new ResizeObserver(() => align(false));
     observer.observe(node);
-    return () => observer.disconnect();
+    return () => { observer.disconnect(); stopGlide(); };
   });
 </script>
 
@@ -146,18 +221,24 @@
     {@render menu(close)}
   </div>
 {/if}
+<div class="room-viewport">
 <div class="room-rail" bind:this={rail} role="group" aria-label={m.home_room_pages()}
+     style:translate={pull.current ? `${pull.current}px 0` : undefined}
      onpointerdown={startDrag} onpointermove={scrollRooms}
-     onpointerup={() => { drag = undefined; }} onpointercancel={() => { drag = undefined; }}>
+     onpointerup={endDrag} onpointercancel={endDrag}
+     onlostpointercapture={(e) => { if (e.target === rail) endDrag(e); }}>
   {#each appState.rooms as room (room.id)}
     {@const symbol=roomSymbol(room.name,room.id)}
     <button class="room-key pressable" type="button" title={room.name} data-room={room.id}
             aria-current={room.id === appState.currentRoom ? 'true' : undefined}
-            onclick={() => onroom(room.id)}>
+            use:longpress={{ onLongPress: () => configure(room.id) }}
+            aria-haspopup={room.id === appState.currentRoom ? 'dialog' : undefined}
+            onclick={() => room.id === appState.currentRoom ? configure(room.id) : onroom(room.id)}>
       {@render glyph(symbol)}
-      <span>{room.name}</span>
+      <span>{room.name}{#if room.id === appState.currentRoom}<Icon name="i-chevron-up" cls="icon icon-sm" />{/if}</span>
     </button>
   {/each}
+</div>
 </div>
 
 <style>
@@ -180,6 +261,11 @@
     stroke-width:var(--room-weight,1.5);
   }
   .menu-key .room-mark {stroke-width:calc(var(--room-weight,1.5) + .25)}
+  .room-viewport {
+    display: flex;
+    min-width: 0;
+    overflow: clip;
+  }
   .room-rail {
     position: relative;
     display: flex;
@@ -203,6 +289,8 @@
     font-size: var(--text-2xs);
     transition: background var(--duration-normal) var(--ease-out), color var(--duration-normal) var(--ease-out);
   }
+  .room-key[aria-current] { width:calc(2 * var(--touch-preferred) + var(--icon-sm)); }
+  .room-key span :global(.icon) { vertical-align: middle; }
   .room-key span { max-width: 100%; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
   .room-key[aria-current], .menu-key[aria-expanded=true] {
     color: var(--color-accent-warm);

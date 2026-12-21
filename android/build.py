@@ -48,6 +48,7 @@ def run(*cmd,**kw):return subprocess.run([str(x) for x in cmd],check=True,env=en
 for f in (ROOT/'assets').iterdir():
     if f.is_file():shutil.copy2(f,BUILD/'assets'/f.name)
 for source,target in {
+    'app/src/lib/motion/scroll-bounce.js':'scroll-bounce.js',
     'design-tokens/tokens.css':'tokens.css','app/public/brand/hauser-logo-dark.svg':'brand.svg',
     'app/public/hero/wohnzimmer-dark.avif':'dark.avif','app/public/hero/wohnzimmer-dark-off.avif':'dark-off.avif',
     'app/public/hero/wohnzimmer-dark-phone.avif':'dark-phone.avif','app/public/hero/wohnzimmer-dark-off-phone.avif':'dark-off-phone.avif',

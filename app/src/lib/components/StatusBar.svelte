@@ -17,8 +17,7 @@
 
   import { layoutManager } from '../state/layout-manager.svelte.ts';
   import { layoutHomeView, type HomeViewId } from '../state/layout-config.ts';
-  import { appState } from '../state/app.svelte.ts';
-  import { openRoomEdit } from '../state/overlay.svelte.ts';
+  let { image = false, reveal = $bindable(false) }: { image?: boolean; reveal?: boolean } = $props();
 
   let modeToggle: ModeToggle | undefined = $state();
   const homeView = $derived(layoutHomeView(layoutManager.applied));
@@ -33,11 +32,7 @@
   }
 
   function openConfiguration(): void {
-    modeToggle?.enterEditMode(() => {
-      showScreen('home');
-      const roomId = appState.currentRoom ?? appState.rooms[0]?.id;
-      if (roomId) openRoomEdit(roomId);
-    });
+    modeToggle?.enterEditMode(() => layoutManager.show());
   }
 
   const conn = $derived(connection());
@@ -68,6 +63,12 @@
   <div class="status-group status-group-end">
     <PanelIndicators />
     {#if nav.screen==='home'}
+      {#if image}
+        <button type="button" class="standby-btn pressable image-device-toggle" aria-pressed={reveal}
+                aria-label={reveal ? m.standby_edit_done() : m.room_devices()} onclick={() => { reveal = !reveal; }}>
+          <Icon name="i-eye" cls="icon icon-md" />{reveal ? m.standby_edit_done() : m.room_devices()}
+        </button>
+      {/if}
       <ArtButton />
     {/if}
     <button class="standby-btn pressable" type="button" aria-label={viewHint}

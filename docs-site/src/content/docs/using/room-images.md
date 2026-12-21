@@ -5,7 +5,7 @@ sidebar:
   order: 20
 ---
 
-These steps cover the **Home Assistant web interface in 0.101.0**.
+These steps cover the Hauser web interface with Home Assistant.
 [Test one light from its tile](/docs/getting-started/first-setup/#test-one-light)
 first. You can keep using tiles without setting up a picture.
 
@@ -72,7 +72,8 @@ commands, even when you move the **Shades** slider.
 
 ### Fix a position or assignment
 
-Open the room in **Room and exterior pictures**. For active lighting, choose
+In Edit mode, hold the room in the bottom bar and choose **Room image**.
+You can also open the room in **Room and exterior pictures**. For active lighting, choose
 **Edit lighting and windows** to move a marker, or **Assign devices** to
 change the lamp linked to it. Preview and enable the correction for this room.
 
@@ -100,14 +101,14 @@ the placement. Tap a new spot to move it. To correct a mix-up, select the
 wrong device, choose **Remove placement**, then place the correct device.
 For active local lighting, [edit the numbered markers instead](#fix-a-position-or-assignment).
 
-On a panel in [Image control](/docs/using/home-screen/#three-views), tap an
-empty spot once to see names and states. Choose **Show devices** for tiles.
-On a phone, the eye button hides or shows the controls. With controls hidden,
-double-tap empty space for labels.
+In [Image control](/docs/using/home-screen/#three-views), tap an empty spot
+once to see names and states. Choose **All devices** for tiles.
+Tap empty space again to hide the labels. On a phone, the eye button
+also hides or shows the controls.
 
 ### What changes in the room?
 
-These controls are available in the **0.101.0 web interface** when the
+These controls are available in the web interface when the
 device supports them. A tap in the live room can operate a real device.
 
 | Control | Effect |
