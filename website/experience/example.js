@@ -141,7 +141,7 @@ const examples = {
 };
 
 // One frame per visit. Switching to screenshots or to system selection keeps it mounted.
-export function createExample(panel, { locale, demoSrc, lightId, showInstall, close }) {
+export function createExample(panel, { locale, demoSrc, lightId, showInstall, close, onReady }) {
   const guide = document.getElementById('example-guide');
   const url = new URL(demoSrc, location.href);
   url.hash = '';
@@ -201,6 +201,7 @@ export function createExample(panel, { locale, demoSrc, lightId, showInstall, cl
     frame.hidden = !photos.hidden;
     frame.inert = !ready;
     if (!photos.hidden) display(position);
+    if (ready && !failed && !panel.hidden && !frame.hidden && panel.closest('dialog').open) onReady();
   }
 
   function toggleGuide() {

@@ -10,10 +10,10 @@
   <title>Hauser — Control your lights from a room photo</title>
   <link rel="icon" href="/brand/hauser-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/design-tokens/tokens.css">
-  <link rel="stylesheet" href="/experience/experience.css?v=rooms-6">
+  <link rel="stylesheet" href="/experience/experience.css?v=rooms-7">
   <link rel="stylesheet" href="/experience/example.css?v=rooms-5">
 </head>
-<body data-mode="welcome" data-loading="true">
+<body data-mode="welcome" data-loading="true" data-demo-counts>
   <a class="skip-link" href="#story" data-copy="skip">Skip to the introduction</a>
   <header class="site-header">
     <button class="brand" id="brand" aria-describedby="brand-beta" data-label="brand" aria-label="Hauser — back to the beginning"><img src="/demo/brand/hauser-logo-dark.svg" alt="Hauser" width="139" height="48"><span class="brand-beta" id="brand-beta" data-copy="betaLabel">Public beta</span></button>
@@ -66,6 +66,11 @@
         <button class="pill" data-scene="energy" data-copy="energy">Energy</button>
         <button class="pill" data-scene="commute" data-copy="commute">Commute</button>
       </div>
+      <details id="demo-stats" hidden>
+        <summary data-copy="statsTitle">Optional demo statistics</summary>
+        <p id="stats-info" data-copy="statsInfo">Help us improve the tour. Hauser counts steps and YouTube referrals as daily totals on Cloudflare. No cookies or visitor IDs.</p>
+        <label><input type="checkbox" id="count-steps" autocomplete="off" aria-describedby="stats-info"><span data-copy="statsAllow">Count my steps on this page</span></label>
+      </details>
     </aside>
     <button class="text-button" id="mode" hidden></button>
     <div class="stage" id="stage">
@@ -86,6 +91,6 @@
     </div>
   </dialog>
   <noscript><div class="no-script">Hauser is a free, open-source home interface for Home Assistant and Apple Home. This interactive introduction needs JavaScript. <a href="/docs/getting-started/requirements/">Read about Hauser and installation</a>, or <a href="https://github.com/ralleur/hauser">view the source</a>.</div></noscript>
-  <script type="module" src="/experience/experience.js?v=rooms-6"></script>
+  <script type="module" src="/experience/experience.js?v=rooms-7"></script>
 </body>
 </html>

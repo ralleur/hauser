@@ -10,7 +10,7 @@
   <title>Hauser — Control your lights from a room photo</title>
   <link rel="icon" href="/brand/hauser-icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/design-tokens/tokens.css">
-  <link rel="stylesheet" href="/experience/experience.css?v=rooms-6">
+  <link rel="stylesheet" href="/experience/experience.css?v=rooms-7">
   <link rel="stylesheet" href="/experience/example.css?v=rooms-5">
 <link rel="canonical" href="https://hauserhome.app/">
   <link rel="alternate" hreflang="en" href="https://hauserhome.app/">
@@ -29,7 +29,7 @@
   <script src="/language.js"></script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Hauser", "description": "Turn a room photo into a Home Assistant dashboard. Tap the lamp by the sofa in the free Hauser demo. Apple Home connects separately on iPhone and iPad.", "applicationCategory": "LifestyleApplication", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "inLanguage": "en", "operatingSystem": "Home Assistant OS, Docker, iOS, Android", "url": "https://hauserhome.app/", "license": "https://github.com/ralleur/hauser/blob/main/LICENSE"}</script>
 </head>
-<body data-mode="welcome" data-loading="true">
+<body data-mode="welcome" data-loading="true" data-demo-counts>
   <a class="skip-link" href="#story" data-copy="skip">Skip to the introduction</a>
   <header class="site-header">
     <button class="brand" id="brand" aria-describedby="brand-beta" data-label="brand" aria-label="Hauser — back to the beginning"><img src="/demo/brand/hauser-logo-dark.svg" alt="Hauser" width="139" height="48"><span class="brand-beta" id="brand-beta" data-copy="betaLabel">Public beta</span></button>
@@ -82,10 +82,15 @@
         <button class="pill" data-scene="energy" data-copy="energy">Energy</button>
         <button class="pill" data-scene="commute" data-copy="commute">Commute</button>
       </div>
+      <details id="demo-stats" hidden>
+        <summary data-copy="statsTitle">Optional demo statistics</summary>
+        <p id="stats-info" data-copy="statsInfo">Help improve the tour. Hauser counts the room opening, first light, photo exercise, system selection and installation link. We keep daily totals on Cloudflare, split by known YouTube referrals and other visits. No cookies or visitor IDs. Untick to stop.</p>
+        <label><input type="checkbox" id="count-steps" autocomplete="off" aria-describedby="stats-info"><span data-copy="statsAllow">Count my steps on this page</span></label>
+      </details>
     </aside>
     <button class="text-button" id="mode" hidden></button>
     <div class="stage" id="stage">
-      <iframe id="home" data-demo-src="/presentation/?presentation=1&amp;build=205c6197ddf123c02c486b240e5f1fa3561c0ff3&amp;idle=240#image" title="Hauser — interactive demo with simulated devices" tabindex="-1" inert></iframe>
+      <iframe id="home" data-demo-src="/presentation/?presentation=1&amp;build=2a674c033c9fd9d5bdd15153e85af2d7326c5778&amp;idle=240#image" title="Hauser — interactive demo with simulated devices" tabindex="-1" inert></iframe>
     </div>
   </main>
 
@@ -102,6 +107,6 @@
     </div>
   </dialog>
   <noscript><div class="no-script">Hauser is a free, open-source home interface for Home Assistant and Apple Home. This interactive introduction needs JavaScript. <a href="/docs/getting-started/requirements/">Read about Hauser and installation</a>, or <a href="https://github.com/ralleur/hauser">view the source</a>.</div></noscript>
-  <script type="module" src="/experience/experience.js?v=rooms-6"></script>
+  <script type="module" src="/experience/experience.js?v=rooms-7"></script>
 </body>
 </html>

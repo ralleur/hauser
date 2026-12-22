@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { scenes, narrative } from './tour.js?v=rooms-6';
-import { copy } from './copy.js?v=rooms-5';
-import { createExample } from './example.js?v=rooms-4';
+import { copy } from './copy.js?v=rooms-6';
+import { createExample } from './example.js?v=rooms-5';
 
 const $ = id => document.getElementById(id);
 const frame = $('home'), sheet = $('sheet'), stage = $('stage');
@@ -23,6 +23,30 @@ let loadTimer, sceneTimer, autoStart = true, direct = false;
 let fromExample = false, localePending = false, devicePending = false;
 let example = null;
 const installHashes = ['#install', '#setup', '#beta', '#app'];
+
+// Enabled only on the hosted tour after the counter service is available.
+const stats = $('demo-stats'), consent = $('count-steps');
+const counted = new Set();
+let sharing = false;
+if (document.body.hasAttribute('data-demo-counts') && location.origin === 'https://hauserhome.app' &&
+    window.top === window && !navigator.globalPrivacyControl && navigator.doNotTrack !== '1') {
+  stats.hidden = false;
+  consent.checked = false;
+  consent.addEventListener('change', () => {
+    sharing = consent.checked;
+    if (sharing && !loading && !failed && scene.room) countStep('demo');
+  });
+}
+
+function countStep(step) {
+  if (!sharing || counted.has(step)) return;
+  counted.add(step);
+  const youtube = /^https:\/\/(?:[a-z0-9-]+\.)*(?:youtube\.com|youtu\.be)\//i.test(document.referrer);
+  void fetch('https://hauser-feedback.imhauser.workers.dev/v1/demo', {
+    method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error',
+    body: (youtube ? 'yt.' : 'other.') + step, keepalive: true,
+  }).catch(() => { /* An unavailable counter must never interrupt the tour. */ });
+}
 
 function initialLocale() {
   if (languages.includes(requested)) return requested;
@@ -169,6 +193,7 @@ function finishScene(ok) {
   if (!ok) ++request;
   frame.inert = !ok;
   frame.tabIndex = ok ? 0 : -1;
+  if (ok && scene.room) countStep('demo');
   renderGuide();
 }
 
@@ -213,6 +238,7 @@ function renderSheet(kind) {
       locale, demoSrc: frame.dataset.demoSrc,
       lightId: scene.room === 'wohnzimmer' && lastConfirmed?.room === scene.room ? lastConfirmed.lightId : '',
       showInstall: () => showSheet('get'), close: closeSheet,
+      onReady: () => countStep('photo'),
     });
   } else if (kind === 'about') {
     body.innerHTML = `<h2 id="sheet-title">${c.aboutTitle}</h2><p>${c.aboutText}</p>
@@ -230,13 +256,13 @@ function renderSheet(kind) {
     body.innerHTML = `<button class="detail-link" data-system="get">← ${c.back}</button>
       <h2 id="sheet-title">${ha ? 'Home Assistant' : 'Apple Home'}</h2>
       ${ha ? `<section class="sheet-section"><h3>${c.ha}</h3><p>${c.haText}</p>
-        <a class="primary" href="/docs/getting-started/home-assistant-app/" target="_blank" rel="noopener">${c.haCta}</a>
-        <div class="sheet-links"><a href="/docs/getting-started/docker-compose/" target="_blank" rel="noopener">${c.docker}</a></div></section>` : ''}
+        <a class="primary" data-install href="/docs/getting-started/home-assistant-app/" target="_blank" rel="noopener">${c.haCta}</a>
+        <div class="sheet-links"><a data-install href="/docs/getting-started/docker-compose/" target="_blank" rel="noopener">${c.docker}</a></div></section>` : ''}
       <section class="sheet-section"><h3>${c.apple}</h3><p>${ha ? c.pairedText : c.appleText}</p>
-        <a class="primary" href="https://testflight.apple.com/join/WPcA1eE1" target="_blank" rel="noopener">${c.appleCta}</a>
+        <a class="primary" data-install href="https://testflight.apple.com/join/WPcA1eE1" target="_blank" rel="noopener">${c.appleCta}</a>
         <div class="sheet-links"><a href="/docs/integrations/companion-app/" target="_blank" rel="noopener">${c.iosGuide}</a></div></section>
       ${ha ? `<section class="sheet-section"><h3>${c.android}</h3><p>${c.androidText}</p>
-        <a class="primary" href="/downloads/hauser-android-1.0.0-beta.5.apk" download>${c.androidCta}</a>
+        <a class="primary" data-install href="/downloads/hauser-android-1.0.0-beta.5.apk" download>${c.androidCta}</a>
         <div class="sheet-links"><a href="${locale === 'de' ? '/de/android/' : '/android/'}">${c.androidGuide}</a></div></section>` : ''}
       <p class="smallprint">${c.beta}</p>`;
   }
@@ -324,6 +350,7 @@ window.addEventListener('message', event => {
   if (data.here && data.phase === 'confirmed') {
     if (!data.lightId || typeof data.on !== 'boolean' || !['toggle', 'dim'].includes(data.kind)) return;
     lastConfirmed = { room: data.room, lightId: data.lightId };
+    countStep('lamp');
   }
   lamp = { ...data, locale };
   renderGuide();
@@ -374,6 +401,8 @@ window.addEventListener('hashchange', () => {
 });
 sheet.addEventListener('click', event => {
   const destination = event.target.dataset.system;
+  if (destination === 'ha' || destination === 'apple') countStep('system');
+  if (event.target.closest('a[data-install]')) countStep('install');
   if (destination) {
     if (history.state?.sheetDepth > 1 && (destination === 'get' || destination === 'example')) history.back();
     else showSheet(destination);

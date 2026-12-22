@@ -60,6 +60,19 @@ app, shell, opening room image and font milestones. Other room images load as
 used. A slow-load notice offers a retry. Demo residents are fictional (Mia and
 Leo), including reminders and calendar content.
 
+## Optional demo statistics
+
+On the hosted tour at hauserhome.app, visitors can opt in under the room
+instructions. The checkbox starts unchecked on each page load. Untick it to
+stop sharing. The tour respects Global Privacy Control and Do Not Track.
+
+The counter receives a step and a referral group (recognised YouTube visits
+or other and unknown visits). It stores daily totals on Cloudflare. Each
+page can count a ready room, a confirmed light change, a ready photo exercise,
+a system choice and an installation link click once each. The counter uses
+no cookies or visitor IDs. The free demo and installed apps do not send
+these counts.
+
 ## Production build and publication
 
 In the [public repository](https://github.com/ralleur/hauser),

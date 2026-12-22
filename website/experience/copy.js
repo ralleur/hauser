@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 export const copy = {
   en: {
+    statsTitle: 'Optional demo statistics', statsInfo: 'Help improve the tour. Hauser counts the room opening, first light, photo exercise, system selection and installation link. We keep daily totals on Cloudflare, split by known YouTube referrals and other visits. No cookies or visitor IDs. Untick to stop.',
+    statsAllow: 'Count my steps on this page',
     name: 'English', language: 'Language', navigation: 'Website', title: 'Hauser — Control your lights from a room photo',
     brand: 'Hauser — back to the beginning', frame: 'Hauser — interactive demo with simulated devices',
     openSource: 'Open Source ↗', demo: 'Demo',
@@ -26,6 +28,8 @@ export const copy = {
     credits: 'Code under AGPL-3.0-only. Illustrations under CC BY 4.0. Hauser branding reserved. Fonts under SIL OFL. Map data © OpenStreetMap contributors. Independent of Apple and Home Assistant.',
   },
   de: {
+    statsTitle: 'Freiwillige Demostatistik', statsInfo: 'Hilf uns, die Tour zu verbessern. Hauser zählt den Demostart, die erste Lampe, die Fotoübung, die Systemwahl und den Klick zur Installation. Auf Cloudflare speichern wir Tageswerte getrennt nach erkannten YouTube-Aufrufen und übrigen Besuchen. Ohne Cookies oder Besucherkennung. Zum Beenden das Häkchen entfernen.',
+    statsAllow: 'Meine Schritte auf dieser Seite mitzählen',
     name: 'Deutsch', language: 'Sprache', navigation: 'Webseite', title: 'Hauser — Licht direkt im Zimmerfoto schalten',
     brand: 'Hauser — zurück zum Anfang', frame: 'Hauser — interaktive Demo mit simulierten Geräten',
     openSource: 'Open Source ↗', demo: 'Demo',
@@ -51,6 +55,8 @@ export const copy = {
     credits: 'Code unter AGPL-3.0-only. Illustrationen unter CC BY 4.0. Hauser-Marke vorbehalten. Schriften unter SIL OFL. Kartendaten © OpenStreetMap-Mitwirkende. Unabhängig von Apple und Home Assistant.',
   },
   fr: {
+    statsTitle: 'Statistiques facultatives', statsInfo: 'Pour améliorer la visite, Hauser compte le démarrage, la première lampe, l’exercice photo, le choix du système et le clic vers l’installation. Nous conservons sur Cloudflare les totaux quotidiens des visites identifiées depuis YouTube et des autres visites. Sans cookies ni identifiants. Décochez pour arrêter.',
+    statsAllow: 'Compter mes étapes sur cette page',
     name: 'Français', language: 'Langue', navigation: 'Site web', title: 'Hauser — Entrez.',
     brand: 'Hauser — retour au début', frame: 'Hauser — démo interactive avec des appareils simulés',
     openSource: 'Code source ouvert ↗', demo: 'Démo',
@@ -76,6 +82,8 @@ export const copy = {
     credits: 'Code sous AGPL-3.0-only. Illustrations sous CC BY 4.0. Droits sur la marque Hauser réservés. Polices sous SIL OFL. Données cartographiques © contributeurs d’OpenStreetMap. Projet indépendant d’Apple et de Home Assistant.',
   },
   it: {
+    statsTitle: 'Statistiche facoltative', statsInfo: 'Per migliorare il tour, Hauser conta l’avvio, la prima lampada, la prova con la foto, la scelta del sistema e il clic per installare. Su Cloudflare salviamo i totali giornalieri distinguendo gli accessi riconosciuti da YouTube dagli altri. Senza cookie né identificativi. Deseleziona per interrompere.',
+    statsAllow: 'Conta i miei passaggi su questa pagina',
     name: 'Italiano', language: 'Lingua', navigation: 'Sito web', title: 'Hauser — Entra pure.',
     brand: 'Hauser — torna all’inizio', frame: 'Hauser — demo interattiva con dispositivi simulati',
     openSource: 'Codice aperto ↗', demo: 'Demo',
@@ -101,6 +109,8 @@ export const copy = {
     credits: 'Codice con licenza AGPL-3.0-only. Illustrazioni con licenza CC BY 4.0. Diritti sul marchio Hauser riservati. Caratteri con licenza SIL OFL. Dati cartografici © collaboratori di OpenStreetMap. Progetto indipendente da Apple e Home Assistant.',
   },
   pt: {
+    statsTitle: 'Estatísticas opcionais', statsInfo: 'Para melhorar a visita, o Hauser conta o início, a primeira luz, o exercício com a foto, a escolha do sistema e o clique para instalar. Guardamos na Cloudflare totais diários separados para as visitas identificadas do YouTube e as restantes. Sem cookies nem identificadores. Desmarca para parar.',
+    statsAllow: 'Contar os meus passos nesta página',
     name: 'Português', language: 'Idioma', navigation: 'Site', title: 'Hauser — Entra.',
     brand: 'Hauser — voltar ao início', frame: 'Hauser — demonstração interativa com dispositivos simulados',
     openSource: 'Código aberto ↗', demo: 'Demonstração',
@@ -126,6 +136,8 @@ export const copy = {
     credits: 'Código sob licença AGPL-3.0-only. Ilustrações sob licença CC BY 4.0. Direitos da marca Hauser reservados. Tipos de letra sob licença SIL OFL. Dados cartográficos © colaboradores do OpenStreetMap. Projeto independente da Apple e do Home Assistant.',
   },
   pl: {
+    statsTitle: 'Dobrowolne statystyki', statsInfo: 'Aby ulepszyć prezentację, Hauser zlicza jej otwarcie, pierwszą lampę, ćwiczenie ze zdjęciem, wybór systemu i kliknięcie łącza instalacji. W Cloudflare zapisujemy dzienne sumy osobno dla rozpoznanych wizyt z YouTube i pozostałych. Bez plików cookie i identyfikatorów. Odznacz, aby zakończyć.',
+    statsAllow: 'Wlicz moje kroki na tej stronie',
     name: 'Polski', language: 'Język', navigation: 'Witryna', title: 'Hauser — Zapraszamy.',
     brand: 'Hauser — wróć na początek', frame: 'Hauser — interaktywne demo z symulowanymi urządzeniami',
     openSource: 'Otwarty kod ↗', demo: 'Demo',
@@ -151,6 +163,8 @@ export const copy = {
     credits: 'Kod na licencji AGPL-3.0-only. Ilustracje na licencji CC BY 4.0. Prawa do marki Hauser zastrzeżone. Czcionki na licencji SIL OFL. Dane map © współtwórcy OpenStreetMap. Projekt niezależny od Apple i Home Assistant.',
   },
   nl: {
+    statsTitle: 'Vrijwillige demostatistieken', statsInfo: 'Om de rondleiding te verbeteren telt Hauser de start, de eerste lamp, de foto-oefening, de systeemkeuze en de klik naar de installatie. We bewaren dagtotalen op Cloudflare voor herkende bezoeken via YouTube en voor overige bezoeken. Zonder cookies of bezoekers-ID. Vink uit om te stoppen.',
+    statsAllow: 'Tel mijn stappen op deze pagina mee',
     name: 'Nederlands', language: 'Taal', navigation: 'Website', title: 'Hauser — Kom binnen.',
     brand: 'Hauser — terug naar het begin', frame: 'Hauser — interactieve demo met gesimuleerde apparaten',
     openSource: 'Open source ↗', demo: 'Demo',
@@ -176,6 +190,8 @@ export const copy = {
     credits: 'Code onder AGPL-3.0-only. Illustraties onder CC BY 4.0. Rechten op het merk Hauser voorbehouden. Lettertypen onder SIL OFL. Kaartgegevens © OpenStreetMap-bijdragers. Onafhankelijk van Apple en Home Assistant.',
   },
   es: {
+    statsTitle: 'Estadísticas opcionales', statsInfo: 'Para mejorar la visita, Hauser cuenta el inicio, la primera lámpara, el ejercicio con la foto, la elección del sistema y el clic para instalar. Guardamos en Cloudflare los totales diarios de visitas identificadas de YouTube y del resto por separado. Sin cookies ni identificadores. Desmarca la casilla para dejar de participar.',
+    statsAllow: 'Contar mis pasos en esta página',
     name: 'Español', language: 'Idioma', navigation: 'Sitio web', title: 'Hauser — Adelante.',
     brand: 'Hauser — volver al inicio', frame: 'Hauser — demo interactiva con dispositivos simulados',
     openSource: 'Código abierto ↗', demo: 'Demo',
