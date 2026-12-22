@@ -124,7 +124,9 @@
     stopGlide();
     if (pull.current) pull.target = 0;
     const max = rail.scrollWidth - rail.clientWidth;
-    const limit = max > 0 && !prefersReducedMotion() ? trigger.offsetWidth : 0;
+    // On wide tablets even a full row can fit exactly. Both edges are then
+    // immediately reachable, with the same resistance as a longer strip.
+    const limit = rail.childElementCount > 1 && !prefersReducedMotion() ? trigger.offsetWidth : 0;
     drag = { id: e.pointerId, x: e.clientX, left: rail.scrollLeft, moved: false,
       lastX: e.clientX, lastTime: e.timeStamp, velocity: 0, max, limit };
   }

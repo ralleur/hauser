@@ -1,3 +1,9 @@
+## 0.104.1 - 2026-12-22
+
+- The room bar springs back at both ends even when every room fits on screen.
+- Remote access settings clarify when Tailscale Funnel creates a public address and distinguish an unknown status from a stopped connection.
+- Back up before updating. Keep the web port on a trusted network.
+
 ## 0.104.0 - 2026-12-21
 
 - Tap empty space in the room picture to show or hide labels. Select **All devices** to open the tiles.

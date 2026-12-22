@@ -155,9 +155,11 @@ final class TabletShell {
     void decorate(){
         readingFeed=false; // A page reload can cancel an outstanding WebView evaluation callback.
         lastStatus="";
-        for(String asset:new String[]{"tablet-notifications.css","tablet-host.js","tablet-notifications.js"})try(InputStream in=activity.getAssets().open(asset)){
+        for(String asset:new String[]{"tablet-notifications.css","scroll-bounce.js","tablet-host.js","tablet-notifications.js"})try(InputStream in=activity.getAssets().open(asset)){
             ByteArrayOutputStream data=new ByteArrayOutputStream();byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)data.write(b,0,n);
             String source=data.toString("UTF-8");
+            // Only the host knows when an older server has mounted its room bar.
+            if(asset.equals("scroll-bounce.js"))source="window.hauserInstallScrollBounce ??= ()=>{\n"+source+"\n}";
             home.evaluateJavascript(asset.endsWith(".css")?"(()=>{if(document.getElementById('hauser-tablet-notification-style'))return;const s=document.createElement('style');s.id='hauser-tablet-notification-style';s.textContent="+JSONObject.quote(source)+";document.head.append(s)})()":source,null);
         }catch(IOException ignored){}refresh();
     }

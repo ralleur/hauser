@@ -1,13 +1,13 @@
 {
-  "name": "1.0.0-beta.4",
-  "code": 4,
+  "name": "1.0.0-beta.5",
+  "code": 5,
   "package": "de.ralleur.hauser",
-  "file": "hauser-android-1.0.0-beta.4.apk",
-  "sha256": "f3f25fe1a7af742b4101bb5c52fca3ad79660c0dc6051325753a0612aa4af540",
+  "file": "hauser-android-1.0.0-beta.5.apk",
+  "sha256": "03e44d4968c8c91a3d11616f9d2510784aedc51d30d965e5aa5d2e5d871bdb8f",
   "signerSha256": "837fa7be56d61008902e66ef0865c87306fe9de1e373a591a8f07d65668e15e0",
   "minSdk": 30,
   "targetSdk": 35,
-  "bytes": 2032025,
+  "bytes": 2036190,
   "debuggable": false,
   "prototype": false
 }

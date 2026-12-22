@@ -8,7 +8,7 @@ Assistant Container, a NAS or a Docker host, use [Compose](#first-start).
 [Apple Home on iPhone or iPad](https://hauserhome.app/docs/integrations/companion-app/#apple-home)
 works without this server.
 
-This tree targets the Hauser `v0.104.0` beta. Use a
+This tree targets the Hauser `v0.104.1` beta. Use a
 [published release](https://github.com/ralleur/hauser/releases) with its
 matching container image. For example, the `v0.101.0` release uses
 `ghcr.io/ralleur/hauser:v0.101.0`. The source-build overlay is optional.

@@ -236,7 +236,7 @@ function renderSheet(kind) {
         <a class="primary" href="https://testflight.apple.com/join/WPcA1eE1" target="_blank" rel="noopener">${c.appleCta}</a>
         <div class="sheet-links"><a href="/docs/integrations/companion-app/" target="_blank" rel="noopener">${c.iosGuide}</a></div></section>
       ${ha ? `<section class="sheet-section"><h3>${c.android}</h3><p>${c.androidText}</p>
-        <a class="primary" href="/downloads/hauser-android-1.0.0-beta.4.apk" download>${c.androidCta}</a>
+        <a class="primary" href="/downloads/hauser-android-1.0.0-beta.5.apk" download>${c.androidCta}</a>
         <div class="sheet-links"><a href="${locale === 'de' ? '/de/android/' : '/android/'}">${c.androidGuide}</a></div></section>` : ''}
       <p class="smallprint">${c.beta}</p>`;
   }

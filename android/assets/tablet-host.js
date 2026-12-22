@@ -46,6 +46,12 @@
     }
 
     const nav=document.querySelector('[data-shell=panel] .tab-nav');
+    // A direct rail identifies clients without their own scroll springs.
+    // Use the launcher's copy once for the whole document, including popovers.
+    if(window.hauserInstallScrollBounce && nav?.querySelector(':scope > .room-rail')){
+      window.hauserInstallScrollBounce();
+      window.hauserInstallScrollBounce=null;
+    }
     if(nav&&!nav.dataset.tabletNavigation){
       if(nav!==legacyNav){legacyNav=nav;new MutationObserver(()=>placeGlider(nav,nav.querySelector('.tab.is-active'))).observe(nav,{attributes:true,attributeFilter:['class'],subtree:true});new ResizeObserver(()=>placeGlider(nav,nav.querySelector('.tab.is-active'))).observe(nav);}
       let added=false;

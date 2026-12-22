@@ -38,7 +38,8 @@
       case 'needs-login': return m.sys_remote_state_needs_login();
       case 'running': return m.sys_remote_state_running({ url: s.url ?? '' });
       case 'funnel-error': return m.sys_remote_state_funnel_error();
-      default: return m.sys_remote_state_stopped();
+      case 'stopped': return m.sys_remote_state_stopped();
+      default: return m.sys_remote_state_unknown();
     }
   });
 </script>
@@ -48,6 +49,7 @@
     <span class="settings-row-label">{m.sys_remote_title()}</span>
     <span class="settings-row-sub">{m.sys_remote_hint()}</span>
   </div>
+  <span class="settings-row-sub">{m.sys_remote_access_hint()}</span>
   <p class="remote-state">{stateLabel}</p>
   {#if remoteUi.status?.state === 'needs-login' && remoteUi.status.authUrl}
     <div class="remote-login">

@@ -3,6 +3,21 @@
 All notable user-visible changes to Hauser are documented here. The project uses
 Semantic Versioning for its public release line.
 
+## [0.104.1] - 2026-12-22
+
+### Smoother scrolling on tablets
+
+- The room bar springs back at either end, even when all rooms fit on screen.
+  The effect respects your device’s reduced motion setting.
+- [Android 1.0.0-beta.5](https://hauserhome.app/android/) also brings the
+  effect to tablets using the older room bar in Hauser 0.103.0. Install the
+  signed APK over the previous public beta to keep your pairing.
+- Remote access settings explain when Tailscale Funnel gives Hauser a public
+  address and how to use your own VPN. An unknown Funnel status now appears
+  separately from a stopped connection.
+
+Back up before updating. Keep the web port on a trusted network.
+
 ## [0.104.0] - 2026-12-21
 
 ### Edit a room or scene from its picture

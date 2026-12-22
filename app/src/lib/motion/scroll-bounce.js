@@ -18,13 +18,16 @@ function installScrollBounce() {
     for (const node of event.composedPath()) {
       if (!(node instanceof HTMLElement)) continue;
       const style = getComputedStyle(node);
+      // Older panel clients drag the rail themselves (pan-y) but clamp it
+      // at both ends. Newer clients already spring inside a room viewport.
+      const bareRail = horizontal && node.matches('.tab-nav > .room-rail') && node.childElementCount > 1;
       if (event.type === 'touchmove' && (style.touchAction === 'none' ||
-          style.touchAction.includes(horizontal ? 'pan-y' : 'pan-x') ||
+          (!bareRail && style.touchAction.includes(horizontal ? 'pan-y' : 'pan-x')) ||
           node.matches('input, select, [role="slider"], [contenteditable="true"]'))) return;
       const overflow = horizontal ? style.overflowX : style.overflowY;
       if (overflow !== 'auto' && overflow !== 'scroll') continue;
       const max = horizontal ? node.scrollWidth - node.clientWidth : node.scrollHeight - node.clientHeight;
-      if (max <= 1) continue;
+      if (max <= 1 && !bareRail) continue;
       const position = () => horizontal ? node.scrollLeft : node.scrollTop;
       const at = position();
       const candidate = { node, horizontal, max, position, at };

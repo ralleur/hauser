@@ -3,7 +3,7 @@
 ## Where the project is today
 
 Hauser is in public beta. The [server release notes](https://github.com/ralleur/hauser/releases)
-identify installable versions. This source tree targets `v0.104.0`.
+identify installable versions. This source tree targets `v0.104.1`.
 The [changelog](CHANGELOG.md) records changes by version.
 
 | Platform | How it works |
