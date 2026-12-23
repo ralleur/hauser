@@ -24,7 +24,7 @@ export function lightingDraft(room:string, original:Scene, links?:Bindings) {
   if(!scene.lights.length) {
     const devices=devicesIn(room);
     for(const [key,pin] of Object.entries(roomLightPlacements(room))) {
-      if(scene.lights.length===10 || !devices.some(d=>d.id===key && !d.cover))continue;
+      if(scene.lights.length===10 || !devices.some(d=>d.id===key && !d.cover && !d.manualOnly))continue;
       const id='l-'+scene.lights.length;
       const {x,y}=pin;
       scene.lights.push({id,x,y,radius:Math.min(.1,pin.radius),direction:null,gain:2.2,kelvin:3000,pass:''});
@@ -54,7 +54,7 @@ export function bindingsFor(room:string,scene:Scene,old?:Bindings,fromCurrent=fa
   for(const list of [scene.windows,scene.lights]) list.forEach((obj,i)=>{
     const cover='frame' in obj;
     const matches=devices.filter(d=>d.cover===cover);
-    const pins=cover?[]:matches.filter(({id})=>placements[id]?.x===obj.x && placements[id]?.y===obj.y);
+    const pins=cover?[]:matches.filter(({id,manualOnly})=>!manualOnly && placements[id]?.x===obj.x && placements[id]?.y===obj.y);
     const previous=known?.[obj.id];
     const eligible=matches.filter(d=>!d.manualOnly && !d.members.length);
     const named=Object.hasOwn(labels,obj.id) || !/^[low]-/.test(obj.id);
@@ -100,7 +100,7 @@ export async function inspectImage(room:string,signal:AbortSignal,file?:Blob,det
       return {scene:await example('hauser',signal),closed:false,ms:0};
     }
   }
-  const lampIDs=devicesIn(room).filter(d=>!d.cover).map(d=>d.id);
+  const lampIDs=devicesIn(room).filter(d=>!d.cover && !d.manualOnly).map(d=>d.id);
   const placements=Object.entries(roomLightPlacements(room)).filter(([key])=>lampIDs.includes(key)).map(([,v])=>v);
   const regions=roomRegions(room).map(({kind,points})=>({kind,points:points.map(({x,y})=>({x,y}))}));
   return analyze(source,signal,regions,detectPins?[]:placements);

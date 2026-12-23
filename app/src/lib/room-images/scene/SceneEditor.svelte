@@ -115,6 +115,15 @@
     if(!entityId || draft.version===2)position(p);
     if(entityId)pending[next.id]=false;
   }
+  function removeLight(id:string) {
+    const index=draft.lights.findIndex(l=>l.id===id);
+    if(index<0)return;
+    draft.lights.splice(index,1);
+    delete links[id];
+    delete pending[id];
+    if(focus===id)focus='';
+    selected=0;
+  }
   function link(id:string,entityId:string) {
     focus=id;
     const b=map[id];
@@ -160,7 +169,7 @@
       {#if lamp && stripPath(lamp) && !local}
         <strong>{m.demo_device_ledfridge()}</strong>
         <button type="button" aria-pressed={!!lamp.anchor?.corner} onclick={()=>toggleCorner(lamp)}>{m.scene_corner()}</button>
-        <button type="button" onclick={()=>{draft.lights.splice(selected,1);selected=0;}}>{m.quick_remove()}</button>
+        <button type="button" onclick={()=>removeLight(lamp.id)}>{m.scene_remove_point()}</button>
       {:else if lamp && !indirect(lamp)}
         {#if !local && lamp.anchor}
           <button type="button" onclick={()=>{
@@ -185,7 +194,7 @@
           <button type="button" disabled={mount.depth<=.02} onclick={()=>depth(-.04)}>{m.scene_farther()}</button>
           <output>{Math.round(mount.depth*100)} %</output>
         {/if}
-        <button type="button" onclick={()=>{draft.lights.splice(selected,1);selected=0;}}>{m.quick_remove()}</button>
+        <button type="button" onclick={()=>removeLight(lamp.id)}>{m.scene_remove_point()}</button>
       {/if}
     </div>
     {#if lamp && !indirect(lamp)}
@@ -240,6 +249,8 @@
         <select aria-label={m.studio_shades()} value={binding.type} onchange={e=>links[current.id]={...binding,type:e.currentTarget.value as 'roll'|'screen'|'none'}}>
           <option value="none">{m.studio_bare()}</option><option value="roll">{m.studio_roll()}</option><option value="screen">{m.studio_screen()}</option>
         </select>
+      {:else}
+        <button type="button" onclick={()=>removeLight(current.id)}>{m.scene_remove_point()}</button>
       {/if}
     </div>
     {#if device?.members.length}<small>{device.members.join(' · ')}</small>{/if}
@@ -263,7 +274,7 @@
   </div>
 {/if}
 {#if conflicts.size}<p role="alert">{m.studio_conflict()} {devices.filter(d=>conflicts.has(d.id)).map(d=>d.name+' ('+d.members.join(', ')+')').join(' · ')}</p>{/if}
-<div class="line actions">
+<div class="line actions" class:editor-actions={mode==='devices'||mode==='light'}>
   <button class="text-btn" type="button" onclick={close}>{m.setup_cancel()}</button>
   {#if mode==='light'||mode==='devices'}
     {#if unresolved>=0}

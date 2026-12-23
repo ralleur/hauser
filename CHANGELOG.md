@@ -3,6 +3,21 @@
 All notable user-visible changes to Hauser are documented here. The project uses
 Semantic Versioning for its public release line.
 
+## [0.104.2] - 2026-12-23
+
+### Correct a light in the room picture
+
+- When you try new lighting on an existing picture, Hauser skips switches
+  that do not count as lights. You can still assign a switch manually.
+- To correct an existing picture, select the unwanted point in **Devices**,
+  choose **Remove light point**, then preview and confirm the change.
+  Your device stays in Home Assistant. The preview button stays in view
+  while you scroll.
+- Services no longer offers a check for an unavailable AI agent. The model
+  settings explain why a Home Assistant AI integration does not appear here.
+
+Back up before updating. Keep the web port on a trusted network.
+
 ## [0.104.1] - 2026-12-22
 
 ### Smoother scrolling on tablets

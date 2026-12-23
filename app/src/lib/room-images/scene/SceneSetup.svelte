@@ -428,7 +428,7 @@
   .upgrade .preview {width:min(100%,calc(46dvh * var(--ratio)))}
   .upgrade .picture {align-content:center}
   .upgrade p,.lamp-names {text-align:center;overflow-wrap:anywhere}
-  .step-actions {
+  .step-actions,.scene-setup > :global(.editor-actions) {
     position:sticky;bottom:0;z-index:1;justify-content:flex-end;
     padding:var(--space-2);background:var(--glass-face,var(--pill-face));border:var(--story-rule) solid var(--pill-border);
     box-shadow:var(--pill-edge);border-radius:var(--radius-2xl);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);

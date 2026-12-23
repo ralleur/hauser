@@ -75,7 +75,7 @@
 {/snippet}
 
 <div class="workspace" class:single={marker!==undefined} bind:this={stage} bind:clientWidth={stageWidth}
-  role="application" aria-label={m.scene_correct()} style:aspect-ratio={ratio}
+  role="application" aria-label={m.scene_correct()} style:aspect-ratio={ratio} style:--ratio={ratio} class:assigning={!!devices}
   onpointermove={move} onpointerup={release} onpointercancel={release}>
   <img alt={m.room_background_preview()} src={assetURL(scene.master)} draggable="false"
     onload={()=>onready?.(true)} onerror={()=>onready?.(false)} />
@@ -118,6 +118,8 @@
 <style>
   button.marker {padding:var(--space-2);min-height:var(--touch-min);max-width:100%;cursor:pointer;font:inherit}
   .workspace {position:relative;width:min(100%,74dvh);margin:auto;overflow:hidden;border-radius:var(--radius-xl)}
+  /* Leave room for the unassigned-point notice above the preview controls. */
+  .workspace.assigning {max-width:calc((46dvh - var(--touch-min)) * var(--ratio))}
   img {width:100%;display:block;pointer-events:none}
   .opening {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;fill:none;stroke:var(--color-accent-warm);stroke-width:calc(var(--space-1) / 2)}
   button.marker.raised:not(.tap) {translate:-50% var(--space-2)}

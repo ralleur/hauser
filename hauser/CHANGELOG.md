@@ -1,3 +1,10 @@
+## 0.104.2 - 2026-12-23
+
+- When trying new lighting, Hauser skips old marks for switches that do not count as lights.
+- Select an unwanted light point in **Devices**, choose **Remove light point**, then preview and confirm. The preview button stays visible while you scroll.
+- Services explains why Home Assistant AI integrations do not appear in Hauser and hides the inactive agent check.
+- Back up before updating. Keep the web port on a trusted network.
+
 ## 0.104.1 - 2026-12-22
 
 - The room bar springs back at both ends even when every room fits on screen.

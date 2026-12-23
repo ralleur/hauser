@@ -21,6 +21,7 @@
   import { confirmThen, isConfirming } from '../../state/settings-actions.svelte.ts';
   import { IS_DEMO } from '../../demo/recording-mode.ts';
   import { m } from '../../../paraglide/messages.js';
+  import { AI_CUSTOMIZING_ENABLED } from '../../config/product-capabilities.ts';
   import { aiHealth, checkAiHealth } from '../../state/ai-health.svelte.ts';
   import { AMBIENT_LLM_DEFAULT_MODEL } from '../../state/ambient-copy-client.ts';
   import SettingsCardHead from './SettingsCardHead.svelte';
@@ -336,6 +337,7 @@
   <PaperlessConfig />
 </div>
 
+{#if AI_CUSTOMIZING_ENABLED}
 <div class="settings-group">
   <SettingsCardHead icon="i-creation" tint="cool" title={m.sys_group_services_ai()} />
   <div class="settings-row" data-setting-id="ai-access-status">
@@ -350,6 +352,7 @@
   </div>
 
 </div>
+{/if}
 
 <!-- Aufgerufene Modelle: eigene Karte, nicht in die Zugangskarte geschachtelt —
      eine .settings-group in einer .settings-group erbt Rahmen und Radius
