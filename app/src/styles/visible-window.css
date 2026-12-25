@@ -1,0 +1,23 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Only the mounted app owns the window. Screens, grids and dialogs scroll locally. */
+:root[data-ui-mode] {
+  --panel-safe-top: env(safe-area-inset-top, 0px);
+  --panel-head: calc(var(--touch-min) + var(--space-1) + var(--panel-safe-top));
+  --panel-foot: calc(var(--touch-min) + var(--space-6) + env(safe-area-inset-bottom, 0px));
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+:root[data-ui-mode] body {
+  position: fixed;
+  top: var(--window-top, 0px);
+  left: var(--window-left, 0px);
+  width: var(--window-width, 100%);
+  height: var(--window-height, 100dvh);
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+:root[data-ui-mode] :is(.app[data-shell="panel"], .phone-shell) {
+  height: 100%;
+  max-height: 100%;
+}

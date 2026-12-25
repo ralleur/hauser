@@ -1,7 +1,10 @@
 .notification-layer {
   position: fixed;
   z-index: 180;
-  top: calc(var(--space-7) + var(--space-4));
+  --notification-top: calc(var(--panel-head) + var(--space-2));
+  top: calc(var(--window-top, 0px) + var(--notification-top));
+  max-height: calc(var(--window-height, 100dvh) - var(--notification-top) - var(--panel-foot) - var(--space-2));
+  grid-template-rows: auto minmax(0, 1fr);
   left: 50%;
   display: grid;
   gap: var(--space-2);
@@ -10,14 +13,44 @@
   pointer-events: none;
 }
 
-.notification-stack { display: grid; gap: var(--space-2); }
+.notification-stack {
+  display: grid;
+  min-height: 0;
+  gap: var(--space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+}
+.notification-controls {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.notification-controls button {
+  pointer-events: auto;
+  min-height: var(--touch-min);
+  white-space: nowrap;
+}
+.notification-layer .icon-md { width: var(--icon-md); height: var(--icon-md); }
+.notification-layer .icon-sm { width: var(--icon-sm); height: var(--icon-sm); }
+.notification-layer .icon-xl { width: var(--icon-xl); height: var(--icon-xl); }
+.notification-layer .tabler-icon-mask {
+  display: inline-block;
+  background: currentColor;
+  -webkit-mask: var(--icon-url) center / contain no-repeat;
+  mask: var(--icon-url) center / contain no-repeat;
+}
+.notification-fold { display: flex; align-items: center; gap: var(--space-1); }
+.notification-layer.is-hidden .notification-stack { display: none; }
+.notification-layer.is-hidden { grid-template-rows: auto; }
 .notification-inbox-button { display: flex; align-items: center; gap: var(--space-2); justify-self: end; pointer-events: auto; }
-.notification-layer.is-sidebar { left: auto; right: var(--space-4); transform: none; }
-.notification-layer.is-sidebar .notification-stack { max-height: calc(100dvh - var(--space-8) * 5); overflow-y: auto; overscroll-behavior: contain; }
-.notification-layer.is-sidebar.is-hidden .notification-stack { display: none; }
+.notification-layer.is-sidebar { left: auto; right: max(env(safe-area-inset-right), var(--space-4)); transform: none; }
 .notification-inbox {
   width: min(calc(100vw - var(--space-8)), calc(var(--space-8) * 16));
-  max-height: calc(100dvh - var(--space-8) * 2);
+  max-height: calc(var(--window-height, 100dvh) - var(--panel-head) - var(--panel-foot));
+  overflow: hidden;
+  margin: auto;
   padding: var(--space-5);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
@@ -25,10 +58,21 @@
   color: var(--color-text-primary);
   box-shadow: var(--elevation-overlay-shadow);
 }
+.notification-inbox[open] {
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  inset: calc(var(--window-top, 0px) + var(--window-height, 100dvh) / 2) 0 auto;
+  transform: translateY(-50%);
+  margin-block: 0;
+}
+.notification-inbox-list { overflow-y: auto; overscroll-behavior: contain; }
+.notification-inbox header { flex: none; }
+.notification-inbox header button { flex: none; min-height: var(--touch-min); white-space: nowrap; }
 .notification-inbox::backdrop { background: color-mix(in srgb, var(--color-surface-0) 70%, transparent); }
 .notification-inbox header, .notification-inbox-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.notification-inbox header { margin-bottom: var(--space-4); }
-.notification-inbox h2 { font-size: var(--text-xl); }
+.notification-inbox header { flex-wrap: wrap; margin-bottom: var(--space-4); }
+.notification-inbox h2 { font-size: var(--text-xl); overflow-wrap: anywhere; }
 .notification-inbox article { padding-block: var(--space-4); border-top: 1px solid var(--color-border); overflow-wrap: anywhere; }
 .notification-inbox-message { white-space: pre-wrap; margin-block: var(--space-2); }
 .notification-inbox small { color: var(--color-text-secondary); }
@@ -164,7 +208,8 @@
 
 /* Im Ruhebild bleibt die Uhr im Mittelpunkt; Details öffnet ein Tipp. */
 .notification-layer.is-ambient {
-  top: max(var(--space-5), env(safe-area-inset-top));
+  --notification-top: max(var(--space-5), env(safe-area-inset-top));
+  grid-template-rows: minmax(0, 1fr);
   width: min(calc(100vw - var(--space-7)), calc(var(--space-8) * 6 + var(--space-6)));
 }
 .notification-layer.is-ambient .notification-tile {
@@ -250,8 +295,14 @@
 }
 
 @media (max-width: 767px) {
+  .notification-inbox h2 { font-size: var(--text-base); }
+  .notification-inbox header { gap: var(--space-1); }
+  .notification-inbox header button { padding-inline: var(--space-3); }
+  .notification-inbox { padding: var(--space-3); }
+  .notification-inbox-button > span:not(.icon) { display: none; }
   .notification-layer {
-    top: max(var(--space-3), env(safe-area-inset-top));
+    --notification-top: max(var(--space-3), env(safe-area-inset-top));
+    max-height: min(40%, calc(var(--window-height, 100dvh) - var(--notification-top) - var(--panel-foot)));
     width: calc(100vw - var(--space-5));
   }
   .notification-tile { min-height: calc(var(--space-8) + var(--space-4)); gap: var(--space-3); }

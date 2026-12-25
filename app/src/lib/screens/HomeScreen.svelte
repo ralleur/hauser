@@ -297,7 +297,7 @@
      Bildsteuerung wechselt er stattdessen den Raum. Die Kontrollfläche behält
      ihre eigene Geste. -->
 <div class="home-stage" data-home-view={renderedHomeView} class:has-two-slots={layoutManager.preview.slots.length === 2}
-     class:is-rooms-view={roomsView} class:is-view-changing={viewChanging} style={layoutStyle} bind:this={stageEl}
+     class:is-rooms-view={roomsView} class:grid-only={panelsHidden} class:is-view-changing={viewChanging} style={layoutStyle} bind:this={stageEl}
      use:roomZoom={{ enabled: !viewChanging && !layoutManager.open && deviceDetail.mode === 'hidden' && roomEdit.mode === 'hidden' && !ambientState.active, roomsView, onZoom: zoomRoom }}
      use:swipeleft={{ onSwipe: () => (imageView ? stepRoom(1) : openConfig()), move: false, ignore: '.home-panels, .image-edge-pull, .quick-dim-hit, .quick-dimmer', threshold: 120, angle: 60, onDrag: x => { dragLeft = x; }, onDragEnd: endDrag }}
      use:swipeleft={{ onSwipe: () => stepRoom(-1), move: false, direction: 'right', ignore: '.home-panels, .image-edge-pull, .quick-dim-hit, .quick-dimmer', threshold: 120, angle: 60, enabled: imageView, onDrag: x => { dragRight = x; }, onDragEnd: endDrag }}>

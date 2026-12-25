@@ -36,7 +36,9 @@
      statt jede Kachel zum Streifen zu drücken. */
   let gridEl = $state<HTMLElement | undefined>();
   let rowHeight = $state(0);
-  const fits = $derived(rooms.length <= roomsPerRow * rows);
+  let fittingColumns = $state(Infinity);
+  const columns = $derived(Math.min(roomsPerRow, fittingColumns));
+  const fits = $derived(rooms.length <= columns * rows);
   const mounted = $derived(!suspended || (fits && gridEl && canKeepTiles(
     gridEl.querySelectorAll<HTMLCanvasElement>('.scene-tile .scene.ready canvas[data-renderer]'),
     rooms.map(room => selection(room.id)?.revision),
@@ -48,6 +50,9 @@
     const style = getComputedStyle(grid);
     const free = grid.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
     const gap = parseFloat(style.rowGap) || 0;
+    const width = grid.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const minimum = 3 * parseFloat(style.getPropertyValue('--touch-preferred'));
+    if (width > 0 && minimum > 0) fittingColumns = Math.max(1, Math.floor((width + gap) / (minimum + gap)));
     const count = Math.max(1, rows);
     rowHeight = Math.max(0, Math.floor((free - (count - 1) * gap) / count));
   }
@@ -83,7 +88,7 @@
 
 {#if mounted}
 <section class="home-room-grid" inert={suspended} class:fits class:is-fitted={rowHeight > 0} aria-label={m.home_room_grid()} bind:this={gridEl}
-         style={`--rooms-per-row:${roomsPerRow}${rowHeight > 0 ? `;--room-tile-height:${rowHeight}px` : ''}`}>
+         style={`--rooms-per-row:${columns}${rowHeight > 0 ? `;--room-tile-height:${rowHeight}px` : ''}`}>
   {#each summaries as summary (summary.id)}
     <RoomSummaryCard
       {summary}

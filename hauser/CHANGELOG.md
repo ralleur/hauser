@@ -1,3 +1,10 @@
+## 0.104.3 - 2026-12-25
+
+- The header and navigation stay in view when you rotate a tablet or resize the window. Scroll the room grid to see more rooms.
+- The contact list has a visible Close button. Use the window icon to reopen it.
+- Collapse and expand notifications without dismissing them. New critical alerts can still appear.
+- Back up before updating. Keep the web port on a trusted network.
+
 ## 0.104.2 - 2026-12-23
 
 - When trying new lighting, Hauser skips old marks for switches that do not count as lights.

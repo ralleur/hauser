@@ -8,11 +8,47 @@
   import { notifications } from '../state/notifications.svelte.ts';
   import { m } from '../../paraglide/messages.js';
 
+  import { tick } from 'svelte';
+
   const sensorList = $props.id();
+  let expanded = $state(false);
+  let trigger = $state<HTMLButtonElement>();
+  let panel = $state<HTMLDivElement>();
+  let closeButton = $state<HTMLButtonElement>();
+
+  function close(restoreFocus = false) {
+    expanded = false;
+    if (restoreFocus) trigger?.focus({ preventScroll: true });
+  }
+  async function toggle() {
+    if (expanded) return close(true);
+    expanded = true;
+    await tick();
+    if (expanded) closeButton?.focus({ preventScroll: true });
+  }
+  $effect(() => {
+    if (!expanded) return;
+    function outside(e: Event) {
+      if (e.target instanceof Node && !panel?.contains(e.target) && !trigger?.contains(e.target)) close();
+    }
+    function key(e: KeyboardEvent) {
+      if (e.key === 'Escape') { e.preventDefault(); close(true); }
+    }
+    window.addEventListener('keydown', key);
+    window.addEventListener('pointerdown', outside, true);
+    window.addEventListener('focusin', outside);
+    return () => {
+      window.removeEventListener('keydown', key);
+      window.removeEventListener('pointerdown', outside, true);
+      window.removeEventListener('focusin', outside);
+    };
+  });
   const names = $derived(new Map(deviceManager.catalog.map(item => [item.entityId, item.name])));
   const openRooms = $derived(appState.rooms.map(room => ({ room, ...roomOpenings(room.id, room.windowOpen) }))
     .filter(row => row.window || row.door));
   const openLabel = $derived(openingsLabel(openRooms.filter(row => row.window).length, openRooms.filter(row => row.door).length));
+
+  $effect(() => { if (!openRooms.length) close(); });
 
   let tabletUnread = $state<number | null>(null);
   $effect(() => {
@@ -30,12 +66,21 @@
 </script>
 
 {#if openRooms.length}
-  <button type="button" class="standby-btn pressable openings" popovertarget={sensorList}
+  <button type="button" class="standby-btn pressable openings" bind:this={trigger} onclick={toggle}
+          aria-haspopup="dialog" aria-controls={sensorList} aria-expanded={expanded}
           aria-label={openLabel} title={openRooms.map(row => row.room.name).join(', ')}>
     <Icon name="i-window-open-variant" cls="icon icon-lg" />
   </button>
-  <div id={sensorList} popover="auto" class="security-detail">
-    <ul class="security-list" aria-label={m.status_security_title()}>
+  {#if expanded}
+  <div id={sensorList} bind:this={panel} role="dialog" aria-label={m.status_security_title()} class="security-detail">
+    <div class="security-head">
+      <strong>{m.status_security_title()}</strong>
+      <button type="button" class="secondary-btn pressable" bind:this={closeButton} onclick={() => close(true)}>
+        {m.common_close()} <Icon name="i-close" cls="icon icon-sm" />
+      </button>
+    </div>
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard scroll area) -->
+    <ul tabindex="0" class="security-list" aria-label={m.status_security_title()}>
       {#each appState.rooms as room (room.id)}
         {#each ['window', 'presence'] as kind}
           {@const contacts = roomContacts(room.id, kind === 'window' ? 'window' : 'presence')}
@@ -61,6 +106,7 @@
       {/each}
     </ul>
   </div>
+  {/if}
 {/if}
 {#if unread > 0}
   <button type="button" class="standby-btn pressable notification-bell"

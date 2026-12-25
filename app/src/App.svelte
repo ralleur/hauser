@@ -4,6 +4,8 @@
   import { visibleEntityIds } from './lib/state/entities.ts';
   import { configuredCentralClimateIds } from './lib/state/climate-central-config.svelte.ts';
   import { configuredPhoneActionIds } from './lib/state/phone-action.svelte.ts';
+  import { followWindow } from './lib/state/visible-window.ts';
+  import './styles/visible-window.css';
   import { initTheme } from './lib/state/theme.svelte.ts';
   import { installErrorCatcher } from './lib/state/error-book.ts';
   import { initDeviceManager } from './lib/state/device-manager.svelte.ts';
@@ -32,6 +34,7 @@
   installErrorCatcher();
   initDeviceManager();
   initUiMode();
+  onMount(followWindow);
   onDestroy(destroyUiMode);
 
   let NotificationLayerComponent = $state<Component | null>(null);

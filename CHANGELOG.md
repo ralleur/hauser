@@ -3,6 +3,21 @@
 All notable user-visible changes to Hauser are documented here. The project uses
 Semantic Versioning for its public release line.
 
+## [0.104.3] - 2026-12-25
+
+### Keep the room overview and controls in view
+
+- The header and bottom navigation follow the visible window when you rotate
+  a tablet, resize the window or show the browser toolbar. Scroll the room
+  grid to see more rooms.
+- Open the window icon to see contact states. The Close button stays in view
+  as you scroll. Closing the list leaves your sensors and alerts unchanged.
+- You can collapse the notification stack and open it again. New critical
+  alerts can still appear.
+- When you narrow the room overview, Hauser keeps the overview open.
+
+Back up before updating. Keep the web port on a trusted network.
+
 ## [0.104.2] - 2026-12-23
 
 ### Correct a light in the room picture

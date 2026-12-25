@@ -27,6 +27,7 @@
 <dialog bind:this={dialog} class="notification-inbox" aria-labelledby="inbox-title"
         {onclose}>
   <header><h2 id="inbox-title">{m.settings_section_notifications_label()}</h2><button class="secondary-btn pressable" type="button" onclick={() => dialog.close()}>{m.common_close()}</button></header>
+  <div class="notification-inbox-list">
   {#if !notifications.items.length}<p>{m.notif_empty()}</p>{/if}
   {#each notifications.items as item (item.id + ":" + item.createdAt)}
     <article use:readWhenVisible={item}>
@@ -39,4 +40,5 @@
       </div>
     </article>
   {/each}
+  </div>
 </dialog>

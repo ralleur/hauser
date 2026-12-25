@@ -28,6 +28,20 @@
   let layer = $state<HTMLElement | null>(null);
   let width = $state(0);
   let hidden = $state(false);
+  let collapsed = $state(false);
+  let previousCritical = new Set<string>();
+
+  // Collapsing the strip never acknowledges an item. Only a new critical event
+  // can override that choice, not a pointer move, a resize or another screen.
+  $effect(() => {
+    const critical = new Set(notifications.items.filter(item => item.type === 'critical')
+      .map(item => item.id + ':' + item.createdAt));
+    if ([...critical].some(id => !previousCritical.has(id))) {
+      collapsed = false;
+      hidden = false;
+    }
+    previousCritical = critical;
+  });
   let inboxOpen = $state(false);
   // The Android home surface paints its own inbox. Only notification data and
   // existing notification actions cross this DOM boundary; no native bridge.
@@ -66,6 +80,7 @@
   const activePanel = $derived(uiMode.effective === 'panel' && !ambientState.active);
   const tiles = $derived(activePanel ? notifications.items.filter(item => item.type === 'critical') : notifications.items);
   const sidebar = $derived(width >= 768 && nav.screen === 'home' && !ambientState.active);
+  const folded = $derived(!ambientState.active && (collapsed || (sidebar && hidden)));
 
   $effect(() => {
     if (inboxOpen && !Inbox) void import('./NotificationInbox.svelte').then((module) => { Inbox = module.default; });
@@ -194,12 +209,23 @@
 
 
 {#if !standbyDisplay.shared && tiles.length > 0}
-  <aside bind:this={layer} class="notification-layer" class:is-sidebar={sidebar} class:is-hidden={hidden} class:is-ambient={ambientState.active} aria-label={m.settings_section_notifications_label()}>
-    {#if !ambientState.active && !activePanel}
-    <button class="notification-inbox-button secondary-btn pressable" type="button" onclick={() => { inboxOpen = true; }}>
-      <Icon name="i-bell" cls="icon icon-md" /> {m.settings_section_notifications_label()} · {tiles.length}
-      {#if !sidebar && tiles.length > 2}<span>+{tiles.length - 2}</span>{/if}
+  <aside bind:this={layer} class="notification-layer" class:is-sidebar={sidebar} class:is-hidden={folded} class:is-ambient={ambientState.active} aria-label={m.settings_section_notifications_label()}>
+    {#if !ambientState.active}
+    <div class="notification-controls">
+    {#if !activePanel}
+    <button class="notification-inbox-button secondary-btn pressable" type="button"
+            aria-label={m.settings_section_notifications_label() + ' · ' + tiles.length}
+            onclick={() => { inboxOpen = true; }}>
+      <Icon name="i-bell" cls="icon icon-md" />
+      <span>{m.settings_section_notifications_label()} ·</span> {tiles.length}
     </button>
+    {/if}
+    <button class="notification-fold secondary-btn pressable" type="button" aria-expanded={!folded}
+            onclick={() => { collapsed = !folded; hidden = false; }}>
+      <Icon name={folded ? 'i-chevron-down' : 'i-chevron-up'} cls="icon icon-sm" />
+      {folded ? m.settings_notifications_expand() : m.settings_notifications_collapse()}
+    </button>
+    </div>
     {/if}
     <div class="notification-stack">
     {#each (sidebar ? tiles : tiles.slice(0, 2)) as item (item.id)}

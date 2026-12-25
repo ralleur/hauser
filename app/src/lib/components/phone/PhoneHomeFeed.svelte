@@ -77,6 +77,7 @@
   let feedEl = $state<HTMLElement | undefined>();
   let gridEl = $state<HTMLElement | undefined>();
   let rowHeight = $state(0);
+  let tight = $state(false);
 
   function measureRows(): void {
     const feed = feedEl;
@@ -99,7 +100,9 @@
     }
     const gap = parseFloat(getComputedStyle(grid).rowGap);
     // Ganze Pixel halten die Messung auch bei gebrochenen Viewportmaßen ruhig.
-    rowHeight = Math.max(0, Math.floor((free - (rows - 1) * gap) / rows));
+    // A dock that would cover an entire card belongs at the end of the list.
+    tight = free < 2 * parseFloat(feedStyle.getPropertyValue('--touch-preferred'));
+    rowHeight = Math.max(1, Math.floor((free - (rows - 1) * gap) / rows));
   }
 
   $effect(() => {
@@ -130,7 +133,6 @@
 </script>
 
 <main class="phone-home-feed" aria-labelledby="phone-target-title"
-      bind:this={feedEl}
       style={`--phone-rooms-per-row:${phoneLayout.roomsPerRow};--phone-tile-ratio:${TILE_RATIO[phoneLayout.roomsPerRow - 1]}${rowHeight ? `;--phone-tile-height:${rowHeight}px` : ''}`}
       use:swipeleft={{
         onSwipe: () => { layoutOpen = true; }, move: false, threshold: 48, angle: 60, enabled: !layoutOpen,
@@ -141,35 +143,37 @@
 
   <div style="display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)"><span>{clock.date}</span><span style="display:inline-flex;align-items:center;justify-content:flex-end;min-height:var(--touch-min);min-width:calc(var(--space-8) + var(--space-4))">{#if WeatherControl}<WeatherControl />{/if}</span></div>
 
-  {#if HomeExtras}<HomeExtras {currentRoom} />{/if}
+  <div class="phone-home-scroll" class:is-tight={tight} bind:this={feedEl}>
+    {#if HomeExtras}<HomeExtras {currentRoom} />{/if}
 
-  {#if openLabel}
-    <aside class="phone-home-notice is-warning" aria-label={m.phone_security_note()}>
-      <strong>{openLabel}</strong>
-      <span>{online ? m.phone_details_at_rooms() : m.phone_last_known()}</span>
-    </aside>
-  {/if}
-
-  <section class="phone-room-feed" class:is-fitted={rowHeight} bind:this={gridEl} aria-label={m.phone_rooms()}>
-    {#if rooms.length === 0}
-      <p class="phone-empty-state">{m.phone_no_rooms()}</p>
-    {:else}
-      {#each rooms as room (room.id)}
-        <RoomSummaryCard
-          summary={room}
-          active={currentRoom === room.id}
-          heroVariant={phoneHeroVariantForRoom(room, heroVariant, appState.heroEvening)}
-          {onopen}
-        />
-      {/each}
+    {#if openLabel}
+      <aside class="phone-home-notice is-warning" aria-label={m.phone_security_note()}>
+        <strong>{openLabel}</strong>
+        <span>{online ? m.phone_details_at_rooms() : m.phone_last_known()}</span>
+      </aside>
     {/if}
-  </section>
 
-  <!-- Post-Paint geladen: hält Klima-Konfiguration und Schnellaktionslogik aus
-       dem kritischen Phone-Startup-Pfad, ohne Verhalten oder Daten zu ändern. -->
-  {#if QuickActionsComponent && phoneLayout.quickActions}
-    <QuickActionsComponent {online} />
-  {/if}
+    <section class="phone-room-feed" class:is-fitted={rowHeight} bind:this={gridEl} aria-label={m.phone_rooms()}>
+      {#if rooms.length === 0}
+        <p class="phone-empty-state">{m.phone_no_rooms()}</p>
+      {:else}
+        {#each rooms as room (room.id)}
+          <RoomSummaryCard
+            summary={room}
+            active={currentRoom === room.id}
+            heroVariant={phoneHeroVariantForRoom(room, heroVariant, appState.heroEvening)}
+            {onopen}
+          />
+        {/each}
+      {/if}
+    </section>
+
+    <!-- Post-Paint geladen: hält Klima-Konfiguration und Schnellaktionslogik aus
+         dem kritischen Phone-Startup-Pfad, ohne Verhalten oder Daten zu ändern. -->
+    {#if QuickActionsComponent && phoneLayout.quickActions}
+      <QuickActionsComponent {online} />
+    {/if}
+  </div>
 </main>
 
 {#if LayoutSheetComponent && (layoutOpen || layoutDrag !== null)}

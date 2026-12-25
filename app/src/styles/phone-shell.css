@@ -18,7 +18,7 @@
      Zone frei — die Home-Ansicht scrollt nicht, ihre Schnellaktionen lägen
      sonst hinter der Leiste. */
   --phone-nav-pill-height: calc(var(--touch-min) + var(--space-4));
-  --phone-nav-bottom-offset: max(calc(env(safe-area-inset-bottom, 0px) - var(--space-2)), var(--space-3));
+  --phone-nav-bottom-offset: max(env(safe-area-inset-bottom, 0px), var(--space-3));
   --phone-nav-height: calc(var(--phone-nav-pill-height) + var(--phone-nav-bottom-offset));
   height: var(--phone-viewport-height);
   position: relative;
@@ -242,11 +242,23 @@
   height: 100%;
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
-  padding: calc(env(safe-area-inset-top, 0px) + var(--space-4)) calc(env(safe-area-inset-right, 0px) + var(--space-4)) calc(var(--phone-nav-height) + var(--phone-nav-bottom-offset)) calc(env(safe-area-inset-left, 0px) + var(--space-4));
+  overflow: hidden;
+  padding: max(var(--phone-safe-top), var(--space-4)) calc(var(--phone-safe-right) + var(--space-4)) calc(var(--phone-nav-height) + var(--phone-nav-bottom-offset)) calc(env(safe-area-inset-left, 0px) + var(--space-4));
   /* Wisch nach links öffnet das Layout-Blatt; senkrecht scrollt der Browser. */
   touch-action: pan-y pinch-zoom;
 }
+
+/* Beim Wechsel ins schmale Fenster bleiben Datum, Wetter und Navigation
+   außerhalb des Scrollbereichs. */
+.phone-home-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.phone-home-scroll.is-tight .phone-quick-actions { position: static; }
+.phone-home-scroll.is-tight .phone-quick-actions::before,
+.phone-home-scroll .phone-quick-actions::after { display: none; }
 
 /* Unter der schwebenden Leiste verblassen die Kacheln, statt hinter der Pille
    durchzuschimmern (Owner-Befund 2026-09-11): eine Blende über der Nav-Zone,
@@ -426,7 +438,7 @@
    vor: bei zwei Spalten passen so sechs Räume ohne Scrollen auf den Schirm,
    auf schmalen wie auf breiten Geräten. Ab der siebten Kachel wird gescrollt. */
 .phone-room-feed.is-fitted {
-  grid-auto-rows: var(--phone-tile-height);
+  grid-auto-rows: max(calc(var(--touch-preferred) * 2), var(--phone-tile-height));
 }
 
 .phone-room-feed.is-fitted > .phone-room-card {

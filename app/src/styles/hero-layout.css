@@ -506,8 +506,8 @@
    Spalte auf dieselben Maße wie die Kontrollfläche (room-edit-mirror.css). */
 [data-shell="panel"].app,
 .room-edit.is-panel-mirror {
-  --bar-top: calc(48px + env(safe-area-inset-top, 0px));
-  --bar-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  --bar-top: var(--panel-head);
+  --bar-bottom: var(--panel-foot);
 }
 [data-shell="panel"].app {
   position: relative;
@@ -523,7 +523,7 @@
    Konfektionsfläche) bleiben unter den schwebenden Leisten, auch wenn sie
    eigene z-Indizes tragen. */
 .screens { isolation: isolate; }
-.status-bar { top: 0; height: var(--bar-top); }
+[data-shell="panel"] .status-bar { top: 0; height: var(--bar-top); padding-top: var(--panel-safe-top); }
 .tab-bar { bottom: 0; height: var(--bar-bottom); }
 /* Die übrigen Screens beginnen unter der Kopf- und enden über der Fußzeile —
    als Zone, nicht als Innenabstand, damit auch absolut gesetzte Inhalte
@@ -566,7 +566,7 @@
 [data-shell="panel"] .tab-bar {
   justify-content: space-between;
   align-items: center;
-  padding: 0 var(--space-4);
+  padding: 0 max(var(--space-4), env(safe-area-inset-right)) env(safe-area-inset-bottom) max(var(--space-4), env(safe-area-inset-left));
 }
 /* Navigation als Pille in der gehobenen Fassung der Klima-Pille. */
 .tab-nav {
@@ -820,7 +820,8 @@
    Long-Press bleibt darunter; das Raster selbst lässt Zeiger durch, nur die
    Kacheln fangen sie — die Lücken zwischen ihnen sind also weiter frei. */
 .home-stage {
-  --room-grid-inset: calc(var(--bar-top) + var(--space-4)) var(--space-4) calc(var(--bar-bottom) + var(--space-4));
+  --room-grid-inset: calc(var(--bar-top) + var(--space-4)) max(var(--space-4), env(safe-area-inset-right))
+    calc(var(--bar-bottom) + var(--space-4)) max(var(--space-4), env(safe-area-inset-left));
 }
 .home-stage.is-rooms-view {
   box-sizing: border-box;
@@ -888,7 +889,7 @@
 /* Gemessen (HomeRoomGrid): jede Zeile ist ein Teil der Höhe. Spezifisch
    genug für das Hochformat unten, das sonst seine eigene Zeilenhöhe setzt. */
 [data-shell="panel"] .home-stage .home-room-grid.is-fitted {
-  grid-auto-rows: var(--room-tile-height);
+  grid-auto-rows: max(calc(var(--touch-preferred) * 2), var(--room-tile-height));
 }
 .home-room-grid.is-fitted > * {
   min-height: 0;
@@ -1005,6 +1006,14 @@
     height: var(--panel-hero-band);
     padding: calc(var(--bar-top) + var(--space-4)) var(--space-4) 0;
     grid-auto-rows: minmax(var(--touch-preferred), 1fr);
+  }
+  /* Ohne Kontrollfläche steht das ganze Fenster für die Räume zur Verfügung. */
+  [data-shell="panel"] .home-stage.is-rooms-view.grid-only {
+    padding: var(--room-grid-inset);
+  }
+  [data-shell="panel"] .home-stage.is-rooms-view.grid-only .home-room-grid {
+    height: 100%;
+    padding: 0;
   }
   [data-shell="panel"] .home-stage .home-room-grid[inert] {
     inset: 0 0 auto;
@@ -1123,7 +1132,7 @@
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
     gap: var(--space-2);
-    padding: 0 var(--space-3);
+    padding-inline: max(var(--space-3), env(safe-area-inset-left)) max(var(--space-3), env(safe-area-inset-right));
   }
   [data-shell="panel"] .tab-nav { grid-column: 2; }
   /* Volle Spaltenbreite, nicht Inhaltsbreite: die Zone ist ein Größen-

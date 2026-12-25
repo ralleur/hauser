@@ -30,6 +30,7 @@
     closeDeviceDetail, closeRoomEdit, deviceDetail, roomEdit,
   } from '../state/overlay.svelte.ts';
   import { closeSceneEdit, sceneEdit } from '../state/scene-edit-overlay.svelte.ts';
+  import { layoutHomeView } from '../state/layout-config.ts';
   import { layoutManager } from '../state/layout-manager.svelte.ts';
   import { hud, simulator } from '../state/hud.svelte.ts';
   import { createRetryableLazyLoader } from '../state/lazy-loader.ts';
@@ -166,6 +167,9 @@
     closeCentralClimateEdit(true);
     closeRoomClimate(true);
     if (layoutManager.open) layoutManager.finishHide();
+    // In the grid currentRoom is a remembered slot, not an open room.
+    // Hand off only a real detail view when the window becomes narrow.
+    if (layoutHomeView(layoutManager.applied) === 'rooms') appState.currentRoom = null;
     hud.active = false;
     simulator.active = false;
   }));

@@ -266,6 +266,10 @@
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
 }
+/* Keep contact text legible even when the status bar forms a separate backdrop. */
+:root:not([data-card-style="standard"]) .app[data-screen="home"] .security-detail {
+  background: linear-gradient(var(--notification-face), var(--notification-face)), var(--glass-fill);
+}
 /* Der zentrale Regler folgt der Navigation: eine gemeinsame Glasfläche,
    ruhige Schrift und freie Zeichen statt einer zweiten Ebene aus Rundtasten. */
 :root:not([data-card-style="standard"]) .app:not([data-screen="system"]) .climate-dock .cd-key {
