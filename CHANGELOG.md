@@ -3,6 +3,18 @@
 All notable user-visible changes to Hauser are documented here. The project uses
 Semantic Versioning for its public release line.
 
+## [0.104.4] - 2026-12-30
+
+### Rain and snow stay visible after a refresh
+
+- With “Weather across the whole image” on, rain and snow keep falling
+  across the picture once the room finishes loading, even in scenes
+  without windows. With it off, weather stays inside the windows.
+- On phones, a room now requests the weather even if its scene loads
+  after you open it.
+
+Back up before updating. Keep the web port on a trusted network.
+
 ## [0.104.3] - 2026-12-25
 
 ### Keep the room overview and controls in view

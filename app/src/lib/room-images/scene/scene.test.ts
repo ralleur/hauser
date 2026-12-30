@@ -160,3 +160,41 @@ describe('V10–V12 · set integrity',()=>{
     } finally {vi.unstubAllGlobals();}
   });
 });
+
+describe('Weather on live room pictures',()=>{
+  it('keeps precipitation on a windowless scene only for the selected room',async()=>{
+    const {liveFrame}=await import('./state.svelte.ts');
+    const {roomDisplay,parseRoomDisplayConfig}=await import('../../state/room-display-config.svelte.ts');
+    const {settingsValues}=await import('../../state/settings.svelte.ts');
+    const {outdoor,sceneWeather}=await import('../../state/weather.svelte.ts');
+    const previous=roomDisplay.config, enabled=settingsValues.ambientWeather;
+    const {condition,windSpeed}=outdoor, storm=sceneWeather.storm;
+    vi.stubGlobal('location',{search:''});
+    try {
+      const outside={...scene,windows:[],lights:[]};
+      const read=(room='garden')=>liveFrame(room,outside,{}).wholeImagePrecipitation;
+      roomDisplay.config=parseRoomDisplayConfig(JSON.stringify({version:1,rooms:{garden:{weatherWholeImage:true}}}));
+      settingsValues.ambientWeather=true;
+      outdoor.condition='rainy';
+      expect(read()).toBe(true);
+      expect(read('kitchen')).toBe(false);
+      sceneWeather.storm=true;
+      expect(read()).toBe(true);
+      outdoor.condition='snowy';
+      expect(read()).toBe(true);
+      settingsValues.ambientWeather=false;
+      expect(read()).toBe(false);
+      settingsValues.ambientWeather=true;
+      outdoor.condition='sunny';
+      expect(read()).toBe(false);
+      outdoor.windSpeed=32;
+      expect(read()).toBe(false);
+    } finally {
+      roomDisplay.config=previous;
+      settingsValues.ambientWeather=enabled;
+      Object.assign(outdoor,{condition,windSpeed});
+      sceneWeather.storm=storm;
+      vi.unstubAllGlobals();
+    }
+  });
+});

@@ -80,7 +80,7 @@ export function glass(canvas:HTMLCanvasElement,scene:Scene,field?:WindowLight,ar
       latest=frame;
       revealing=false;
       revision++;
-      const visible=!!lamps || scene.lights.some(l=>stripPath(l)) || scene.windows.some(({id})=>{
+      const visible=frame.wholeImagePrecipitation || !!lamps || scene.lights.some(l=>stripPath(l)) || scene.windows.some(({id})=>{
         const shade=frame.shades[id];
         return frame.sky!=='clear'||(shade.type!=='none' && (shade.closed??0)>0);
       });
@@ -113,6 +113,7 @@ export function glass(canvas:HTMLCanvasElement,scene:Scene,field?:WindowLight,ar
       const dy=fit[0]?fit[1]*Math.SQRT2+dx*Math.abs(fit[2]):reach*w/h;
       corners.push({x:x-dx,y:y-dy},{x:x+dx,y:y+dy});
     }
+    if(mask && corners.length && latest.wholeImagePrecipitation)corners.push({x:0,y:0},{x:1,y:1});
     const transition=mask&&corners.length;
     const ctx=canvas.getContext('2d')!;
     const xs=corners.map(p=>p.x*w),ys=corners.map(p=>p.y*h);
@@ -350,6 +351,23 @@ function overlay(canvas:HTMLCanvasElement,scene:Scene,w:number,h:number,art:ArtS
     }
     c.restore();
   }
+  function precipitation(frame:Frame,strength:number) {
+    const snow=frame.sky==='snow',storm=frame.sky==='storm';
+    if(!frame.wholeImagePrecipitation){
+      c.fillStyle=ink(storm?'storm':snow?'snow':'rain');
+      c.fillRect(0,0,w,h);
+    }
+    c.strokeStyle=ink('drop');c.fillStyle=ink('drop');
+    for(const d of drops) {
+      const y=(d.y+t*(.4+strength)*(.4+d.z)*(snow?.053:storm?.72:.45))%1;
+      const x=(d.x+1-y*(storm?.21:.07)+(snow?.022*Math.sin(t+d.phase):0))%1;
+      const r=(.00065+.0016*d.z)*w;
+      c.beginPath();
+      if(snow) {c.arc(x*w,y*h,r,0,Math.PI*2);c.fill();}
+      else {c.moveTo(x*w,y*h); c.lineTo(x*w-r*(storm?3:1),y*h+6*r); c.lineWidth=r*.62; c.stroke();}
+    }
+    if(storm && t%7>6.82){ c.globalAlpha=.33; c.fillRect(0,0,w,h); }
+  }
   let fading=false;
   function paint(frame:Frame,dt:number,animate:boolean,progress?:number[]) {
     const relight=!dt||!!progress||fading;
@@ -369,7 +387,6 @@ function overlay(canvas:HTMLCanvasElement,scene:Scene,w:number,h:number,art:ArtS
       l.x=(l.x+dt*(.036+.15*l.z)*(.25+strength)*(.55+gust*2.7))%1;
       l.y=(l.y+1+dt*(Math.sin(t*3+l.phase)*.055-gust*.06+.019))%1;
     }
-    const snow=frame.sky==='snow',storm=frame.sky==='storm';
     c.clearRect(0,0,w,h);
     for(const pane of panes) {
       const {p,frame:bounds,mask,holes}=pane;
@@ -390,7 +407,7 @@ function overlay(canvas:HTMLCanvasElement,scene:Scene,w:number,h:number,art:ArtS
       c.save();
       c.clip(bounds); c.clip(mask);
       for(const hole of holes)c.clip(hole,'evenodd');
-      if(frame.sky!=='clear' && (screen || closed<100)) {
+      if(!frame.wholeImagePrecipitation && frame.sky!=='clear' && (screen || closed<100)) {
         c.save();
         c.globalAlpha=.12+.62*strength;
         if(frame.sky==='wind') {
@@ -403,18 +420,7 @@ function overlay(canvas:HTMLCanvasElement,scene:Scene,w:number,h:number,art:ArtS
             c.strokeStyle=ink('seam');c.lineWidth=.07;c.stroke();c.restore();
           }
         } else {
-          c.fillStyle=ink(storm?'storm':snow?'snow':'rain');
-          c.fillRect(0,0,w,h);
-          c.strokeStyle=ink('drop');c.fillStyle=ink('drop');
-          for(const d of drops) {
-            const y=(d.y+t*(.4+strength)*(.4+d.z)*(snow?.053:storm?.72:.45))%1;
-            const x=(d.x+1-y*(storm?.21:.07)+(snow?.022*Math.sin(t+d.phase):0))%1;
-            const r=(.00065+.0016*d.z)*w;
-            c.beginPath();
-            if(snow) {c.arc(x*w,y*h,r,0,Math.PI*2);c.fill();}
-            else {c.moveTo(x*w,y*h); c.lineTo(x*w-r*(storm?3:1),y*h+6*r); c.lineWidth=r*.62; c.stroke();}
-          }
-          if(storm && t%7>6.82){ c.globalAlpha=.33; c.fillRect(0,0,w,h); }
+          precipitation(frame,strength);
         }
         c.restore();
       }
@@ -429,6 +435,13 @@ function overlay(canvas:HTMLCanvasElement,scene:Scene,w:number,h:number,art:ArtS
       c.save();
       c.globalCompositeOperation='destination-out';
       c.drawImage(foreground,0,0);
+      c.restore();
+    }
+    // One pass over the picture, independent of pane masks, holes and closed blinds.
+    if(frame.wholeImagePrecipitation) {
+      c.save();
+      c.globalAlpha=.12+.62*strength;
+      precipitation(frame,strength);
       c.restore();
     }
     // A single foreground pass keeps the rays in front of opaque shutters,

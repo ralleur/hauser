@@ -14,6 +14,7 @@ import { countsForBulb, roomIdForArea } from '../../state/device-config.ts';
 import { simulation } from '../../state/simulation.svelte.ts';
 import { outdoor, sceneWeather } from '../../state/weather.svelte.ts';
 import { settingsValues } from '../../state/settings.svelte.ts';
+import { weatherWholeImage } from '../../state/room-display-config.svelte.ts';
 import { resolvedWeatherCondition } from '../../state/hero-weather.ts';
 import { validScene, withWindowFrames, type Scene, type Bindings, type Weather } from './model.ts';
 import { overlaps, project, savedBindings, type Candidate } from './link.ts';
@@ -286,6 +287,8 @@ export function liveFrame(room:string,scene:Scene,bindings:Bindings,draft?:Recor
     if(preview.sky)frame.sky=preview.sky;
     frame.intensity=preview.intensity;
   }
+  // Resolve the room preference after the live/simulated sky. Wind stays in the windows.
+  frame.wholeImagePrecipitation=(frame.sky==='rain'||frame.sky==='snow'||frame.sky==='storm') && weatherWholeImage(room);
   if(!draft && simulation.lightsOff)for(const id in frame.lights)frame.lights[id]={...frame.lights[id],level:0};
   return frame;
 }

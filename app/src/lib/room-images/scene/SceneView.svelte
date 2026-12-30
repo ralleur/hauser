@@ -82,9 +82,9 @@
         return true;
       } catch {report(false);return false;}
     }
-    const weather=!paused && current.sky!=='clear'&&scene.windows.some(w=>{
+    const weather=!paused && (current.wholeImagePrecipitation || current.sky!=='clear' && scene.windows.some(w=>{
       const s=current.shades[w.id]; return s.type!=='roll'||s.closed!==100;
-    });
+    }));
     let raf=0,last=0;
     function tick(now:number) {
       if(settling||now-last>=33) {settling=drawGlass(current,Math.min(.07,(now-last)/1000));last=now;}
@@ -96,10 +96,10 @@
       else {windows.change(current,false);drawGlass(current,0,false);}
     }
     function start(){
-      if(!draw()||!motion||(!weather&&!settling))return;
+      if(!draw()||(!weather&&!settling))return;
       document.addEventListener('visibilitychange',resume);
       reduced.addEventListener('change',resume);
-      resume();
+      if(motion)resume();
     }
     // A tile should still yield to the optimistic device update.
     const pending=tile&&!first?setTimeout(start,0):undefined;

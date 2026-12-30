@@ -1,3 +1,9 @@
+## 0.104.4 - 2026-12-30
+
+- “Weather across the whole image” keeps rain and snow visible after a browser refresh, even in rooms without windows. With the setting off, weather stays inside the windows.
+- Phones now fetch the weather when a room scene loads late.
+- Back up before updating. Keep the web port on a trusted network.
+
 ## 0.104.3 - 2026-12-25
 
 - The header and navigation stay in view when you rotate a tablet or resize the window. Scroll the room grid to see more rooms.

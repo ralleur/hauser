@@ -7,7 +7,6 @@
   import { m } from '../../../paraglide/messages.js';
   import { refreshWeather } from '../../state/weather.svelte.ts';
   import { weatherRefresh } from '../../state/weather.svelte.ts';
-  import { onMount } from 'svelte';
   import SceneView from './SceneView.svelte';
 
   let { roomId, focus, draft, onstyle, phone=false, failedFrame=$bindable(false), visible=$bindable(null) }:{
@@ -30,7 +29,8 @@
     void active;
     return ()=>{visible=null;};
   });
-  onMount(()=>{if(phone&&active)void refreshWeather();});
+  // The phone may open the room before its scene request finishes.
+  $effect(()=>{if(phone&&active)void refreshWeather();});
   $effect(()=>{
     if(!phone||!visible)return;
     const timer=setInterval(()=>{if(!document.hidden)void refreshWeather();},weatherRefresh.intervalMs);

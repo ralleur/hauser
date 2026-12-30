@@ -64,6 +64,7 @@ export type Bindings = Record<string, Binding>;
 export interface Power { level: number; kelvin: number; color?: string }
 export interface Frame {
   sky: Weather;
+  wholeImagePrecipitation?: boolean;
   intensity: number;
   day: Power;
   lights: Record<string, Power>;
